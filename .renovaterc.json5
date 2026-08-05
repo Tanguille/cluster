@@ -72,12 +72,16 @@
       minimumGroupSize: 2
     },
     {
-      // installer image (talosupgrade.yaml) + talosctl via aqua (.mise.toml) and github-releases
-      // (image-pull.yaml) all track the same Talos release — one PR instead of three
+      // installer image (talosupgrade.yaml), talos CLI via mise (.mise.toml),
+      // github-releases (image-pull.yaml) all track the same Talos release — one PR instead of three
       description: "Talos Group",
       groupName: "talos",
-      matchDatasources: ["docker", "aqua", "github-releases"],
-      matchPackageNames: ["/siderolabs\\/(talos|installer)/"]
+      matchDatasources: ["docker", "github-releases"],
+      matchPackageNames: ["/siderolabs\\/"],
+      // /siderolabs\\/ matches:
+      // - ghcr.io/siderolabs/installer (docker datasource)
+      // - siderolabs/talos (github-releases datasource)
+      // - aqua:siderolabs/talos → resolves to github-releases datasource
     },
     {
       description: "Rook-Ceph Group",
