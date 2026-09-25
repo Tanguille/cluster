@@ -4,19 +4,38 @@ apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: ai-ingress-allowlist
-  namespace: ai
+  labels:
+    app.kubernetes.io/managed-by: flux
 spec:
-  # endpointSelector {} => default-deny ingress for every pod in the namespace,
-  # same shape as database/networkpolicy.yaml. The per-pod allowlists (vmcp,
-  # MCP proxies/backends, inference pods) stay and union with this one. Egress
-  # stays default-allow.
-  endpointSelector: {}
+  # Baseline ingress floor for ai-namespace pods that do NOT have a
+  # per-service CiliumNetworkPolicy.  Endpoints covered by dedicated
+  # per-service allowlists are excluded here so this baseline does not
+  # OR-union into them (Cilium unions all matching CNPs; the broadest
+  # wins, making the per-service rules no-ops):
+  #
+  #   app: mcpserver               → mcpserver-proxy-ingress-allowlist
+  #   app: virtualmcpserver        → vmcp-unified-ingress-allowlist
+  #   toolhive: "true"             → mcpserver-backend-ingress-allowlist
+  #   inference.llmkube.dev/service → inference-ingress-allowlist
+  #
+  # When adding a new per-service allowlist to the ai namespace, also add
+  # its endpoint label to the matchExpressions below, or the baseline will
+  # silently widen it.
+  endpointSelector:
+    matchExpressions:
+      - key: app
+        operator: NotIn
+        values: [mcpserver, virtualmcpserver]
+      - key: toolhive
+        operator: NotIn
+        values: ["true"]
+      - key: inference.llmkube.dev/service
+        operator: DoesNotExist
   ingress:
-    # Namespaces that consume *.ai.svc (grep '\.ai\.svc' across the repo and
-    # .github): default = karakeep -> litellm; observability = vmagent scrapes +
-    # gatus probes; security = kguardian llm-bridge -> litellm;
-    # actions-runner-system = agent-pr-review -> litellm/omniroute; network =
-    # envoy-internal fronting the HTTPRoutes; ai = intra-namespace.
+    # Namespaces that actually talk to ai pods, discovered from the repo:
+    # default = changedetection/karakeep/searxng MCP tool consumers,
+    # observability = vmagent scraping, network = envoy-internal fronting
+    # HTTPRoutes, security/actions-runner-system = probes.
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: ai
@@ -30,14 +49,9 @@ spec:
             io.kubernetes.pod.namespace: actions-runner-system
         - matchLabels:
             io.kubernetes.pod.namespace: network
-        # Rev-NAT'd DNS replies hit ingress; no toPorts, dest port is
-        # ephemeral not 53.
+    # Rev-NAT'd DNS replies hit ingress; no toPorts, dest port is
+    # ephemeral not 53.
+    - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: kube-system
             k8s-app: kube-dns
-    - fromEntities:
-        # kubelet probes.
-        - host
-        # litellm-operator, llmkube and toolhive-operator serve admission
-        # webhooks the apiserver must reach.
-        - kube-apiserver

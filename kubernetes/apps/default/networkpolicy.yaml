@@ -4,21 +4,38 @@ apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: default-ingress-allowlist
-  namespace: default
+  labels:
+    app.kubernetes.io/managed-by: flux
 spec:
-  # Same shape as ai/ and database/networkpolicy.yaml — default-deny ingress
-  # for every pod in the namespace, except moonraker-obico: it is the one
-  # hostNetwork pod here, its nginx only binds 127.0.0.1:7125, and janus
-  # WebRTC streams on host UDP ports whose sources this namespace-level
-  # policy cannot express. Its per-pod risk is unchanged from today.
-  # Per-pod allowlists (changedetection, karakeep, searxng) stay and union
-  # with this one. Egress stays default-allow.
+  # Baseline ingress floor for default-namespace pods that do NOT have a
+  # per-service CiliumNetworkPolicy.  Endpoints covered by dedicated
+  # per-service allowlists are excluded here so this baseline does not
+  # OR-union into them (Cilium unions all matching CNPs; the broadest
+  # wins, making the per-service rules no-ops):
+  #
+  #   app.kubernetes.io/name: searxng          → searxng-ingress-allowlist
+  #   app.kubernetes.io/name: changedetection  → changedetection-ingress-allowlist
+  #   app.kubernetes.io/name: moonraker-obico  → (intentionally excluded)
+  #
+  # NOTE on karakeep: the karakeep-sidecars-ingress-allowlist only matches
+  # pods with controller In [chrome, meilisearch]; the main karakeep pod
+  # (controller: karakeep) has NO per-service policy and relies on this
+  # baseline for envoy-internal (HTTPRoute) access.  Excluding all
+  # karakeep pods here would break it, so karakeep is intentionally left
+  # in the baseline.  The residual over-allow on the sidecar pods is
+  # pre-existing and tracked separately.
+  #
+  # When adding a new per-service allowlist to the default namespace, also
+  # add its endpoint label to the values list below, or the baseline will
+  # silently widen it.
   endpointSelector:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: NotIn
         values:
           - moonraker-obico
+          - searxng
+          - changedetection
   ingress:
     # Namespaces that actually talk to default pods, discovered from the
     # repo: ai = ToolHive MCP backends (searxng, karakeep, ghostfolio);
@@ -35,14 +52,14 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: observability
         - matchLabels:
-            io.kubernetes.pod.namespace: network
+            io.kubernetes.pod.namespace: security
         - matchLabels:
             io.kubernetes.pod.namespace: actions-runner-system
-        # Rev-NAT'd DNS replies hit ingress; no toPorts, dest port is
-        # ephemeral not 53.
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+    # Rev-NAT'd DNS replies hit ingress; no toPorts, dest port is
+    # ephemeral not 53.
+    - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: kube-system
             k8s-app: kube-dns
-    - fromEntities:
-        # kubelet probes.
-        - host
