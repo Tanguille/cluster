@@ -18,24 +18,30 @@ Turn on Forgejo Actions and add one runner that starts a pod per job, so Rust re
 ## User Stories
 
 ### US-1: Run CI on a Forgejo repository
+
 **As** the owner **I want to** push a repo with `.forgejo/workflows/*.yaml` to Forgejo **so that** its jobs run on the cluster.
 
 #### Acceptance Criteria
+
 - [ ] Actions is enabled; the runner shows Idle under Site administration → Actions → Runners.
 - [ ] A workflow with `runs-on: ubuntu-latest` runs in its own pod in namespace `forgejo-runner`, and the pod is deleted afterwards (within 10 min if the runner was aborted: TTL backstop).
 - [ ] The `tanguille/cluster` mirror has `has_actions: false`; no mirror sync queues jobs.
 - [ ] At most 3 job pods exist at once (`capacity: 3`).
 
 ### US-2: Rust builds with a warm cache
+
 **As** the owner **I want** `runs-on: rust` jobs to restore the cargo/target cache **so that** repeat builds skip most compilation.
 
 #### Acceptance Criteria
+
 - [ ] The second run of the same commit logs a `rust-cache` hit and finishes noticeably faster than the first (record both durations).
 - [ ] The cache survives a restart of the cache-server pod (data on the PVC).
 - [ ] No job pod is OOMKilled in the test build; peak memory is recorded (`kubectl top pod` or VictoriaMetrics `container_memory_working_set_bytes`).
 
 ### US-3: Jobs are isolated
+
 #### Acceptance Criteria
+
 - [ ] Job pods run with `hostUsers: false` (`kubectl get pod -o jsonpath='{.spec.hostUsers}'` = `false`, and `/proc/self/uid_map` inside the job is not `0 0 4294967295`).
 - [ ] Job pods cannot reach the kube-apiserver, the LAN, or apps in `default` other than Forgejo.
 
@@ -44,6 +50,7 @@ Turn on Forgejo Actions and add one runner that starts a pod per job, so Rust re
 ## Technical Analysis
 
 ### Facts checked while planning (2026-11-28)
+
 | Fact | Source |
 |------|--------|
 | Upstream runner latest `v13.2.2`; plugin protocol needs ≥ v13.1.0 | `code.forgejo.org/api/v1/repos/forgejo/runner/releases`, plugin README |
@@ -57,6 +64,7 @@ Turn on Forgejo Actions and add one runner that starts a pod per job, so Rust re
 Re-check every version and digest from the registry at execution time; do not copy them from this table.
 
 ### Design
+
 - **Namespace `forgejo-runner`** (new), like `kritika`, which also runs job pods in its own namespace. Job pods run untrusted build code with internet access. In `default` they would pass `default-ingress-allowlist` (intra-namespace allowed) to every app there.
 - **Runner**: the eleboucher chart (inline OCIRepository in the HelmRelease, as in `actions-runner-system/.../rsume/helmrelease.yaml`). Runner `capacity: 3`, labels `ubuntu-latest`/`default` → `podspec-default.yaml`, `rust` → `podspec-rust.yaml`.
 - **Cache**: a separate app-template HelmRelease `forgejo-cache` in the same Flux Kustomization and `app/` directory as the runner (one Kustomization, no dependsOn between them; the runner retries the cache). It runs `forgejo-runner cache-server --dir /data --port 4000 --secret $CACHE_SECRET` on a 50Gi ceph-block PVC. The runner uses it through `cache.external_server` and proxies it to job pods on `proxy_port: 8089`. We use a separate pod because the chart has no persistence values. No kopiur backup: losing the cache only costs one cold build.
@@ -76,6 +84,7 @@ Re-check every version and digest from the registry at execution time; do not co
 - **Mirror must not trigger CI**: Forgejo runs Actions on mirror syncs and falls back to `.github/workflows` (16 workflows, all `runs-on: ubuntu-latest`). Before the runner registers, turn the Actions unit off on `tanguille/cluster` and confirm `has_actions: false`.
 
 ### New Files
+
 | File | Purpose |
 |------|---------|
 | `kubernetes/apps/forgejo-runner/kustomization.yaml` | Namespace kustomization: `namespace: forgejo-runner`, components common, deny-lan-egress, deny-apiserver-egress; resources `./forgejo-runner/ks.yaml` |
@@ -85,6 +94,7 @@ Re-check every version and digest from the registry at execution time; do not co
 | `kubernetes/apps/forgejo-runner/forgejo-runner/app/secret.sops.yaml` | `forgejo-runner-secret`: `token`, `uuid`, `cache-secret`; owner generates before merge (Chunk 3) |
 
 ### Modified Files
+
 | File | Changes |
 |------|---------|
 | `kubernetes/apps/default/forgejo/app/helmrelease.yaml` | Drop `FORGEJO__actions__ENABLED: "false"` (Actions defaults to on) |
@@ -93,6 +103,7 @@ Re-check every version and digest from the registry at execution time; do not co
 | `docs/forgejo.md` | Replace "CI is not covered" with a CI section: labels, cache, limits, example Rust workflow, runner re-registration |
 
 ### Conventions Checklist
+
 - [ ] `.yaml` only, block-style YAML, schema comment on every manifest (match neighbors)
 - [ ] Resource values rounded; requests just below measured average once data exists
 - [ ] No version-pin comments; images as `tag: <version>@sha256:<digest>` (learned-workspace.md), including `image.tag` and `plugin.image.tag`; Renovate packageRule groups the chart and plugin image (same version)
@@ -105,18 +116,22 @@ Re-check every version and digest from the registry at execution time; do not co
 ## Decisions & Trade-offs
 
 ### Decision 1: Runner backend
+
 1. Upstream runner + rootless dind in one pod: official images only, but one shared memory limit for all 3 jobs.
 2. eleboucher k8s plugin: a pod per job with its own requests and limits; one-person, unlicensed dependency.
 
 **Chosen:** 2 (owner, 2026-11-28). **Mitigation:** the plugin image is pinned by digest; if the project disappears, fall back to option 1 (the workflows don't change, only `runs-on` labels).
 
 ### Decision 2: Cache backend
+
 JuiceFS + S3 (theirs) vs the runner's cache server on a ceph-block PVC. **Chosen:** PVC. One runner, no shared-cache need, no new systems.
 
 ### Decision 3: Concurrency control
+
 Kueue vs runner `capacity: 3` + realistic requests. **Chosen:** capacity. The scheduler holds jobs that don't fit as Pending. Revisit only if burst OOMs show up.
 
 ### Decision 4: Namespace
+
 `default` vs a new `forgejo-runner` namespace. **Chosen:** new namespace (isolation from `default` apps, apiserver deny by default).
 
 ---
@@ -124,9 +139,11 @@ Kueue vs runner `capacity: 3` + realistic requests. **Chosen:** capacity. The sc
 ## Dependencies
 
 ### Prerequisites
+
 - Owner OK to apply (`flux reconcile`) and to create the SOPS secret.
 
 ### External Dependencies
+
 - `oci://git.erwanleboucher.dev/eleboucher/charts/forgejo-runner`, `git.erwanleboucher.dev/eleboucher/runner-k8s-plugin` image (third party)
 - `data.forgejo.org/forgejo/runner`, `ghcr.io/bjw-s-labs/forgejo-runner` (job image), `ghcr.io/bjw-s-labs/helm/app-template` (existing `app-template` OCIRepository)
 
@@ -137,13 +154,16 @@ Kueue vs runner `capacity: 3` + realistic requests. **Chosen:** capacity. The sc
 ### Progress Tracker
 
 #### Wave 1 (parallel) — Manifests
+
 - [x] Chunk 1: Enable Actions on Forgejo + ingress from the runner namespace
 - [x] Chunk 2: `forgejo-runner` namespace: cache server, runner, policies
 
 #### Wave 2 (sequential) — Roll out and prove
+
 - [ ] Chunk 3: Register, apply, end-to-end Rust test, docs (depends on Chunks 1, 2)
 
 ### Wave Conflict Matrix
+
 | Chunk | Write Set | Dependencies | Wave |
 |-------|-----------|--------------|------|
 | 1 | `kubernetes/apps/default/forgejo/app/helmrelease.yaml`, `kubernetes/apps/default/forgejo/app/networkpolicy.yaml`, `kubernetes/apps/default/networkpolicy.yaml` | None | 1 |
@@ -153,48 +173,58 @@ Kueue vs runner `capacity: 3` + realistic requests. **Chosen:** capacity. The sc
 ---
 
 ### Chunk 1: Enable Actions on Forgejo
+
 **Status:** Complete
 **Wave:** 1
 **Estimated Context:** ~10k tokens
 **Complexity:** Low
 
 #### Scope
+
 - `kubernetes/apps/default/forgejo/app/helmrelease.yaml`: delete the line `FORGEJO__actions__ENABLED: "false"`.
 - `kubernetes/apps/default/forgejo/app/networkpolicy.yaml`: add a second `fromEndpoints` entry `io.kubernetes.pod.namespace: forgejo-runner` to the existing ingress rule's port 3000.
 - `kubernetes/apps/default/networkpolicy.yaml`: update the comment naming forgejo's extra sources.
 
 #### Prerequisites
+
 None (Wave 1)
 
 #### Detailed Steps
+
 1. Verify branch/worktree (`git -C .claude/worktrees/forgejo-actions status -sb` shows `feat/forgejo-actions`), then `git pull --ff-only` is not applicable (new branch); `git fetch && git rebase origin/main` if main moved.
 2. Make the two edits. Keep `FORGEJO__federation__ENABLED` etc. untouched.
 3. Grep for anything citing Actions being off: `grep -rn 'actions__ENABLED\|CI are not\|issues, PRs and CI' docs kubernetes`. `docs/forgejo.md` is updated in Chunk 3.
 
 #### Verification
+
 - [ ] `flux-local`/kustomize build of `kubernetes/apps/default` succeeds (per `.agents/common-operations.md`).
 - [ ] After rollout (Chunk 3): `kubectl -n default exec deploy/forgejo -- wget -qO- http://localhost:3000/api/v1/repos/tanguille/cluster | jq .has_actions` (new repos default to Actions enabled; mirror stays read-only).
 
 #### Files Changed Summary
-```
+
+```text
 feat(forgejo): enable Actions and admit the runner namespace
 ```
 
 ---
 
 ### Chunk 2: forgejo-runner namespace
+
 **Status:** Complete
 **Wave:** 1
 **Estimated Context:** ~40k tokens
 **Complexity:** Medium
 
 #### Scope
+
 All new files under `kubernetes/apps/forgejo-runner/` listed in New Files, except the encrypted secret content (Chunk 3). Add `./secret.sops.yaml` to `app/kustomization.yaml` only in Chunk 3, so Wave 1 builds.
 
 #### Prerequisites
+
 None (Wave 1)
 
 #### Detailed Steps
+
 1. **Namespace kustomization**: copy `kubernetes/apps/kritika/kustomization.yaml`, set `namespace: forgejo-runner`, components `common`, `deny-lan-egress`, `deny-apiserver-egress`. Comment: own namespace because job pods run untrusted code. Confirm that `common` creates the Namespace (it includes `namespace.yaml`) and that `kubernetes/apps` is discovered automatically (`kubernetes/flux/cluster/ks.yaml` path `./kubernetes/apps`).
 2. **ks.yaml**: one Kustomization `forgejo-runner` (path `.../app`), shaped like `kritika/kritika/ks.yaml`, no dependsOn (see New Files).
 3. **Cache** (`app/cache-helmrelease.yaml`, `chartRef: {kind: OCIRepository, name: app-template}` as Forgejo does):
@@ -212,33 +242,40 @@ None (Wave 1)
 5. **Policies**: `app/networkpolicy.yaml` = `forgejo-runner-jobs` (endpointSelector `app.kubernetes.io/managed-by: forgejo-runner`, rules per Design) plus a runner-pod ingress policy (default deny, job pods on 8089). Runner egress stays open apart from the namespace deny overlays. **Never** use `ingressDeny` toward the kube-apiserver entity (it is `host` in this cluster). `app/cache-networkpolicy.yaml` = ingress to cache from runner pods only on 4000.
 
 #### Verification
+
 - [ ] Kustomize/flux-local build of `kubernetes/apps/forgejo-runner` succeeds; HelmRelease values validate against the chart (`helm template oci://... --version <tag> -f <values>` renders the Deployment with our podSpecs ConfigMap).
 - [ ] `validate-pr.sh` passes.
 
 #### Files Changed Summary
-```
+
+```text
 feat(forgejo-runner): add per-job-pod runner with a ceph-block cache
 ```
 
 ---
 
 ### Chunk 3: Register, roll out, prove, document
+
 **Status:** Not Started
 **Wave:** 2
 **Estimated Context:** ~50k tokens
 **Complexity:** Medium
 
 #### Prerequisites
+
 Chunks 1 and 2.
 
 #### Detailed Steps
+
 1. **Before merge**, generate the runner secret and the SOPS file so everything ships in one PR (owner runs; the values are secret): `token` = `openssl rand -hex 20`, `cache-secret` = `openssl rand -hex 32`. Add `secret.sops.yaml` to `app/kustomization.yaml`. Commit Chunks 1-3 manifests; **ask the owner** before pushing, opening the PR, and applying.
 2. After merge, Forgejo restarts with Actions on. **First** disable Actions on the mirror: `curl -X PATCH .../api/v1/repos/tanguille/cluster -d '{"has_actions":false}'` with an admin token, and confirm `has_actions: false`. Then register the runner with the pre-generated token (the runner pod retries until registered):
+
    ```bash
    SECRET=$(openssl rand -hex 20)
    mise exec -- kubectl -n default exec deploy/forgejo -- \
      forgejo forgejo-cli actions register --name cluster --secret "$SECRET" --scope ""
    ```
+
    `register` prints the runner uuid; it is derived from the token, so it can also be computed before merge. Check flags with `forgejo forgejo-cli actions register --help`. If the printed uuid differs from the one in `secret.sops.yaml`, the owner updates the SOPS file.
 3. (Folded into step 1.)
 4. Reconcile (owner OK). Check: runner pod Ready, Idle in the Forgejo admin UI, cache pod Ready, PVC Bound.
@@ -251,11 +288,13 @@ Chunks 1 and 2.
 11. Set request values from the measured averages (owner rule: requests just below average) in a follow-up commit if they differ.
 
 #### Verification
+
 - [ ] All US-1..US-3 acceptance criteria checked with the command output saved.
 - [ ] `flux get hr -n forgejo-runner` all Ready; no Warning events in `forgejo-runner` after the test runs.
 
 #### Files Changed Summary
-```
+
+```text
 feat(forgejo-runner): add runner registration secret
 docs(forgejo): document Actions CI and the Rust runner
 ```
@@ -265,9 +304,11 @@ docs(forgejo): document Actions CI and the Rust runner
 ## Testing Strategy
 
 ### Unit Tests
+
 None (manifests only); rendering and validation via flux-local/helm template and `validate-pr.sh`.
 
 ### E2E Verification
+
 - [ ] Scratch workflow: uid map, isolation probes.
 - [ ] Rust repo: cold vs warm run times, cache hit, 3 concurrent runs without OOM.
 
