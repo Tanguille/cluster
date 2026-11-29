@@ -20,7 +20,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
     controllers:
       forgejo-cache:
-        # The cache index is bbolt, which allows a single writer.
+        # The cache index is bbolt (single writer); the chart default Recreate strategy keeps that.
         annotations:
           reloader.stakater.com/auto: "true"
         containers:

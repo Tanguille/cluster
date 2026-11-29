@@ -12,6 +12,9 @@ spec:
   enableDefaultDeny:
     ingress: true
     egress: true
+  # Empty rule admits nothing; it keeps ingress default-deny, which enableDefaultDeny alone would not emit without rules.
+  ingress:
+    - {}
   egress:
     - toEndpoints:
         - matchLabels:

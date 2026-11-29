@@ -79,7 +79,7 @@ Re-check every version and digest from the registry at execution time; do not co
   - Runner pod: ingress default deny except job pods on 8089; egress open apart from the namespace deny overlays (it fetches `uses:` actions from data.forgejo.org/github.com itself).
   - `CiliumNetworkPolicy forgejo-cache`: ingress only from the runner pod on 4000.
   - Forgejo's `networkpolicy.yaml`: add ingress from namespace `forgejo-runner` on 3000 (runner and job pods; `default-ingress-allowlist` does not list it).
-- **Forgejo URL for jobs**: `ROOT_URL` is `https://forgejo.${SECRET_DOMAIN}` behind `envoy-internal`. `deny-lan-egress` blocks the `envoy-internal-tls` gateway pods and LAN CIDRs. Forgejo hands jobs its `ROOT_URL` for checkout. Allowing the envoy-internal gateway would open every internal route to job code (security review 2026-11-28), so the job CNP does not. **Chunk 3 decides**: if checkout fails, prefer cloning over `http://forgejo.default.svc.cluster.local:3000` in workflows, or a Cilium `serverNames` (SNI) restriction to the forgejo hostname only if L7 policy is available; owner picks. Leave `DEFAULT_ACTIONS_URL` at its default (`https://data.forgejo.org`).
+- **Forgejo URL for jobs**: `ROOT_URL` is `https://forgejo.${SECRET_DOMAIN}` behind `envoy-internal`. `deny-lan-egress` blocks the `envoy-internal-tls` gateway pods and LAN CIDRs. Forgejo hands jobs its `ROOT_URL` for checkout. Allowing the envoy-internal gateway would open every internal route to job code (security review 2026-11-28), so the job CNP does not. **Decided**: workflows clone over the in-cluster service, `actions/checkout` with `github-server-url: http://forgejo.default.svc.cluster.local:3000` (the job token is valid there; the CNP already allows Forgejo:3000). An SNI rule would not stop a job from sending another Host header to envoy-internal. Leave `DEFAULT_ACTIONS_URL` at its default (`https://data.forgejo.org`).
 - **Actions is opt-in per repo**: `FORGEJO__repository__DEFAULT_REPO_UNITS` is the upstream default minus `repo.actions` (v17 `models/unit/unit.go`); mirrors' default (`DefaultMirrorRepoUnits`) already excludes it. Enable Actions in each repo's settings.
 - **Mirror must not trigger CI**: Forgejo runs Actions on mirror syncs and falls back to `.github/workflows` (16 workflows, all `runs-on: ubuntu-latest`). Before the runner registers, turn the Actions unit off on `tanguille/cluster` and confirm `has_actions: false`.
 
@@ -268,20 +268,19 @@ Chunks 1 and 2.
 #### Detailed Steps
 
 1. **Before merge**, generate the runner secret and the SOPS file so everything ships in one PR (owner runs; the values are secret): `token` = `openssl rand -hex 20`, `cache-secret` = `openssl rand -hex 32`. Add `secret.sops.yaml` to `app/kustomization.yaml`. Commit Chunks 1-3 manifests; **ask the owner** before pushing, opening the PR, and applying.
-2. After merge, Forgejo restarts with Actions on. **First** disable Actions on the mirror: `curl -X PATCH .../api/v1/repos/tanguille/cluster -d '{"has_actions":false}'` with an admin token, and confirm `has_actions: false`. Then register the runner with the pre-generated token (the runner pod retries until registered):
+2. Register the runner with the **same** token that is in `secret.sops.yaml` (never a new one; a new token needs both `token` and `uuid` updated in SOPS). Done on 2026-11-28 before merge; it works with Actions still off:
 
    ```bash
-   SECRET=$(openssl rand -hex 20)
    mise exec -- kubectl -n default exec deploy/forgejo -- \
-     forgejo forgejo-cli actions register --name cluster --secret "$SECRET" --scope ""
+     forgejo forgejo-cli actions register --name cluster --secret "$TOKEN"
    ```
 
-   `register` prints the runner uuid; it is derived from the token, so it can also be computed before merge. Check flags with `forgejo forgejo-cli actions register --help`. If the printed uuid differs from the one in `secret.sops.yaml`, the owner updates the SOPS file.
+   It prints the uuid (`uuid.FromBytes(token[:16])`), which must equal `uuid` in the secret. After merge, confirm the mirror still has `has_actions: false` (mirrors never get the unit by default).
 3. (Folded into step 1.)
 4. Reconcile (owner OK). Check: runner pod Ready, Idle in the Forgejo admin UI, cache pod Ready, PVC Bound.
 5. **hostUsers smoke test**: push a scratch repo with a workflow running `cat /proc/self/uid_map; id`. Expect a non-identity uid map. If pods fail to start with a user-namespace error, stop and report (Talos/kernel support), do not drop `hostUsers: false` without the owner's OK.
 6. **Isolation test** in the same job: `curl -sk https://kubernetes.default.svc` fails, `curl -s http://forgejo.default.svc.cluster.local:3000/api/healthz` succeeds, a LAN address (router) fails.
-7. **Checkout**: confirm `actions/checkout` works; if not, apply the envoy-internal egress fix from the Design section and record it.
+7. **Checkout**: confirm `actions/checkout` with `github-server-url: http://forgejo.default.svc.cluster.local:3000` clones, and that the default (ROOT_URL) fails as expected. Put the input in the docs' example workflow.
 8. **Rust E2E**: a small real Rust repo with `runs-on: rust`, `actions/checkout`, `dtolnay/rust-toolchain@stable` (via full `https://github.com/...` URL if the data.forgejo.org mirror lacks it), `Swatinem/rust-cache@v2`, `cargo build --locked && cargo test`. Run twice; record durations, cache hit log, peak memory. Then trigger 3 parallel runs and confirm ≤3 job pods, no OOMKilled (`kubectl get events -n forgejo-runner --field-selector reason=OOMKilling` and pod statuses).
 9. Delete the cache pod, rerun: still a cache hit.
 10. **Docs**: in `docs/forgejo.md` replace "Only Git branches and tags are covered; issues, PRs and CI are not." with what is now true, and add a "CI" section: labels and their limits, cache location/size, example workflow, how to re-register the runner, the third-party plugin risk and fallback (Decision 1). Grep for other references to Forgejo CI being off.
