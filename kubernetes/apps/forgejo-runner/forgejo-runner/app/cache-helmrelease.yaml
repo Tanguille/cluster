@@ -21,7 +21,6 @@ spec:
     controllers:
       forgejo-cache:
         # The cache index is bbolt, which allows a single writer.
-        strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
@@ -64,12 +63,9 @@ spec:
                 memory: 512Mi
     service:
       app:
-        controller: forgejo-cache
         ports:
           http:
             port: 4000
     persistence:
       data:
         existingClaim: forgejo-cache
-        globalMounts:
-          - path: /data
