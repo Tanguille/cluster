@@ -8,11 +8,6 @@ spec:
   kubernetes:
     # renovate: datasource=docker depName=ghcr.io/siderolabs/kubelet
     version: v1.37.2
-  talosctl:
-    image:
-      # Transition pin, same reason as talosupgrade.yaml; drop both together.
-      # renovate: datasource=github-releases depName=siderolabs/talos
-      tag: v1.15.0-beta.1
   healthChecks:
     - apiVersion: v1
       kind: Node
