@@ -160,7 +160,8 @@ just talos upgrade-node <node> <ip>   # reads the rendered Factory image for v1.
 Then merge (tuppr finds every node at its target and completes), run `diff-node` on all three, and
 `apply-node` one node at a time (etcd config changes now restart etcd without a reboot) to land the
 Factory install image and `DiskSMARTConfig`. A 1.14 UKI cannot read that config, so `talosctl
-rollback` is off the table from here. Only then drop the `talosctl.image.tag` pins.
+rollback` is off the table from here. With no node reporting `-k`, tuppr derives the talosctl image
+from the node's version again, so the CRs pin no `talosctl.image.tag`.
 
 | Document | Replaces / adds |
 | --- | --- |
