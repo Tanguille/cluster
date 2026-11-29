@@ -164,7 +164,7 @@ rollback` is off the table from here. Only then drop the `talosctl.image.tag` pi
 
 | Document | Replaces / adds |
 | --- | --- |
-| `KubePrismConfig` | `machine.features.kubePrism` (mutually exclusive) |
+| `KubePrismConfig` | `machine.features.kubePrism` (mutually exclusive), plus `readinessCheck`: routes by anonymous `/readyz` instead of TCP |
 | `DiskSMARTConfig` | Talos-native SMART collection (`SMARTStatus`); off on upgraded clusters until the document exists |
 
 Every deprecated v1alpha1 section moved to its document; v1alpha1 keeps only fields with no
