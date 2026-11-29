@@ -77,3 +77,60 @@ stale history could revert workloads or prune resources. Suspend the
 `flux-instance` Kustomization and its HelmRelease, change the live FluxInstance
 sync URL back to GitHub, and persist that URL in Git before resuming. Patching
 only the generated GitRepository is not enough.
+
+## CI (Forgejo Actions)
+
+Repositories hosted on Forgejo can run Actions on the cluster runner in
+`kubernetes/apps/forgejo-runner/`. GitHub's CI is not mirrored; the `cluster`
+mirror never runs Actions.
+
+- Actions is opt-in: enable it under the repository's **Settings → Units**. New
+  repositories and mirrors start without it.
+- One runner, `cluster`, at instance scope, runs up to 3 jobs, each in its own pod
+  in `forgejo-runner` (`hostUsers: false`, no service account token).
+- Labels:
+  - `ubuntu-latest`, `default`: 500m / 512Mi requested, 4Gi limit.
+  - `rust`: control-1 only, 2 CPU / 4Gi requested, 8Gi limit, 30Gi workdir,
+    `CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`.
+- Jobs reach Forgejo on 3000, DNS on 53 and the cache proxy on 8089; internet
+  egress is 80/443 only. No LAN, no kube-apiserver, no internal gateway routes.
+  Plain `actions/checkout` works
+  because jobs get the runner's in-cluster URL as `GITHUB_SERVER_URL`.
+- `actions/cache` goes to the runner's cache server, a 50Gi ceph-block PVC without
+  backup. Losing it costs one cold build.
+- The runner uses a third-party plugin (`eleboucher/runner-k8s-plugin`), so a pod
+  per job is possible. If that project dies, switch to the upstream runner with a
+  rootless Docker-in-Docker sidecar; workflows keep their labels.
+
+Rust workflow:
+
+```yaml
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: https://github.com/dtolnay/rust-toolchain@stable
+      - uses: https://github.com/Swatinem/rust-cache@v2
+      - run: cargo build --locked && cargo test --locked
+```
+
+### Runner registration
+
+The runner secret (`token`, `uuid`, `cache-secret`) is in
+`forgejo-runner/app/secret.sops.yaml`. The uuid comes from the token, so to
+register again, reuse the token from that secret:
+
+```bash
+TOKEN=$(mise exec -- sops -d kubernetes/apps/forgejo-runner/forgejo-runner/app/secret.sops.yaml | yq -r .stringData.token)
+mise exec -- kubectl -n default exec deploy/forgejo -- \
+  forgejo forgejo-cli actions register --name cluster --secret "$TOKEN"
+```
+
+If Forgejo lists the runner with no labels, restart the runner pod: it declares its
+labels at startup, which fails while Actions is off.
+
+Forgejo stores its settings in `app.ini` on the volume, so removing an env var does
+not reset a value. Set the value explicitly instead, as `FORGEJO__actions__ENABLED`
+does.
