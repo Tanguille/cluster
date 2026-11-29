@@ -42,8 +42,8 @@ spec:
               FORGEJO__actions__ENABLED: "false"
               FORGEJO__federation__ENABLED: "false"
               FORGEJO__mirror__DEFAULT_INTERVAL: 10m
-              # anthracite follows the browser's light/dark preference.
-              FORGEJO__ui__THEMES: forgejo-auto,forgejo-light,forgejo-dark,anthracite,anthracite-dark,anthracite-light
+              # The stock list (v17 modules/setting/ui.go) plus anthracite: a theme missing here resets users to the default.
+              FORGEJO__ui__THEMES: forgejo-auto,forgejo-light,forgejo-dark,gitea-auto,gitea-light,gitea-dark,forgejo-auto-deuteranopia-protanopia,forgejo-light-deuteranopia-protanopia,forgejo-dark-deuteranopia-protanopia,forgejo-auto-tritanopia,forgejo-light-tritanopia,forgejo-dark-tritanopia,anthracite,anthracite-dark,anthracite-light
               FORGEJO__ui__DEFAULT_THEME: anthracite
               # The relay trusts the pod CIDR without auth, and Forgejo refuses auth over plain SMTP, so none is set.
               FORGEJO__mailer__ENABLED: "true"
