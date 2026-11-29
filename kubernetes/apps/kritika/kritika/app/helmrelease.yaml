@@ -153,8 +153,9 @@ spec:
         fallback: local/inkling-2-mini-auto
         # Every finding carries a suggested fix; repositories cannot lift it.
         fixes: true
-        # A clean review approves the head; a later finding withdraws it.
-        approve: true
+        # Approves only a head with no open finding (p2, the default, lets P2s through); a later finding withdraws it.
+        approve:
+          findings: none
       agent:
         parts: 16
         steps: 100
