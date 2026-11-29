@@ -92,8 +92,9 @@ mirror never runs Actions.
   - `ubuntu-latest`, `default`: 500m / 512Mi requested, 4Gi limit.
   - `rust`: control-1 only, 2 CPU / 4Gi requested, 8Gi limit, 30Gi workdir,
     `CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`.
-- Jobs reach Forgejo, DNS and the internet on 80/443 only: no LAN, no
-  kube-apiserver, no internal gateway routes. Plain `actions/checkout` works
+- Jobs reach Forgejo on 3000, DNS on 53 and the cache proxy on 8089; internet
+  egress is 80/443 only. No LAN, no kube-apiserver, no internal gateway routes.
+  Plain `actions/checkout` works
   because jobs get the runner's in-cluster URL as `GITHUB_SERVER_URL`.
 - `actions/cache` goes to the runner's cache server, a 50Gi ceph-block PVC without
   backup. Losing it costs one cold build.
@@ -104,6 +105,7 @@ mirror never runs Actions.
 Rust workflow:
 
 ```yaml
+on: [push, pull_request]
 jobs:
   build:
     runs-on: rust
@@ -121,6 +123,7 @@ The runner secret (`token`, `uuid`, `cache-secret`) is in
 register again, reuse the token from that secret:
 
 ```bash
+TOKEN=$(mise exec -- sops -d kubernetes/apps/forgejo-runner/forgejo-runner/app/secret.sops.yaml | yq -r .stringData.token)
 mise exec -- kubectl -n default exec deploy/forgejo -- \
   forgejo forgejo-cli actions register --name cluster --secret "$TOKEN"
 ```
