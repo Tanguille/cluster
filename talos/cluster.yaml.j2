@@ -192,11 +192,13 @@ params:
   net.ipv4.tcp_slow_start_after_idle: "0"
   user.max_user_namespaces: "11255"
 ---
-# Replaces machine.features.kubePrism (the two are mutually exclusive). No readinessCheck yet: it probes
-# /readyz anonymously, which KubeAuthenticationConfig only allows once it is applied on every node.
+# Replaces machine.features.kubePrism (the two are mutually exclusive). readinessCheck routes by an
+# anonymous /readyz (allowed by KubeAuthenticationConfig), so an API server that still accepts TCP but
+# lost etcd stops getting new connections.
 apiVersion: v1alpha1
 kind: KubePrismConfig
 port: 7445
+readinessCheck: true
 ---
 # Talos-native SMART, read via the SMARTStatus resource. smartctl-exporter stays the alerting source.
 apiVersion: v1alpha1
