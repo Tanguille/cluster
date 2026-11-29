@@ -357,7 +357,6 @@ spec:
         storage:
           volumeClaimTemplate:
             spec:
-              storageClassName: &blockStorageClass ceph-block
               resources:
                 requests:
                   storage: 1Gi
@@ -491,7 +490,6 @@ spec:
           resources:
             requests:
               storage: 200Gi
-          storageClassName: *blockStorageClass
 
     vlsingle:
       enabled: true
