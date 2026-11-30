@@ -1,0 +1,66 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forgejo-windows-golden
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  values:
+    defaultPodOptions:
+      # Root here, QEMU included, is nobody on the node.
+      hostUsers: false
+      automountServiceAccountToken: false
+      priorityClassName: homelab-optional
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      # The only node with the KVM device plugin, and where victory-windows jobs run.
+      nodeSelector:
+        kubernetes.io/hostname: control-1
+    controllers:
+      forgejo-windows-golden:
+        type: cronjob
+        cronjob:
+          timeZone: ${TIMEZONE}
+          # Weekly, but build-golden only rebuilds when the image is 120 days old: the evaluation
+          # licence lasts 180, so a failing build gets about eight more tries.
+          schedule: "0 3 * * 0"
+          concurrencyPolicy: Forbid
+          backoffLimit: 0
+          # No ttlSecondsAfterFinished: a failed Job stays, and KubeJobFailed keeps firing until it is handled.
+          activeDeadlineSeconds: 7200
+        containers:
+          app:
+            image:
+              repository: ghcr.io/tanguille/forgejo-windows-ci
+              tag: 0.24.2@sha256:e6c057b4a85d83e21a3699c98703d4264101d0445b6bb4cacb29e03a41869c7f
+            command: [build-golden]
+            env:
+              # QEMU's -snapshot overlay for the boot checks.
+              TMPDIR: /scratch
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: "2"
+                memory: 3Gi
+              limits:
+                # Install VM 2 GiB + QEMU overhead.
+                memory: 4Gi
+                squat.ai/kvm: 1
+    persistence:
+      golden:
+        existingClaim: forgejo-windows-golden
+      templates:
+        type: configMap
+        name: forgejo-windows-templates
+        globalMounts:
+          - path: /templates
+            readOnly: true
+      scratch:
+        type: emptyDir
+        sizeLimit: 5Gi
