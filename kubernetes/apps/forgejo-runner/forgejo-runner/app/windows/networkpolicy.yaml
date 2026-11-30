@@ -1,0 +1,36 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cilium.io/ciliumnetworkpolicy_v2.json
+# The rebuild only downloads Microsoft's evaluation ISO; the install VM itself has no network.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-windows-golden
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: forgejo-windows-golden
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  # Empty rule admits nothing; it keeps ingress default-deny, which enableDefaultDeny alone would not emit without rules.
+  ingress:
+    - {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

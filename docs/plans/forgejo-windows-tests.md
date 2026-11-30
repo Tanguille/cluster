@@ -134,7 +134,7 @@ Re-check every version and digest from its registry at execution time.
 #### Wave 1 (parallel) — Foundations
 
 - [x] Chunk 1: KVM device + userns check on control-1
-- [x] Chunk 2: Job image + `win-test` + build workflow (image published after merge)
+- [x] Chunk 2: Job image + `win-test` + build workflow (#7469, image `ghcr.io/tanguille/forgejo-windows-ci:0.24.2@sha256:e6c057b4…`)
 
 #### Wave 2 (sequential) — Golden image
 
@@ -242,6 +242,8 @@ Chunk 1 check passed; Chunk 2 merged to main and its image pushed (digest known)
 
 - [ ] `current` → `gen-<ts>/` with `golden.qcow2` and `id_ed25519`; the job log shows `TIMEBASED_EVAL` with days left, and the +11-day boot still reports the evaluation as valid.
 - [ ] Second manual run exits early (age check) without touching the image.
+
+**Deviations (2026-11-30):** the CronJob is an app-template `type: cronjob` HelmRelease (the repo pattern, `seerr/cleanup.yaml`), not a raw `batch/v1` one. No new PrometheusRule: the Job keeps no `ttlSecondsAfterFinished`, so a failed rebuild holds `KubeJobFailed` until handled, which covers a stale image.
 
 ---
 
