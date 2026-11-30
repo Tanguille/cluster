@@ -27,3 +27,8 @@ extend-select = ["S"]
 "kubernetes/apps/games/satisfactory/app/scripts/mods.sh" = ["S081", "K006"]
 # Dev and CI tooling: restructuring into `main` or splitting for length is not worth the risk.
 ".agents/skills/pr-review/scripts/validate-pr.sh" = ["S085"]
+# Windows test VM scripts in the forgejo-windows-ci image: win-vm.sh is a sourced library (no `main`),
+# and its callers source it from their own directory, a path shuck cannot resolve.
+"docker/forgejo-windows-ci/win-vm.sh" = ["S085"]
+"docker/forgejo-windows-ci/win-test.sh" = ["C003"]
+"docker/forgejo-windows-ci/build-golden.sh" = ["C003"]

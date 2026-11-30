@@ -1,0 +1,52 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Forgejo Windows CI image
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - docker/forgejo-windows-ci/**
+      - .github/workflows/forgejo-windows-ci.yaml
+  # Rebuilds the same tag.
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # The cargo-xwin base is 5 GB and the MSVC SDK download adds 1.2 GB.
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The tag is the cargo-xwin version in the Renovate-managed FROM line, so the two cannot disagree.
+      - name: Build and push
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's|^FROM docker.io/messense/cargo-xwin:\([^@]*\)@.*|\1|p' docker/forgejo-windows-ci/Dockerfile)"
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad cargo-xwin version '${version}'" >&2; exit 1; }
+          image="ghcr.io/${OWNER,,}/forgejo-windows-ci:${version}"
+          docker buildx build --push --tag "${image}" docker/forgejo-windows-ci
+          echo "Published \`${image}\`" >> "${GITHUB_STEP_SUMMARY}"

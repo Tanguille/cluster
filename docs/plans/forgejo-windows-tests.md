@@ -1,7 +1,7 @@
 # Forgejo Windows Test VM Implementation Plan
 
 **Created:** 2026-11-29
-**Status:** Approved
+**Status:** In Progress
 **Complexity:** High
 **Estimated Chunks:** 4 (+1 conditional fallback)
 **Branch:** `feat/forgejo-windows-tests`
@@ -133,8 +133,8 @@ Re-check every version and digest from its registry at execution time.
 
 #### Wave 1 (parallel) — Foundations
 
-- [ ] Chunk 1: KVM device + userns check on control-1
-- [ ] Chunk 2: Job image + `win-test` + build workflow
+- [x] Chunk 1: KVM device + userns check on control-1
+- [x] Chunk 2: Job image + `win-test` + build workflow (image published after merge)
 
 #### Wave 2 (sequential) — Golden image
 
@@ -162,7 +162,7 @@ Re-check every version and digest from its registry at execution time.
 
 ### Chunk 1: KVM device and userns check
 
-**Status:** Not Started · **Wave:** 1 · **Estimated Context:** ~15k · **Complexity:** Low
+**Status:** Complete · **Wave:** 1 · **Estimated Context:** ~15k · **Complexity:** Low
 
 #### Scope
 
@@ -192,11 +192,13 @@ Re-check every version and digest from its registry at execution time.
 - [ ] Allocatable `squat.ai/kvm` = 4 on control-1.
 - [ ] Probe prints `KVM_GET_API_VERSION 12` from a `hostUsers: false` pod.
 
+**Result (2026-11-30):** #7465 merged; control-1 allocatable `squat.ai/kvm: 4` (`dri` still 5). Probe pod (`hostUsers: false`, all capabilities dropped, RuntimeDefault seccomp, `python:3-slim@sha256:08a4c22c…`): uid_map `0 3698982912 65536`, `KVM_GET_API_VERSION 12`, `KVM_CREATE_VM` returned an fd. Chunk 5 not needed.
+
 ---
 
 ### Chunk 2: Job image
 
-**Status:** Not Started · **Wave:** 1 · **Estimated Context:** ~35k · **Complexity:** Medium
+**Status:** Complete (pending merge) · **Wave:** 1 · **Estimated Context:** ~35k · **Complexity:** Medium
 
 #### Scope
 
@@ -215,6 +217,8 @@ Re-check every version and digest from its registry at execution time.
 
 - [ ] `docker-lint` (hadolint) and `shuck` pass via `validate-pr.sh`.
 - [ ] Local `win-test` run: 7/7 PASS, VM process gone afterwards.
+
+**Result (2026-11-30):** image builds (Rust 1.100.1 + msvc target, cargo-xwin 0.24.2, node 20, QEMU 10.0.13, MSVC SDK cached in `/opt/xwin`, 7.3 GB). Local run in the image with `--device /dev/kvm` and Fable's golden image mounted read-only: build 52 s, VM up in 9 s, all 7 filters passed (`watch::tests` 39/39), golden sha256 unchanged, no QEMU left. A filter matching no test fails the run (exit 1). Shared VM code lives in `win-vm.sh` (sourced; shuck per-file ignores S085/C003). Renovate already bumps images inside `podSpecs` strings (#7460), so no manager was added.
 
 ---
 
