@@ -186,7 +186,7 @@ Against the iGPU services (same inputs): embeddings cosine >= 0.9998, bge scores
 logit, d3-nano identical on the 8-ball bench (27 wrong of 1119) and the effort prompts. Latency:
 194 x 400-char embeddings 0.9 s (7.4 s on the iGPU), rerank of 15 x 1024-char docs p95 0.39 s
 idle and 0.97 s beside embedder load, d3 effort decisions p50 0.05 s idle, 0.12 s under load.
-Board power reached 165 W under the combined load; the UPS shed query does not see the 2070.
+Board power reached 165 W under the combined load.
 
 The embedder switched in place: `embeddinggemma-2` is the CUDA service with the same name,
 Service and GGUF, so the stored vectors and every consumer stayed valid.
@@ -202,7 +202,7 @@ vectorless writes later, qwen-3.8-auto to plain qwen-3.8 (also on control-1).
 `web3/pearl-miner` is an optional workload: a Deployment at 0 replicas that KEDA raises to 1 on
 solar surplus ([gate and thresholds](pearl-solar-mining.md)). It needs about 1.6 GiB of VRAM beside
 the three services, starts with at least 1776 MiB free, stops below 96 MiB, and has no toleration
-(control-1 has no taint). The UPS shed query does not see the 2070's draw, so the gate reads the UPS
+(control-1 has no taint). Its gate reads the UPS load
 itself. Metrics come from `nvidia_smi_*`; DCGM is disabled.
 
 ## Undervolt (`kube-system/nvidia-undervolt`)
