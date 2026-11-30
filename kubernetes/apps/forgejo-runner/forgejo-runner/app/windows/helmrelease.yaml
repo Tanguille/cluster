@@ -45,7 +45,8 @@ spec:
             resources:
               requests:
                 cpu: "2"
-                memory: 3Gi
+                # homelab-optional token request: never Pending, evicted first.
+                memory: 64Mi
               limits:
                 # Install VM 2 GiB + QEMU overhead.
                 memory: 4Gi

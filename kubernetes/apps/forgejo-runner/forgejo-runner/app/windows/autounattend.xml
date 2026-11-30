@@ -25,7 +25,7 @@
    <AutoLogon><Enabled>true</Enabled><Username>Administrator</Username><Password><Value>@ADMIN_PASSWORD@</Value><PlainText>true</PlainText></Password><LogonCount>1</LogonCount></AutoLogon>
    <OOBE><HideEULAPage>true</HideEULAPage><ProtectYourPC>3</ProtectYourPC></OOBE>
    <FirstLogonCommands><SynchronousCommand wcm:action="add"><Order>1</Order>
-    <CommandLine>cmd /c for %d in (D E F G H) do if exist %d:\setup.ps1 powershell -ExecutionPolicy Bypass -File %d:\setup.ps1</CommandLine>
+    <CommandLine>cmd /c for %d in (D E F G H I J K) do if exist %d:\setup.ps1 powershell -ExecutionPolicy Bypass -File %d:\setup.ps1</CommandLine>
    </SynchronousCommand></FirstLogonCommands>
   </component>
  </settings>
