@@ -4,7 +4,7 @@
 
 ## Engine and model
 
-- Image: `ghcr.io/tanguille/radiance:attnrel-<sha>`, our own build: upstream radiance 2.3.0 (which ships Inkling) plus our PR [#613](https://codeberg.org/StillDeadcode/radiance/pulls/613) (open):
+- Image: upstream `stilldeadcode/radiance` 2.4.1, which carries our PR [#613](https://codeberg.org/StillDeadcode/radiance/pulls/613) (closed unmerged, landed in 2.4.0; until then we ran our own `attnrel-<sha>` build of 2.3.0 plus #613):
   - the sort writes `moe_gather_inv`'s slot table;
   - relative attention: `_short` gqa-3 rows so 8-row verifies take the packed kernel, live prefill splits declared (without it a recorded mixed pass could fail the replay audit and stop the engine), a compact packed-verify workgroup with more KV splits, and Inkling's mixed passes keyed when they take the WMMA path;
   - `RADIANCE_REL_VARIANT=2` (a direct-from-memory verify kernel) and spizzerp's `RADIANCE_REL_COMPACT_MIN=1` ([Tangenius/radiance#1](https://codeberg.org/Tangenius/radiance/pulls/1)), both off by default;
