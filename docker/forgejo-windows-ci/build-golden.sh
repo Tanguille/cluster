@@ -27,9 +27,9 @@ install_image() {
     sed "s|@SSH_PUBKEY@|$(cat "${gen}/id_ed25519.pub")|g" "${TEMPLATES}/setup.ps1" >"${work}/cfg/setup.ps1"
     xorriso -as mkisofs -quiet -J -r -V CFG -o "${work}/cfg.iso" "${work}/cfg"
     qemu-img create -q -f qcow2 "${gen}/golden.qcow2" 24G
-    # Setup needs >= 1,280 MB; no network needed. setup.ps1 powers off, so QEMU exiting = done.
+    # Setup needs >= 1,280 MB; network only for online activation. setup.ps1 powers off, so QEMU exiting = done.
     timeout "${GOLDEN_INSTALL_TIMEOUT:-3600}" qemu-system-x86_64 -machine q35,accel=kvm -cpu host \
-        -smp 2 -m 2048 -display none -vga std -netdev user,id=n0,restrict=on -device e1000,netdev=n0 \
+        -smp 2 -m 2048 -display none -vga std -netdev user,id=n0 -device e1000,netdev=n0 \
         -rtc base=localtime -drive "file=${gen}/golden.qcow2,if=ide,format=qcow2,discard=unmap" \
         -drive "file=${ROOT}/iso/server2025-eval.iso,media=cdrom,readonly=on" \
         -drive "file=${work}/cfg.iso,media=cdrom,readonly=on" -boot once=d >"${work}/install.log" 2>&1 ||
