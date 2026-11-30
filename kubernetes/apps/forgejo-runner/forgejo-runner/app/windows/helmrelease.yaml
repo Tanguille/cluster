@@ -13,7 +13,6 @@ spec:
     defaultPodOptions:
       # Root here, QEMU included, is nobody on the node.
       hostUsers: false
-      automountServiceAccountToken: false
       priorityClassName: homelab-optional
       securityContext:
         seccompProfile: { type: RuntimeDefault }
@@ -28,7 +27,6 @@ spec:
           # Weekly, but build-golden only rebuilds when the image is 120 days old: the evaluation
           # licence lasts 180, so a failing build gets about eight more tries.
           schedule: "0 3 * * 0"
-          concurrencyPolicy: Forbid
           backoffLimit: 0
           # No ttlSecondsAfterFinished: a failed Job stays, and KubeJobFailed keeps firing until it is handled.
           activeDeadlineSeconds: 7200
@@ -58,9 +56,6 @@ spec:
       templates:
         type: configMap
         name: forgejo-windows-templates
-        globalMounts:
-          - path: /templates
-            readOnly: true
       scratch:
         type: emptyDir
         sizeLimit: 5Gi
