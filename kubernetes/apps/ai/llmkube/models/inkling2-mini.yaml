@@ -110,7 +110,7 @@ spec:
       type: Unconfined
   resources:
     cpu: "2"
-    # Engine log pins 16.00 tier + 7.8 checkpoints + 1.03 host pool GiB (25.0 in all) on 2.3.0; re-measure after the 2.4.0 rollout.
+    # Engine log pins 16.00 tier + 7.8 checkpoints + 1.03 host pool GiB (25.0 in all) on 2.3.0; re-measure on 2.4.1.
     # qwen-3.8 pinned 26.4 GiB on 1.17. Only one of
     # the two is loaded at a time (park ram: never in the radiance config).
     memory: 26Gi
