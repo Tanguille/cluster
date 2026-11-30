@@ -52,10 +52,11 @@ spec:
     - -c
     - exec radiance --config /etc/radiance/config.yaml
     - radiance
-  # Upstream 2.3.0 plus our PR #613 until it merges (docs/llm-hosting/inkling2-mini-2026-11.md). After a bump the owner runs
+  # Upstream radiance 2.4.0 (d32d8dec), which carries our PR #613 (closed unmerged 11-27; its kernel is in 2.4.0 unchanged)
+  # (docs/llm-hosting/inkling2-mini-2026-11.md). After a bump the owner runs
   # from docs/llm-hosting: python3 bench/qualitygate.py needle --model inkling-2-mini --chat-needles (and qwen-3.8)
   # and prodshape.py --levels 8 (0 preemptions). The card holds one engine, so a bench means stopping production.
-  image: ghcr.io/tanguille/radiance:attnrel-2c0ca6ea@sha256:7bec50bae24b09e3df677456ed24af09f376ea5a652802ed19d82efea1e34422
+  image: ghcr.io/tanguille/radiance:v2.4.0-d32d8dec@sha256:c856977efd24bf2377d530b8ad28d65f0cedca8fb8e104226726ff5ba1c9d625
   # Variant 2 of the relative-attention kernel (reads K and V straight from memory). Unset, the build runs the older
   # kernel: same output, ~12% slower at 8 sessions.
   # COMPACT_MIN=1 lets one or two sessions' long verifies take the compact band too (default: 4 sessions and up).
@@ -109,7 +110,8 @@ spec:
       type: Unconfined
   resources:
     cpu: "2"
-    # Engine log pins 16.00 tier + 7.8 checkpoints + 1.03 host pool GiB (25.0 in all); qwen-3.8 pinned 26.4 GiB on 1.17. Only one of
+    # Engine log pins 16.00 tier + 7.8 checkpoints + 1.03 host pool GiB (25.0 in all) on 2.3.0; re-measure after the 2.4.0 rollout.
+    # qwen-3.8 pinned 26.4 GiB on 1.17. Only one of
     # the two is loaded at a time (park ram: never in the radiance config).
     memory: 26Gi
     # The engine warns when it pins over 80% of the limit. A ceiling, not a reservation: 64Gi would pass
