@@ -4,13 +4,7 @@
 
 ## Engine and model
 
-- Image: `ghcr.io/tanguille/radiance:attnrel-<sha>`, our own build: upstream radiance 2.3.0 (which ships Inkling) plus our PR [#613](https://codeberg.org/StillDeadcode/radiance/pulls/613) (open):
-  - the sort writes `moe_gather_inv`'s slot table;
-  - relative attention: `_short` gqa-3 rows so 8-row verifies take the packed kernel, live prefill splits declared (without it a recorded mixed pass could fail the replay audit and stop the engine), a compact packed-verify workgroup with more KV splits, and Inkling's mixed passes keyed when they take the WMMA path;
-  - `RADIANCE_REL_VARIANT=2` (a direct-from-memory verify kernel) and spizzerp's `RADIANCE_REL_COMPACT_MIN=1` ([Tangenius/radiance#1](https://codeberg.org/Tangenius/radiance/pulls/1)), both off by default;
-  - host tests on, minus seven that fail only inside BuildKit or on a loaded builder (`TEST_EXCLUDE`: `avx_check` needs io_uring, plus `dashboard_test`, `gbnf_test_shard2`, `quant_ggml_test`, `shipped_plugins_test`, `artifact_sums`, `trigger_test`).
-
-  Built with rootless BuildKit from the upstream Dockerfile (ccache mount); move to the upstream image once #613 merges.
+- Image: upstream `stilldeadcode/radiance` 2.4.1. Our PR [#613](https://codeberg.org/StillDeadcode/radiance/pulls/613) was closed unmerged on 11-27 and landed unchanged in 2.4.0: the `moe_gather_inv` slot table, packed 8-row verifies, live prefill splits, the compact verify workgroup and keyed WMMA mixed passes. `RADIANCE_REL_VARIANT=2` and spizzerp's `RADIANCE_REL_COMPACT_MIN=1` ([Tangenius/radiance#1](https://codeberg.org/Tangenius/radiance/pulls/1)) are off by default and set in `inkling2-mini.yaml`. Until 2.4.1 we ran our own `attnrel-<sha>` build of 2.3.0 plus #613; the dated sections below measure those builds.
 - Model: upstream's [StillDeadcode/inkling-2-mini-iq4r-v4](https://huggingface.co/StillDeadcode/inkling-2-mini-iq4r-v4), a ready `.rad` (IQR-V4 experts, DFlash2 drafter, vision tower). 2.3.0 refuses the older NVFP4/DSpark containers by name.
 
 ## Config and why
