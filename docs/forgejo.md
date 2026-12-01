@@ -116,6 +116,48 @@ jobs:
       - run: cargo build --locked && cargo test --locked
 ```
 
+### Windows tests
+
+`runs-on: victory-windows` runs Windows-only Rust tests on real Windows, with no Windows machine
+involved. The job image `ghcr.io/tanguille/forgejo-windows-ci` (`docker/forgejo-windows-ci/`)
+cross-compiles with `cargo xwin`. `win-test` then boots a throwaway Windows Server 2025 Core VM
+(QEMU/KVM, 1 GiB, `-snapshot`, no network) from the golden image, copies the test exe in over SSH and
+runs each filter. A filter fails when it errors or matches no test. Jobs run on control-1, the only
+node with `squat.ai/kvm` and the golden PVC.
+
+```yaml
+on: [push, pull_request]
+jobs:
+  windows:
+    runs-on: victory-windows
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo fmt --all --check
+      - run: cargo xwin clippy --target x86_64-pc-windows-msvc --workspace --all-targets --locked -- -D warnings
+      - name: Windows tests
+        run: |
+          exe=$(RUSTFLAGS="-C target-feature=+crt-static" cargo xwin test --target x86_64-pc-windows-msvc \
+            --locked --all-features --lib -p victory-gpu --no-run --message-format=json \
+            | jq -r 'select(.profile.test == true) | .executable // empty')
+          win-test "$exe" watch::tests host::card_steps::tests
+```
+
+- Build test binaries with `+crt-static`: Server Core has no `VCRUNTIME140.dll`, and a dynamic exe
+  exits silently.
+- Use `actions/checkout@v4`: the image has Node 20, not the Node 24 newer checkout versions need.
+- Filters must be plain libtest paths (`[A-Za-z0-9_:]`); they run through `cmd.exe`.
+
+The golden image is a Windows Server 2025 **evaluation** (180 days). The `forgejo-windows-golden`
+CronJob checks weekly and rebuilds when the image is 120 days old. Its install VM activates the
+evaluation online, and the job boot-checks the licence now and 11 days ahead before switching
+`current`. A failed rebuild keeps its Job, so `KubeJobFailed` fires. To rebuild by hand:
+
+```bash
+mise exec -- kubectl -n forgejo-runner create job --from=cronjob/forgejo-windows-golden golden-manual
+```
+
+Set `GOLDEN_FORCE=1` on the Job to rebuild an image that is still young.
+
 ### Runner registration
 
 The runner secret (`token`, `uuid`, `cache-secret`) is in

@@ -138,7 +138,7 @@ Re-check every version and digest from its registry at execution time.
 
 #### Wave 2 (sequential) — Golden image
 
-- [ ] Chunk 3: Golden PVC, templates, rebuild CronJob, first build (depends on 1, 2)
+- [x] Chunk 3: Golden PVC, templates, rebuild CronJob, first build (#7474, fixes #7487/#7488)
 
 #### Wave 3 (sequential) — Runner label and docs
 
@@ -224,7 +224,7 @@ Re-check every version and digest from its registry at execution time.
 
 ### Chunk 3: Golden image PVC and rebuild CronJob
 
-**Status:** Not Started · **Wave:** 2 · **Estimated Context:** ~45k · **Complexity:** High
+**Status:** Complete · **Wave:** 2 · **Estimated Context:** ~45k · **Complexity:** High
 
 #### Prerequisites
 
@@ -242,6 +242,8 @@ Chunk 1 check passed; Chunk 2 merged to main and its image pushed (digest known)
 
 - [ ] `current` → `gen-<ts>/` with `golden.qcow2` and `id_ed25519`; the job log shows `TIMEBASED_EVAL` with days left, and the +11-day boot still reports the evaluation as valid.
 - [ ] Second manual run exits early (age check) without touching the image.
+
+**Result (2026-12-01):** the first build (`golden-initial`) installed but never answered SSH. Reproduced locally: the inbox `OpenSSH-Server-In-TCP` rule does not cover the Public profile QEMU's user network gets (the `-Profile Any` rule had been dropped in #7474's simplify), and an offline install leaves the evaluation in a 10-day grace period. #7487 restored the rule, gives the install VM network and runs `slmgr /ato`; #7488 bumped the digest. `golden-2`: install 661 s on control-1, check boots SSH in 12-13 s, `TIMEBASED_EVAL` Licensed now and at +11 days, `current -> gen-20261201000805`.
 
 **Deviations (2026-11-30):** the CronJob is an app-template `type: cronjob` HelmRelease (the repo pattern, `seerr/cleanup.yaml`), not a raw `batch/v1` one. No new PrometheusRule: the Job keeps no `ttlSecondsAfterFinished`, so a failed rebuild holds `KubeJobFailed` until handled, which covers a stale image.
 

@@ -66,6 +66,7 @@ spec:
           - ubuntu-latest:k8s:///config/podspec-default.yaml
           - default:k8s:///config/podspec-default.yaml
           - rust:k8s:///config/podspec-rust.yaml
+          - victory-windows:k8s:///config/podspec-windows.yaml
         timeout: 3h
         shutdown_timeout: 3m
     podSpecs:
@@ -132,4 +133,53 @@ spec:
           - name: shared
             emptyDir:
               sizeLimit: 30Gi
+        restartPolicy: Never
+      podspec-windows.yaml: |
+        # Windows-only Rust tests: cross-compile with cargo xwin, then `win-test` boots a throwaway
+        # Windows Server Core VM from the golden image (docs/forgejo.md, Windows tests).
+        hostUsers: false
+        automountServiceAccountToken: false
+        priorityClassName: homelab-optional
+        # KVM and the golden PVC (RWO) are only on control-1.
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values: [control-1]
+        containers:
+          - name: main
+            image: ghcr.io/tanguille/forgejo-windows-ci:0.24.2@sha256:8736da6e0200fa799126768366443aa79bbbfbd93c1011e9e15a181c840f8e12
+            imagePullPolicy: IfNotPresent
+            env:
+              - name: TAR_OPTIONS
+                value: --no-same-owner
+              - name: CARGO_BUILD_JOBS
+                value: "4"
+              - name: CARGO_INCREMENTAL
+                value: "0"
+            # Same budget as rust: the build peaks first, then the 1 GiB VM runs alone.
+            resources:
+              requests:
+                cpu: "2"
+                memory: 4Gi
+                ephemeral-storage: 20Gi
+              limits:
+                memory: 8Gi
+                squat.ai/kvm: 1
+            volumeMounts:
+              - name: golden
+                mountPath: /golden
+                readOnly: true
+        volumes:
+          # Checkout, target/ and the VM's -snapshot overlay.
+          - name: shared
+            emptyDir:
+              sizeLimit: 30Gi
+          - name: golden
+            persistentVolumeClaim:
+              claimName: forgejo-windows-golden
+              readOnly: true
         restartPolicy: Never
