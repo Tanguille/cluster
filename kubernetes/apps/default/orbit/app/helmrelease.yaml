@@ -32,33 +32,42 @@ spec:
           app:
             image:
               repository: ghcr.io/coollabsio/orbit
-              tag: 0.4.1
+              tag: 0.5.0
             # Attachments stay on the image's default path under /var/lib/orbit.
             env:
-              # Direct to postgres16-rw without TLS (ORBIT_DATABASE_URL is in orbit-secret): Orbit 0.4.1 is built without
-              # Postgres TLS, which the poolers require, and needs session state (advisory locks, LISTEN).
+              # Session pooler: Orbit needs session state (advisory locks, LISTEN). The poolers require TLS; the CNPG cert is self-signed.
+              # $(ORBIT_DB_PASSWORD) comes from envFrom, which Kubernetes defines before env.
+              ORBIT_DATABASE_URL: postgres://orbit:$(ORBIT_DB_PASSWORD)@pgbouncer-session.database.svc.cluster.local:5432/orbit?sslmode=require
               # Two pools of this size plus one lock connection: 11 backends at most.
               ORBIT_DATABASE_MAX_CONNECTIONS: "5"
               ORBIT_PUBLIC_ORIGIN: https://orbit.${SECRET_DOMAIN}
-              # Envoy connects from the pod network (networkpolicy.yaml keeps other pods out); loopback is the readiness exec.
-              ORBIT_TRUSTED_PROXIES: 127.0.0.1/32,${POD_CIDR}
+              # Envoy connects from the pod network (networkpolicy.yaml keeps other pods out).
+              ORBIT_TRUSTED_PROXIES: ${POD_CIDR}
               ORBIT_OPEN_REGISTRATION: "false"
               ORBIT_SMTP_HOST: smtp-relay.network.svc.cluster.local
               ORBIT_SMTP_SECURITY: none
               ORBIT_SMTP_FROM: orbit@${SECRET_DOMAIN}
+              # Renovate tracks releases.
+              ORBIT_UPDATE_CHECK: "false"
             envFrom:
               - secretRef:
                   name: orbit-secret
+            # The health paths are the only ones that answer plain HTTP.
             probes:
               liveness:
                 enabled: true
-              # Orbit answers 400 https_required to plain HTTP from the kubelet, health paths included.
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health/live
+                    port: &port 8080
               readiness:
                 enabled: true
                 custom: true
                 spec:
-                  exec:
-                    command: ["/orbit", "healthcheck"]
+                  httpGet:
+                    path: /health/ready
+                    port: *port
                   timeoutSeconds: 5
               # Orbit binds only after migrations and the pre-migration backup.
               startup:
@@ -80,7 +89,7 @@ spec:
       app:
         ports:
           http:
-            port: 8080
+            port: *port
 
     persistence:
       data:

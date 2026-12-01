@@ -131,7 +131,7 @@ Checks: Cloudflare firewall analytics shows `skip` for `orbit-webhook`, and Orbi
 
 Never attach the UI route to `envoy-external`, and keep the webhook on its own host. k8s-gateway answers a host that sits on both gateways with both IPs, so half the clients land on `envoy-external`, which 404s the UI and `/mcp` (the unified vMCP marked the Orbit backend degraded when this happened).
 
-Postgres: Orbit connects straight to `postgres16-rw` without TLS, because 0.4.1 is built without Postgres TLS ([coollabsio/orbit#155](https://github.com/coollabsio/orbit/issues/155)) and the poolers require it. `pg_stat_ssl` shows all of its connections as plaintext. A `hostnossl ... reject` rule in `pg_hba` would lock it out, and Orbit exits (the pod restarts) when its lock connection drops, for example on a failover. The `orbit` database is its own `Database` manifest: Orbit only accepts builtin `C.UTF-8`.
+Postgres: Orbit connects through `pgbouncer-session` with `sslmode=require` (TLS since 0.5.0, [coollabsio/orbit#155](https://github.com/coollabsio/orbit/issues/155)); session mode keeps its advisory locks and `LISTEN`. Orbit exits (the pod restarts) when its lock connection drops, for example on a failover. The `orbit` database is its own `Database` manifest: Orbit only accepts builtin `C.UTF-8`.
 
 Every request must arrive through Envoy: Orbit answers `400 https_required` to plain HTTP on the Service, so a `kubectl port-forward` does not work. `orbit-ingress-deny` also blocks every pod but `envoy-internal` and `envoy-external` from port 8080, in-cluster agents included: they use the public URL.
 
