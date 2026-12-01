@@ -89,6 +89,18 @@ spec:
           fastcgi_read_timeout 3600s;
           # Nothing scrapes the native /metrics, and any pod can spoof X-Forwarded-For into its loopback allowlist, so PHP never sees it.
           location ~ ^/(?:index\.php/)?metrics(?:/|$) { return 404; }
+          # AppAPI reaches ExApps (heartbeat, init, tasks) via $nextcloud_url/exapps/, which HaRP serves.
+          # In-cluster only: Envoy always sets X-Forwarded-For, AppAPI's direct calls never do. No ExApp here has a UI.
+          # Resolved per request, so nginx still starts when harp is absent.
+          location ^~ /exapps/ {
+            if ($http_x_forwarded_for) { return 404; }
+            resolver ${COREDNS_IP} valid=30s;
+            set $harp http://harp.default.svc.cluster.local:8780;
+            proxy_pass $harp;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_read_timeout 1800s;
+          }
       resources:
         requests:
           cpu: 5m
