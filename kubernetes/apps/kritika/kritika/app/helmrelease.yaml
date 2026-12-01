@@ -143,6 +143,9 @@ spec:
         home:
           host: forgejo.${SECRET_DOMAIN}
           accounts: [VIctory]
+          # The bot's authorized integrations (read-only one for runner pods).
+          audience: u:3:f0f7f74a-ff41-4207-b7f0-c41a8460e675
+          runnerAudience: u:3:c76d8544-dd33-4c18-a714-c2424d44e8fc
           privateKey: { env: FORGEJO_PRIVATE_KEY }
           webhookSecret: { env: FORGEJO_WEBHOOK_SECRET }
       providers:
