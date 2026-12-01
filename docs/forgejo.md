@@ -176,8 +176,10 @@ mise exec -- kubectl -n forgejo-runner create job --from=cronjob/forgejo-windows
   fallback but was not needed: it is long-lived, has no per-run reset and is reached over the LAN.
 - **Golden PVC layout** (`forgejo-windows-golden`, ceph-block, no backup): `iso/` (evaluation ISO plus
   its sha256), `gen-<timestamp>/{golden.qcow2,id_ed25519}`, and a `current` symlink switched
-  atomically. A fresh SSH key pair and admin password come with each build. The password is never
-  stored, and the previous generation is kept for jobs still reading it.
+  atomically. Each build makes a fresh SSH key pair and a random Administrator password. The password
+  only exists in plaintext briefly, in the build's work directory and in Windows Setup's Panther copy,
+  which `setup.ps1` deletes. The account keeps it as its credential, but no one keeps a copy, so jobs
+  reach the VM by key only. The previous generation is kept for jobs still reading it.
 - **Build pitfalls, both fixed:** the inbox `OpenSSH-Server-In-TCP` rule does not cover the Public
   profile that QEMU's user network gets, so `setup.ps1` adds a `-Profile Any` rule. An offline install
   leaves the evaluation in a 10-day grace period, so the install VM has network and runs `slmgr /ato`.
