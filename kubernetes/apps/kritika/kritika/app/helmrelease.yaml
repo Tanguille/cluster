@@ -64,6 +64,18 @@ spec:
       egressPorts:
         - 443
         - 4000
+      # Our Forgejo via envoy-internal: socket LB rewrites 443 to the envoy pods' 10443.
+      extraEgress:
+        - to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: network
+              podSelector:
+                matchLabels:
+                  gateway.networking.k8s.io/gateway-name: envoy-internal
+          ports:
+            - port: 10443
+              protocol: TCP
       # Instance pods only, not poolers: the server connects to the primary directly.
       postgres:
         namespace: database
@@ -98,6 +110,16 @@ spec:
           secretKeyRef:
             name: kritika-secret
             key: github-webhook-secret
+      FORGEJO_PRIVATE_KEY:
+        valueFrom:
+          secretKeyRef:
+            name: kritika-secret
+            key: forgejo-private-key
+      FORGEJO_WEBHOOK_SECRET:
+        valueFrom:
+          secretKeyRef:
+            name: kritika-secret
+            key: forgejo-webhook-secret
       ADMIN_PASSWORD:
         valueFrom:
           secretKeyRef:
@@ -116,6 +138,13 @@ spec:
           clientId: Iv23liEpcPGN5z8KRBta
           privateKey: { env: GITHUB_APP_PRIVATE_KEY }
           webhookSecret: { env: GITHUB_APP_WEBHOOK_SECRET }
+      # Bot user `kritika` on our Forgejo; tokens are short-lived JWTs signed with privateKey.
+      forgejo:
+        home:
+          host: forgejo.${SECRET_DOMAIN}
+          accounts: [VIctory]
+          privateKey: { env: FORGEJO_PRIVATE_KEY }
+          webhookSecret: { env: FORGEJO_WEBHOOK_SECRET }
       providers:
         llm: &llm
           type: openai
@@ -318,6 +347,8 @@ spec:
           - git.enoent.fr
           - "*.erwanleboucher.dev"
           - docker.dragonflydb.io
+          # Our Forgejo resolves to the envoy-internal LB address, which the gateway refuses as private otherwise.
+          - ${ENVOY_INTERNAL_IP}
           - mcr.microsoft.com
           - "*.data.mcr.microsoft.com"
           # Package indexes and downloads.
