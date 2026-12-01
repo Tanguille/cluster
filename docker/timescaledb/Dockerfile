@@ -7,9 +7,10 @@ FROM ghcr.io/cloudnative-pg/postgresql:${PG_MAJOR}-minimal-trixie AS builder
 
 ARG PG_MAJOR
 # renovate: datasource=github-releases depName=timescale/timescaledb
-ARG TIMESCALEDB_VERSION=2.32.1
+ARG TIMESCALEDB_VERSION=2.32.2
 
 USER 0
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # The checksum pins the repo signing key; a rotation fails the build instead of trusting a new key.
 ADD --chmod=644 --checksum=sha256:eb53bd3dc31e06fbf1ed769139f12b1fffaf1958a96c9b4f9727c19aada83321 \
@@ -28,13 +29,14 @@ RUN echo "deb [signed-by=/etc/apt/keyrings/timescaledb.asc] https://packagecloud
 # The deb ships every versioned library back to 2.23 (440 MB). Keep the current and two previous:
 # the deployed version's .so must stay so CNPG's ALTER EXTENSION UPDATE can run, and the extra one
 # covers a single skipped release.
-RUN cd "/usr/lib/postgresql/${PG_MAJOR}/lib" \
-    && keep="$(printf '%s\n' timescaledb-tsl-*.so | sed 's/^timescaledb-tsl-\(.*\)\.so$/\1/' | sort -V | grep -Fx -B2 "${TIMESCALEDB_VERSION}")" \
+WORKDIR /usr/lib/postgresql/${PG_MAJOR}/lib
+RUN keep="$(printf '%s\n' timescaledb-tsl-*.so | sed 's/^timescaledb-tsl-\(.*\)\.so$/\1/' | sort -V | grep -Fx -B2 "${TIMESCALEDB_VERSION}")" \
     && for f in timescaledb-*.so; do \
         v="${f##*-}"; \
         echo "${keep}" | grep -Fxq "${v%.so}" || rm "${f}"; \
     done \
     && ls -l timescaledb*
+USER 65532:65532
 
 FROM scratch
 ARG PG_MAJOR

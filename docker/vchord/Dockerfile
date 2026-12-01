@@ -15,7 +15,9 @@ USER 0
 # The release publishes a .sha256 next to each deb; it catches a corrupt download, not a swapped release.
 ADD https://github.com/pgsty/vchord/releases/download/${VCHORD_VERSION}/postgresql-${PG_MAJOR}-vchord_${VCHORD_VERSION}-1_amd64.deb /tmp/
 ADD https://github.com/pgsty/vchord/releases/download/${VCHORD_VERSION}/postgresql-${PG_MAJOR}-vchord_${VCHORD_VERSION}-1_amd64.deb.sha256 /tmp/
-RUN cd /tmp && sha256sum -c ./*.sha256 && dpkg-deb -x ./*.deb /out
+WORKDIR /tmp
+RUN sha256sum -c ./*.sha256 && dpkg-deb -x ./*.deb /out
+USER 65532:65532
 
 FROM scratch
 ARG PG_MAJOR
