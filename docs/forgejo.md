@@ -156,7 +156,15 @@ evaluation online, and the job boot-checks the licence now and 11 days ahead bef
 mise exec -- kubectl -n forgejo-runner create job --from=cronjob/forgejo-windows-golden golden-manual
 ```
 
-Set `GOLDEN_FORCE=1` on the Job to rebuild an image that is still young.
+To rebuild an image that is still young, add `GOLDEN_FORCE=1` before the Job exists (a Job's pod
+template cannot change after creation):
+
+```bash
+mise exec -- kubectl -n forgejo-runner create job --from=cronjob/forgejo-windows-golden golden-manual \
+  --dry-run=client -o yaml \
+  | yq '.spec.template.spec.containers[0].env += [{"name": "GOLDEN_FORCE", "value": "1"}]' \
+  | mise exec -- kubectl apply -f -
+```
 
 ### Runner registration
 
