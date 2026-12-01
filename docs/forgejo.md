@@ -153,17 +153,17 @@ evaluation online, and the job boot-checks the licence now and 11 days ahead bef
 `current`. A failed rebuild keeps its Job, so `KubeJobFailed` fires. To rebuild by hand:
 
 ```bash
-mise exec -- kubectl -n forgejo-runner create job --from=cronjob/forgejo-windows-golden golden-manual
+mise exec -- kubectl -n forgejo-runner create job --from=cronjob/forgejo-windows-golden "golden-$(date +%Y%m%d%H%M)"
 ```
 
 To rebuild an image that is still young, add `GOLDEN_FORCE=1` before the Job exists (a Job's pod
-template cannot change after creation):
+template cannot change after creation). Each run gets its own Job name:
 
 ```bash
-mise exec -- kubectl -n forgejo-runner create job --from=cronjob/forgejo-windows-golden golden-manual \
+mise exec -- kubectl -n forgejo-runner create job --from=cronjob/forgejo-windows-golden "golden-force-$(date +%Y%m%d%H%M)" \
   --dry-run=client -o yaml \
   | yq '.spec.template.spec.containers[0].env += [{"name": "GOLDEN_FORCE", "value": "1"}]' \
-  | mise exec -- kubectl apply -f -
+  | mise exec -- kubectl create -f -
 ```
 
 ### Runner registration
