@@ -36,8 +36,8 @@ spec:
             # Attachments stay on the image's default path under /var/lib/orbit.
             env:
               # Session pooler: Orbit needs session state (advisory locks, LISTEN). The poolers require TLS; the CNPG cert is self-signed.
-              # $(ORBIT_DB_PASSWORD) comes from envFrom, which Kubernetes defines before env.
-              ORBIT_DATABASE_URL: postgres://orbit:$(ORBIT_DB_PASSWORD)@pgbouncer-session.database.svc.cluster.local:5432/orbit?sslmode=require
+              # $(DB_PASSWORD) comes from envFrom, which Kubernetes defines before env. No ORBIT_ prefix: Orbit exits on unknown ORBIT_* variables.
+              ORBIT_DATABASE_URL: postgres://orbit:$(DB_PASSWORD)@pgbouncer-session.database.svc.cluster.local:5432/orbit?sslmode=require
               # Two pools of this size plus one lock connection: 11 backends at most.
               ORBIT_DATABASE_MAX_CONNECTIONS: "5"
               ORBIT_PUBLIC_ORIGIN: https://orbit.${SECRET_DOMAIN}
