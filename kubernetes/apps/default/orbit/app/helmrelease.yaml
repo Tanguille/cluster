@@ -35,11 +35,9 @@ spec:
               tag: 0.5.0
             # Attachments stay on the image's default path under /var/lib/orbit.
             env:
-              # Direct to postgres16-rw (ORBIT_DATABASE_URL is in orbit-secret); Orbit needs session state (advisory locks, LISTEN).
-              # Two pools of this size plus one lock connection: 11 backends at most.
+              # ORBIT_DATABASE_URL (orbit-secret) goes through pgbouncer-session with sslmode=require: Orbit needs session state
+              # (advisory locks, LISTEN). Two pools of this size plus one lock connection: 11 backends at most.
               ORBIT_DATABASE_MAX_CONNECTIONS: "5"
-              # sqlx reads it as the default; an sslmode in the URL wins. Encrypt-only: the CNPG cert is self-signed.
-              PGSSLMODE: require
               ORBIT_PUBLIC_ORIGIN: https://orbit.${SECRET_DOMAIN}
               # Envoy connects from the pod network (networkpolicy.yaml keeps other pods out).
               ORBIT_TRUSTED_PROXIES: ${POD_CIDR}
