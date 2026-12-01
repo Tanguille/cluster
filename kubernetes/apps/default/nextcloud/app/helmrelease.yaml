@@ -209,6 +209,8 @@ spec:
               0 => 'nextcloud.${SECRET_DOMAIN}',
               1 => 'localhost',
               2 => '127.0.0.1',
+              // ExApps (HaRP daemon nextcloud_url) call the API in-cluster.
+              3 => 'nextcloud.default.svc.cluster.local',
             ),
           );
         misc.config.php: |-
