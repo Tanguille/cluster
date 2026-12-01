@@ -7,12 +7,12 @@ require explicit approval. This runbook is guidance, not authorization to do the
 
 ## Current configuration and key scope
 
-- [`.sops.yaml`](../.sops.yaml) encrypts all values in `talos/*.sops.yaml`
-  with a classical age recipient; `kubernetes/` uses a PQ age
-  recipient and encrypts `data`/`stringData` values, leaving resource metadata public.
+- [`.sops.yaml`](../.sops.yaml) encrypts to a single PQ age recipient: all values in
+  `talos/*.sops.yaml`, and only `data`/`stringData` values in `kubernetes/`, leaving
+  resource metadata public.
 - [`.mise.toml`](../.mise.toml) points `SOPS_AGE_KEY_FILE` at the local `age.key`.
-  Preserve **both classical and PQ identities** in that file and in recovery
-  backups. A classical-only copy can decrypt Talos but fails on Kubernetes.
+  The PQ identity in that file and in recovery backups decrypts every file; no file
+  uses the old classical identity anymore.
 - The [`cluster-apps`](../kubernetes/flux/cluster/ks.yaml) Kustomization
   renders `kubernetes/apps` and patches every child Flux Kustomization with
   `decryption.provider: sops` and no `secretRef`, so kustomize-controller's
