@@ -29,7 +29,7 @@ spec:
   modelRef: decision
   # CUDA 13 image: its PTX loads on Turing because toolkit >= 1.19.1 injects the image's compat libcuda
   # (llama.cpp #31503); measured on the 2070 in docs/nvidia-gpu-control-1.md.
-  image: ghcr.io/ggml-org/llama.cpp:server-cuda13@sha256:e4415a86dde9ef26968227c038b4bfbac65e912d8d061b5e107941b0e15d9fb2
+  image: ghcr.io/ggml-org/llama.cpp:server-cuda13@sha256:47125ee3298e7b62b3fdbed98af34cf65b998a8ab6ac126962f78adb23927780
   # Turing is PTX-only: a cold JIT cache costs ~60 s at start and ~25 s at the first request, a warm one 1-2 s.
   # A per-service subPath of the model-cache PVC keeps it writable while the models stay read-only.
   env:
