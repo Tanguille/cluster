@@ -9,6 +9,8 @@ FROM docker.io/messense/cargo-xwin:0.24.2@sha256:62cdd6e8b73628c7de5c166dd94e044
 # Pinned by VIctory's rust-toolchain.toml; baked in so jobs skip a toolchain download.
 ARG RUST_TOOLCHAIN=1.100.1
 
+# Unpinned on purpose: Debian drops superseded versions, and the digest-pinned base fixes the release.
+# skipcq: DOK-DL3008
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates curl jq openssh-client qemu-system-x86 qemu-utils xorriso \
