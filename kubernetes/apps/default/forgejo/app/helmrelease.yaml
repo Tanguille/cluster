@@ -55,7 +55,9 @@ spec:
                 fi
                 if [ "$forgejo" = "$templates_for" ]; then
                   fetch templates 243829fc74438cbdc81679a9411f55ba2cbab054ceb879ef80bca0d8b94b844d
-                  tar -xzvf /tmp/templates.tar.gz -C $data | grep -v '/$' > $data/.github-theme-templates
+                  # Listed before extracting, so cleanup also covers an extraction that was cut short.
+                  tar -tzf /tmp/templates.tar.gz | grep -v '/$' > $data/.github-theme-templates
+                  tar -xzf /tmp/templates.tar.gz -C $data
                 fi
                 echo "$theme $forgejo" > $data/.github-theme
             securityContext: &securityContext
