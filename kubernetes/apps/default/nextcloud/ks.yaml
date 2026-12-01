@@ -47,9 +47,6 @@ metadata:
   namespace: &namespace default
 spec:
   targetNamespace: *namespace
-  dependsOn:
-    - name: nextcloud-exapps
-      namespace: nextcloud-exapps
   path: ./kubernetes/apps/default/nextcloud/harp
   prune: true
   interval: 30m
