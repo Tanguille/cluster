@@ -50,7 +50,7 @@ spec:
             envFrom:
               - secretRef:
                   name: orbit-secret
-            # The health paths answer plain HTTP since 0.5.0.
+            # The health paths are the only ones that answer plain HTTP.
             probes:
               liveness:
                 enabled: true
@@ -58,14 +58,14 @@ spec:
                 spec:
                   httpGet:
                     path: /health/live
-                    port: 8080
+                    port: &port 8080
               readiness:
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
                     path: /health/ready
-                    port: 8080
+                    port: *port
                   timeoutSeconds: 5
               # Orbit binds only after migrations and the pre-migration backup.
               startup:
@@ -87,7 +87,7 @@ spec:
       app:
         ports:
           http:
-            port: 8080
+            port: *port
 
     persistence:
       data:
