@@ -33,16 +33,14 @@ if [ "$HOUR" -ge 2 ] && [ ! -e "$STAMP" ]; then
     done
 fi
 
-# Weekly recognize window. recognize_backend never unloads models, so scaling
-# it to 0 is the only way to free the 2070's VRAM for decision. The window is
-# Sunday 01:00-07:00 local; DOW/HM must match gpu-window.yaml's schedules.
+# Weekly recognize window, Sunday 01:00-07:00 local (gpu-window.yaml's schedules
+# must match). recognize_backend never unloads models, so disabling the app is
+# the only way to free the 2070's VRAM for decision's 07:00 scale-up. Enabled
+# only while decision is scaled down (/health refuses the connection, curl rc 7),
+# so a decision crash on another day never enables it. Failures here only warn.
 # Literal zone: the nextcloud-scripts ConfigMap has Flux substitution disabled.
-# Enabled only while decision is scaled down (/health refuses the connection,
-# curl rc 7) and before 06:30, so a decision crash on another day never enables
-# it. Disabled otherwise, after any running task finishes, so the 07:00
-# scale-up of decision finds the VRAM free. Failures here only warn.
-DOW=$(TZ=Europe/Brussels date +%u)
-HM=$((10#$(TZ=Europe/Brussels date +%H%M)))
+read -r DOW HM < <(TZ=Europe/Brussels date '+%u %H%M')
+HM=$((10#$HM))
 rc=0
 curl -s -m 3 -o /dev/null http://decision.ai.svc.cluster.local:8080/health || rc=$?
 open=0
