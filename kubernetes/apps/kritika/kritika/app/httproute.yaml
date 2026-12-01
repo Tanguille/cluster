@@ -30,7 +30,7 @@ spec:
         # Forgejo fetches the authorized integration's issuer discovery and keys here.
         - path:
             type: PathPrefix
-            value: /forgejo/
+            value: /forgejo/.well-known/
     # Review comments link to webUrl/#/..., which would 404 here; the redirect keeps the fragment.
     - matches:
         - path:
