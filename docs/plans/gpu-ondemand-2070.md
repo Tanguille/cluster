@@ -107,8 +107,8 @@ Enable recognize only when all of these hold: it is Sunday local, before 06:30, 
 ### Progress Tracker
 
 #### Wave 1 (parallel) — Manifests and script
-- [ ] Chunk 1: decision scale CronJobs + RBAC
-- [ ] Chunk 2: cron.sh recognize window
+- [x] Chunk 1: decision scale CronJobs + RBAC
+- [x] Chunk 2: cron.sh recognize window
 
 #### Wave 2 (sequential) — Live
 - [ ] Chunk 3: first window, measurement, backlog, docs (depends on Chunks 1, 2)
@@ -123,7 +123,7 @@ Enable recognize only when all of these hold: it is Sunday local, before 06:30, 
 ---
 
 ### Chunk 1: decision scale CronJobs + RBAC
-**Status:** Not Started · **Wave:** 1 · **Complexity:** Low
+**Status:** Complete · **Wave:** 1 · **Complexity:** Low
 
 #### Scope
 - `kubernetes/apps/ai/llmkube/models/gpu-window.yaml` (new), `kubernetes/apps/ai/llmkube/models/kustomization.yaml`
@@ -152,7 +152,7 @@ feat(llmkube): free the 2070 weekly for recognize by scaling decision to 0
 ---
 
 ### Chunk 2: cron.sh recognize window
-**Status:** Not Started · **Wave:** 1 · **Complexity:** Medium
+**Status:** Complete · **Wave:** 1 · **Complexity:** Medium
 
 #### Scope
 - `kubernetes/apps/default/nextcloud/app/scripts/cron.sh`
