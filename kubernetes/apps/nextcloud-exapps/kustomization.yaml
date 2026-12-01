@@ -1,0 +1,13 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: nextcloud-exapps
+
+components:
+  - ../../components/common
+  - ../../components/deny-apiserver-egress
+  - ../../components/deny-lan-egress
+
+resources:
+  - ./ks.yaml

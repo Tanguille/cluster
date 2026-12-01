@@ -1,0 +1,69 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: harp
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  values:
+    # AppAPI deploy daemon: HaRP creates the ExApp Deployments in nextcloud-exapps through the API server.
+    serviceAccount:
+      harp: {}
+    defaultPodOptions:
+      labels:
+        egress.home.arpa/kube-apiserver: allow
+
+    controllers:
+      harp:
+        serviceAccount:
+          identifier: harp
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/nextcloud/nextcloud-appapi-harp
+              tag: v0.4.8@sha256:4e9e5b5639de8f63b2a60c36ddcbef1888a0cf76e65ab5d864a5076922d93c8e
+            env:
+              NC_INSTANCE_URL: http://nextcloud.default.svc.cluster.local:8080
+              HP_K8S_ENABLED: "true"
+              HP_K8S_NAMESPACE: nextcloud-exapps
+              HP_SHARED_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: harp-secret
+                    key: HP_SHARED_KEY
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["/healthcheck.sh"]
+                  periodSeconds: 30
+                  timeoutSeconds: 10
+              readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["/healthcheck.sh"]
+                  failureThreshold: 30
+                  periodSeconds: 5
+                  timeoutSeconds: 10
+    service:
+      app:
+        ports:
+          http:
+            port: 8780
