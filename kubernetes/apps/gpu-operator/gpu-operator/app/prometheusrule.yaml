@@ -10,10 +10,14 @@ spec:
       rules:
         - alert: HighGpuUsage
           # nvidia_smi_utilization_gpu_ratio is 0-1, so 0.85 is 85%. pearl-miner fills the 2070 by design;
-          # its own rules cover heat and VRAM while it runs.
+          # its own rules cover heat and VRAM while it runs. recognize_backend does the same in the
+          # weekly window (replicas > 0 only while enabled).
           expr: |-
             avg_over_time(nvidia_smi_utilization_gpu_ratio[15m]) > 0.85
-            unless on () (sum(kube_deployment_status_replicas{namespace="web3", deployment="pearl-miner"}) > 0)
+            unless on () (
+              (sum(kube_deployment_status_replicas{namespace="web3", deployment="pearl-miner"}) > 0)
+              or on() (sum(kube_deployment_spec_replicas{namespace="nextcloud-exapps", deployment="nc-app-recognize-backend"}) > 0)
+            )
           for: 15m
           labels:
             severity: warning
