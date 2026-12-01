@@ -31,15 +31,17 @@ spec:
               - sh
               - -c
               - |
-                set -eu
+                set -euo pipefail
                 # The templates only install on the Forgejo major.minor the theme release was tested on (its release notes):
                 # on another minor they can stop Forgejo from starting, so such a bump removes them and keeps the CSS.
                 theme=1.6.0
                 templates_for=17.0
                 data=/var/lib/gitea
-                forgejo=$(forgejo --version | cut -d' ' -f3 | cut -d+ -f1)
-                # Everything persists on the data volume; reinstall only when the theme or Forgejo version changes.
+                forgejo=$(forgejo --version | cut -d' ' -f3 | cut -d. -f1-2)
+                # Everything persists on the data volume; reinstall only when the theme or Forgejo major.minor changes.
                 [ "$(cat $data/.github-theme 2>/dev/null)" = "$theme $forgejo" ] && exit 0
+                # Cleared first, so an interrupted run is retried instead of trusted.
+                rm -f $data/.github-theme
                 fetch() {
                   wget -qO /tmp/$1.tar.gz https://github.com/whereareiam/forgejo-github-theme/releases/download/$theme/theme-github-$1.tar.gz
                   echo "$2  /tmp/$1.tar.gz" | sha256sum -c -
@@ -51,7 +53,7 @@ spec:
                   xargs rm -f < $data/.github-theme-templates
                   rm $data/.github-theme-templates
                 fi
-                if [ "$(echo $forgejo | cut -d. -f1-2)" = "$templates_for" ]; then
+                if [ "$forgejo" = "$templates_for" ]; then
                   fetch templates 243829fc74438cbdc81679a9411f55ba2cbab054ceb879ef80bca0d8b94b844d
                   tar -xzvf /tmp/templates.tar.gz -C $data | grep -v '/$' > $data/.github-theme-templates
                 fi
