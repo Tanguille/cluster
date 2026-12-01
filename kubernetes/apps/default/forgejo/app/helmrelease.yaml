@@ -65,6 +65,9 @@ spec:
               # Explicit: the env-to-ini step persisted the old "false" in app.ini on the volume.
               FORGEJO__actions__ENABLED: "true"
               FORGEJO__federation__ENABLED: "false"
+              # Kritika's public host resolves to a LAN address here; both checks refuse private addresses unless named.
+              FORGEJO__webhook__ALLOWED_HOST_LIST: external,kritika-webhook.${SECRET_DOMAIN}
+              FORGEJO__authorized_integration__ALLOWED_DOMAINS: kritika-webhook.${SECRET_DOMAIN}
               FORGEJO__mirror__DEFAULT_INTERVAL: 10m
               # The relay trusts the pod CIDR without auth, and Forgejo refuses auth over plain SMTP, so none is set.
               FORGEJO__mailer__ENABLED: "true"

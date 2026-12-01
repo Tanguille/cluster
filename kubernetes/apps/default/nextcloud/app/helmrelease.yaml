@@ -185,7 +185,8 @@ spec:
           pm = dynamic
           ; php-fpm ini: only ';' comments are valid here, '#' fails the parser
           ; 4 workers starved /status.php past the 5s probe under a thumbnail burst; ~175MB RSS/worker measured
-          pm.max_children = 6
+          ; 6 filled up on unified search (~15 parallel provider requests), clients gave up with 499s; 12 x 175MB fits the 4Gi limit
+          pm.max_children = 12
           pm.start_servers = 4
           pm.min_spare_servers = 2
           pm.max_spare_servers = 6
@@ -221,6 +222,8 @@ spec:
             'loglevel' => 1,
             'logdateformat' => 'F d, Y H:i:s',
             'allow_local_remote_servers' => true,
+            // Index each user's timelinePath only; the default (1, everything) crawled the NAS mounts each cron run (~470k folders, 4.7s query).
+            'memories.index.mode' => '2',
             // config.php on the PVC keeps the install-time dbhost (the primary); this file overrides it.
             // Session pooler: the pgsql adapter reads inserted ids with a separate SELECT lastval(), which transaction pooling can route to another backend.
             'dbhost' => 'pgbouncer-session.database.svc.cluster.local:5432',
