@@ -7,7 +7,7 @@ FROM ghcr.io/cloudnative-pg/postgresql:${PG_MAJOR}-minimal-trixie AS builder
 
 ARG PG_MAJOR
 # renovate: datasource=github-releases depName=timescale/timescaledb
-ARG TIMESCALEDB_VERSION=2.32.1
+ARG TIMESCALEDB_VERSION=2.32.2
 
 USER 0
 
