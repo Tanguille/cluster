@@ -54,6 +54,7 @@ spec:
                 cpu: 1000m
                 memory: 3Gi
     defaultPodOptions:
+      runtimeClassName: gvisor
       priorityClassName: homelab-important
       securityContext:
         runAsNonRoot: true
