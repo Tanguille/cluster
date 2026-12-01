@@ -146,6 +146,11 @@
       automerge: true
     },
     {
+      description: "Never auto-merge Forgejo: the GitHub theme's templates drop out on any version they were not tested on, so bump them together",
+      matchPackageNames: ["codeberg.org/forgejo/forgejo"],
+      automerge: false
+    },
+    {
       description: "Never auto-merge kritika: pre-1.0, its chart values change between patches",
       matchPackageNames: ["/kritika/"],
       automerge: false
