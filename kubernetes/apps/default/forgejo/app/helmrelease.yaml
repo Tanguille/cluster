@@ -36,7 +36,9 @@ spec:
                 # on another minor they can stop Forgejo from starting, so such a bump removes them and keeps the CSS.
                 theme=1.6.0
                 templates_for=17.0
-                data=/var/lib/gitea
+                # Forgejo serves public/ and templates/ from its custom path; the cleanup list holds paths relative to it.
+                data=$GITEA_CUSTOM
+                cd $data
                 forgejo=$(forgejo --version | cut -d' ' -f3 | cut -d. -f1-2)
                 # Everything persists on the data volume; reinstall only when the theme or Forgejo major.minor changes.
                 [ "$(cat $data/.github-theme 2>/dev/null)" = "$theme $forgejo" ] && exit 0
