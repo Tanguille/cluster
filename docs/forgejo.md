@@ -166,6 +166,29 @@ mise exec -- kubectl -n forgejo-runner create job --from=cronjob/forgejo-windows
   | mise exec -- kubectl create -f -
 ```
 
+#### Windows test internals
+
+- **Why a VM, not Wine:** `cargo xwin` plus Wine runs most of VIctory's tests, but `watch::tests`
+  asks the kernel for placeholder memory (`NtQueryVirtualMemory`, `PLACEHOLDER_RESERVATION`), which
+  Wine does not report. Windows containers need a Windows host kernel, so a VM is the only option.
+- **KVM:** `generic-device-plugin` exposes `/dev/kvm` as `squat.ai/kvm` (count 4: three job slots plus
+  the rebuild). It works from `hostUsers: false` pods. Talos 1.15 `VirtualMachineConfig` was the
+  fallback but was not needed: it is long-lived, has no per-run reset and is reached over the LAN.
+- **Golden PVC layout** (`forgejo-windows-golden`, ceph-block, no backup): `iso/` (evaluation ISO plus
+  its sha256), `gen-<timestamp>/{golden.qcow2,id_ed25519}`, and a `current` symlink switched
+  atomically. A fresh SSH key pair and admin password come with each build. The password is never
+  stored, and the previous generation is kept for jobs still reading it.
+- **Build pitfalls, both fixed:** the inbox `OpenSSH-Server-In-TCP` rule does not cover the Public
+  profile that QEMU's user network gets, so `setup.ps1` adds a `-Profile Any` rule. An offline install
+  leaves the evaluation in a 10-day grace period, so the install VM has network and runs `slmgr /ato`.
+  Job VMs stay offline.
+- **Debugging a failed build:** run `build-golden` locally with the image, `--device /dev/kvm` and the
+  templates from `app/windows/` mounted at `/templates`. If SSH never answers, add a QEMU
+  `-monitor unix:...` socket and `screendump` the console: a logon screen means Windows booted and
+  sshd is unreachable.
+- **Measured (2026-12-01, control-1, nested):** golden build about 12.5 min (install 661 s), boot to
+  SSH 12-19 s. A VIctory E2E job took about 3 min: test build 65 s, all 7 filters passed.
+
 ### Runner registration
 
 The runner secret (`token`, `uuid`, `cache-secret`) is in
