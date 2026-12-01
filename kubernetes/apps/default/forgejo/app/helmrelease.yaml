@@ -32,14 +32,31 @@ spec:
               - -c
               - |
                 set -eu
-                # The CSS persists on the data volume; the versioned marker skips the download on later starts.
-                css=/var/lib/gitea/public/assets/css
-                [ -f "$css/.github-theme-1.6.0" ] && exit 0
-                wget -qO /tmp/theme.tar.gz https://github.com/whereareiam/forgejo-github-theme/releases/download/1.6.0/theme-github-base.tar.gz
-                echo '179d70644ebee77558f4e6e4c9f7e435e17c08755a8f3b9ae588e590de4f092f  /tmp/theme.tar.gz' | sha256sum -c -
-                mkdir -p "$css"
-                tar -xzf /tmp/theme.tar.gz -C "$css"
-                touch "$css/.github-theme-1.6.0"
+                # The templates only install on the Forgejo version the theme release was tested on (its release notes):
+                # on any other version they can stop Forgejo from starting, so a Forgejo bump removes them and keeps the CSS.
+                theme=1.6.0
+                templates_for=17.0.2
+                data=/var/lib/gitea
+                forgejo=$(forgejo --version | cut -d' ' -f3 | cut -d+ -f1)
+                # Everything persists on the data volume; reinstall only when the theme or Forgejo version changes.
+                [ "$(cat $data/.github-theme 2>/dev/null)" = "$theme $forgejo" ] && exit 0
+                fetch() {
+                  wget -qO /tmp/$1.tar.gz https://github.com/whereareiam/forgejo-github-theme/releases/download/$theme/theme-github-$1.tar.gz
+                  echo "$2  /tmp/$1.tar.gz" | sha256sum -c -
+                }
+                fetch base 179d70644ebee77558f4e6e4c9f7e435e17c08755a8f3b9ae588e590de4f092f
+                mkdir -p $data/public/assets/css
+                tar -xzf /tmp/base.tar.gz -C $data/public/assets/css
+                if [ -f $data/.github-theme-templates ]; then
+                  xargs rm -f < $data/.github-theme-templates
+                  rm $data/.github-theme-templates
+                fi
+                if [ "$forgejo" = "$templates_for" ]; then
+                  fetch templates 243829fc74438cbdc81679a9411f55ba2cbab054ceb879ef80bca0d8b94b844d
+                  tar -tzf /tmp/templates.tar.gz | grep -v '/$' > $data/.github-theme-templates
+                  tar -xzf /tmp/templates.tar.gz -C $data
+                fi
+                echo "$theme $forgejo" > $data/.github-theme
             securityContext: &securityContext
               allowPrivilegeEscalation: false
               capabilities: { drop: ["ALL"] }
@@ -50,7 +67,7 @@ spec:
               TZ: ${TIMEZONE}
               FORGEJO__server__ROOT_URL: https://forgejo.${SECRET_DOMAIN}/
               FORGEJO__server__DISABLE_SSH: "true"
-              # GitHub theme CSS, fetched by the "theme" initContainer into the data volume at startup. Default theme stays per-user.
+              # GitHub theme, installed by the "theme" initContainer: CSS always, templates on the tested Forgejo version. Default theme stays per-user.
               FORGEJO__ui__THEMES: "gitea-auto, gitea-light, gitea-dark, github-auto, github-light, github-dark, github-soft-dark"
               FORGEJO__security__INSTALL_LOCK: "true"
               FORGEJO__security__SECRET_KEY:
