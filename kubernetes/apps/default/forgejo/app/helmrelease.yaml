@@ -24,25 +24,25 @@ spec:
           reloader.stakater.com/auto: "true"
         initContainers:
           theme:
-            image:
-              repository: alpine
-              tag: 3.21
+            image: &image
+              repository: codeberg.org/forgejo/forgejo
+              tag: 17.0.2-rootless
             command:
               - sh
               - -c
               - |
-                set -e
-                cd /tmp
-                wget -qO theme-github-base.tar.gz https://github.com/whereareiam/forgejo-github-theme/releases/download/1.6.0/theme-github-base.tar.gz
-                echo '179d70644ebee77558f4e6e4c9f7e435e17c08755a8f3b9ae588e590de4f092f  theme-github-base.tar.gz' | sha256sum -c -
-                mkdir -p /var/lib/gitea/public/assets/css
-                tar -xzf theme-github-base.tar.gz -C /var/lib/gitea/public/assets/css
-                rm -f theme-github-base.tar.gz
+                set -eu
+                # The CSS persists on the data volume; the versioned marker skips the download on later starts.
+                css=/var/lib/gitea/public/assets/css
+                [ -f "$css/.github-theme-1.6.0" ] && exit 0
+                wget -qO /tmp/theme.tar.gz https://github.com/whereareiam/forgejo-github-theme/releases/download/1.6.0/theme-github-base.tar.gz
+                echo '179d70644ebee77558f4e6e4c9f7e435e17c08755a8f3b9ae588e590de4f092f  /tmp/theme.tar.gz' | sha256sum -c -
+                mkdir -p "$css"
+                tar -xzf /tmp/theme.tar.gz -C "$css"
+                touch "$css/.github-theme-1.6.0"
         containers:
           app:
-            image:
-              repository: codeberg.org/forgejo/forgejo
-              tag: 17.0.2-rootless
+            image: *image
             env:
               TZ: ${TIMEZONE}
               FORGEJO__server__ROOT_URL: https://forgejo.${SECRET_DOMAIN}/
