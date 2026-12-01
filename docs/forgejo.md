@@ -131,7 +131,7 @@ jobs:
   windows:
     runs-on: victory-windows
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: cargo fmt --all --check
       - run: cargo xwin clippy --target x86_64-pc-windows-msvc --workspace --all-targets --locked -- -D warnings
       - name: Windows tests
@@ -144,7 +144,8 @@ jobs:
 
 - Build test binaries with `+crt-static`: Server Core has no `VCRUNTIME140.dll`, and a dynamic exe
   exits silently.
-- Use `actions/checkout@v4`: the image has Node 20, not the Node 24 newer checkout versions need.
+- The image has Node 26 LTS (from `node:*-trixie-slim`), so current `node24` actions run, such as
+  `actions/checkout@v7`.
 - Filters must be plain libtest paths (`[A-Za-z0-9_:]`); they run through `cmd.exe`.
 
 The golden image is a Windows Server 2025 **evaluation** (180 days). The `forgejo-windows-golden`
