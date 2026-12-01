@@ -40,6 +40,9 @@ spec:
                 mkdir -p "$css"
                 tar -xzf /tmp/theme.tar.gz -C "$css"
                 touch "$css/.github-theme-1.6.0"
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
         containers:
           app:
             image: *image
@@ -85,9 +88,7 @@ spec:
                   httpGet: *httpGet
                   failureThreshold: 60
                   periodSeconds: 5
-            securityContext:
-              allowPrivilegeEscalation: false
-              capabilities: { drop: ["ALL"] }
+            securityContext: *securityContext
             resources:
               requests:
                 cpu: 100m
