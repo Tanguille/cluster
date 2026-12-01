@@ -14,8 +14,6 @@ spec:
       name: ndots-1
   values:
     # AppAPI deploy daemon: HaRP creates the ExApp Deployments in nextcloud-exapps (its HP_K8S_NAMESPACE default) through the API server.
-    serviceAccount:
-      harp: {}
     defaultPodOptions:
       labels:
         egress.home.arpa/kube-apiserver: allow
@@ -77,5 +75,3 @@ spec:
       # start.sh writes the FRP certs here; without CAP_DAC_OVERRIDE root cannot mkdir in the read-only image root.
       certs:
         type: emptyDir
-        globalMounts:
-          - path: /certs
