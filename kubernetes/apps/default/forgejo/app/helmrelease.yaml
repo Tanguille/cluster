@@ -22,15 +22,36 @@ spec:
       app:
         annotations:
           reloader.stakater.com/auto: "true"
-        containers:
-          app:
-            image:
+        initContainers:
+          theme:
+            image: &image
               repository: codeberg.org/forgejo/forgejo
               tag: 17.0.2-rootless
+            command:
+              - sh
+              - -c
+              - |
+                set -eu
+                # The CSS persists on the data volume; the versioned marker skips the download on later starts.
+                css=/var/lib/gitea/public/assets/css
+                [ -f "$css/.github-theme-1.6.0" ] && exit 0
+                wget -qO /tmp/theme.tar.gz https://github.com/whereareiam/forgejo-github-theme/releases/download/1.6.0/theme-github-base.tar.gz
+                echo '179d70644ebee77558f4e6e4c9f7e435e17c08755a8f3b9ae588e590de4f092f  /tmp/theme.tar.gz' | sha256sum -c -
+                mkdir -p "$css"
+                tar -xzf /tmp/theme.tar.gz -C "$css"
+                touch "$css/.github-theme-1.6.0"
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
+        containers:
+          app:
+            image: *image
             env:
               TZ: ${TIMEZONE}
               FORGEJO__server__ROOT_URL: https://forgejo.${SECRET_DOMAIN}/
               FORGEJO__server__DISABLE_SSH: "true"
+              # GitHub theme CSS, fetched by the "theme" initContainer into the data volume at startup. Default theme stays per-user.
+              FORGEJO__ui__THEMES: "gitea-auto, gitea-light, gitea-dark, github-auto, github-light, github-dark, github-soft-dark"
               FORGEJO__security__INSTALL_LOCK: "true"
               FORGEJO__security__SECRET_KEY:
                 valueFrom:
@@ -67,9 +88,7 @@ spec:
                   httpGet: *httpGet
                   failureThreshold: 60
                   periodSeconds: 5
-            securityContext:
-              allowPrivilegeEscalation: false
-              capabilities: { drop: ["ALL"] }
+            securityContext: *securityContext
             resources:
               requests:
                 cpu: 100m
