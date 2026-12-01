@@ -20,6 +20,8 @@ jobs:
   main:
     name: Format - Fix
     runs-on: ubuntu-latest
+    env:
+      TOOLS: aqua:evilmartians/lefthook oxfmt aqua:casey/just aqua:mvdan/sh
     steps:
       - name: Generate Token
         if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
@@ -40,9 +42,20 @@ jobs:
       # Only the formatters: the full tool set is a ~465 MB cache restore. No cache: this job runs on PRs
       # only, so every PR would save its own copy and crowd the repo's Actions cache quota.
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        id: mise
+        continue-on-error: true
         with:
           cache: false
-          install_args: aqua:evilmartians/lefthook oxfmt aqua:casey/just aqua:mvdan/sh
+          install_args: ${{ env.TOOLS }}
+
+      # GitHub sometimes serves a corrupt release asset with a 200. mise only retries transport errors,
+      # and it reuses the bad file from its downloads dir, so drop that and install once more.
+      - name: Retry tool install
+        if: ${{ steps.mise.outcome == 'failure' }}
+        run: |
+          rm -rf ~/.local/share/mise/downloads
+          # shellcheck disable=SC2086 # TOOLS is a word list
+          mise install --locked $TOOLS
 
       - name: Format
         run: lefthook run pre-commit --all-files --no-auto-install --no-stage-fixed --tag format
