@@ -1,6 +1,6 @@
 # Learned Workspace Facts
 
-**When to use:** HTTPRoute, ToolHive, MCPServer, Flux substituteFrom, cluster-secrets, app-template, kopiur, openebs-hostpath, Talos, Reloader, in-cluster URL, CNPG, Rook, or continual learning.
+**When to use:** HTTPRoute, ToolHive, MCPServer, Flux substituteFrom, cluster-secrets, app-template, kopiur, openebs-hostpath, Talos, Cilium, NFS, Reloader, in-cluster URL, CNPG, Rook, or continual learning.
 
 Stable, non-sensitive facts about this cluster and tooling.
 
@@ -52,6 +52,11 @@ box has no `gh`/`GITHUB_TOKEN`, so there it is the only route.
 - The shared kopiur SnapshotPolicy's `sourcePathOverride: /data` is the path recorded in the snapshot identity, not the app's mount path: the mover mounts the PVC itself, so apps mounting it elsewhere (`/app/data`, `/config`) are backed up.
 - CSI `readAffinity` is on: never run a node below Linux 7.3.4 (libceph `d6c7a5fcd088`; reason in the rook-ceph cluster HelmRelease), including a node held back by the tuppr nodeSelector.
 
+## Networking
+
+- Cilium runs without its L7 DNS proxy, so `toFQDNs` egress is unavailable; downloads from CDN hosts take `world` egress on 80/443.
+- An `nfs:` pod volume is mounted by the kubelet in the node's network namespace, so pod network policies (`deny-lan-egress` included) do not apply to it.
+
 ## Flux
 
 - Flux `postBuild.substituteFrom` replaces `${...}` in rendered manifests. Escape literals with Flux/Kustomize `$$` patterns, or Flux may empty unintended matches.
@@ -62,6 +67,8 @@ box has no `gh`/`GITHUB_TOKEN`, so there it is the only route.
 - A workload is named after the release alone when it has one controller (`opencode`, not `opencode-app`); the controller name is appended only with several controllers.
 - `automountServiceAccountToken` defaults to `false`; an app that omits it mounts no token.
 - A route without `rules` gets its backend from the service matching the route identifier.
+- A `persistence` entry without `globalMounts` or `advancedMounts` mounts at `/<key>` in every container (`configMap` and `secret` volumes read-only).
+- A `chartRef` to `app-template` needs no `namespace`: the OCIRepository exists in every app namespace.
 - Chart-made `configMaps` roll the pod through a `checksum/configMaps` annotation over their `data` (not `binaryData`); Reloader is only for ConfigMaps and Secrets made outside the chart.
 - Images are pinned as `tag: <version>@sha256:<digest>` in every chart, also where the chart has a `digest` field, so Renovate bumps both in one value.
 

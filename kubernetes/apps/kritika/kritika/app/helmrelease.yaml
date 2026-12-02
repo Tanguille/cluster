@@ -324,6 +324,7 @@ spec:
         allow:
           # GitHub content hosts: source archives, registry and release assets, Actions results, Pages docs.
           - "*.githubusercontent.com"
+          - redirect.github.com
           - codeload.github.com
           - "*.github.io"
           # GHCR registry endpoint (blobs come from pkg-containers.githubusercontent.com).
@@ -342,6 +343,7 @@ spec:
           - gcr.io
           - mirror.gcr.io
           - nvcr.io
+          - layers.nvcr.io
           # Never *.blob.core.windows.net (gsoci and Actions log blobs): anyone can register a storage account there.
           - gsoci.azurecr.io
           # Self-hosted forges of home-operations community members.
@@ -359,8 +361,13 @@ spec:
           - static.crates.io
           - index.crates.io
           - get.helm.sh
+          - dl.k8s.io
+          - mise.jdx.dev
+          - nodejs.org
+          - apt.postgresql.org
           # Historical review documentation and source hosts.
           - codeberg.org
+          - raw.codeberg.org
           # fileflows.com/docs/versions is the only changelog for revenz/fileflows (no public repo).
           - fileflows.com
           - grafana.com
@@ -380,6 +387,29 @@ spec:
           - shadcn-svelte.com
           - "*.shadcn-svelte.com"
           - api.flathub.com
+          # Project docs, schemas, advisories and chart hosts.
+          - docs.github.com
+          - docs.rs
+          - rustsec.org
+          - fluxcd.io
+          - schemas.fluxoperator.dev
+          - kubernetes.io
+          - www.talos.dev
+          - docs.cilium.io
+          - docs.victoriametrics.com
+          - vector.dev
+          - recyclarr.dev
+          - forgejo.org
+          - docs.gitea.com
+          - www.debian.org
+          - security-tracker.debian.org
+          - docs.zizmor.sh
+          - docs.deepsource.com
+          - kritika.home-operations.com
+          - kubesearch.dev
+          - beta.kubesearch.dev
+          - helm.plane.so
+          - artifacts.plane.so
       # Local admin until GitHub or OIDC is set up.
       auth:
         admin:
