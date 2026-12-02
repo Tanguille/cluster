@@ -69,20 +69,6 @@ spec:
         gethomepage.dev/widget.url: https://homeassistant.${SECRET_DOMAIN}
         gethomepage.dev/widget.key: "{{HOMEPAGE_VAR_HOMEASSISTANT_TOKEN}}"
 
-    - name: ntopg
-      service: internal-ntopg
-      ip: ${OPNSENSE_IP}
-      targetPort: 3000
-      gateway: envoy-internal
-      hostname: ntopg
-      annotations:
-        gethomepage.dev/enabled: "true"
-        gethomepage.dev/name: ntopng
-        gethomepage.dev/description: Network traffic analysis
-        gethomepage.dev/group: External
-        gethomepage.dev/icon: ntopng.png
-        gethomepage.dev/external: "true"
-
     - name: scrutiny
       service: internal-scrutiny
       ip: ${TRUENAS_IP}
