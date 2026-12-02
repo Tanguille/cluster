@@ -48,6 +48,8 @@ spec:
     persistence:
       enabled: true
       storageClass: ceph-block
+      # The 5Gi default filled to 86% in 5 days (0.5 -> 4.2 GiB; mirror, source caches and renders).
+      size: 10Gi
     networkPolicy:
       enabled: true
     monitoring:
