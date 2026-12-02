@@ -88,14 +88,10 @@ kind: CronJob
 metadata:
   name: gpu-window-close
 spec:
-  # A missed close leaves decision off until someone scales it back; CronJobNotScheduled and
-  # KubeJobFailed alert on that.
-  # nextcloud's cron.sh DOW/HM checks must match this schedule.
+  # A missed close leaves decision off; CronJobNotScheduled and KubeJobFailed alert on that.
   schedule: "0 7 * * 0"
   timeZone: ${TIMEZONE}
-  # Skip a run missed by more than an hour.
   startingDeadlineSeconds: 3600
-  # Idempotent `scale`, so an overlapping or stuck-Pending run is harmless (see vmcp-restart).
   concurrencyPolicy: Allow
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3
@@ -115,7 +111,6 @@ spec:
               type: RuntimeDefault
           containers:
             - name: kubectl
-              # Skew-matched to the 1.37 server; Renovate bumps it.
               image: registry.k8s.io/kubectl:v1.37.3@sha256:82f06779a0dcd86225ffdb96c005418b9716093a39907a5ecf686d7a22e6b788
               args:
                 - scale

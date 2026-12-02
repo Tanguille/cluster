@@ -16,9 +16,8 @@ php -d memory_limit=1536M -f cron.php || {
     echo "ERROR: cron.php failed" >&2
 }
 
-# Daily block. Runs fire every 5 min and take ~1 min, but this block takes
-# longer under concurrencyPolicy Forbid, so a fixed :00 slot gets skipped when
-# the previous run overruns; the stamp makes any run in
+# Daily block. Under concurrencyPolicy Forbid a run that overruns skips the
+# next 5-min slot, so a fixed :00 slot can be missed; the stamp makes any run in
 # the 02:xx UTC hour pick it up exactly once. If the whole hour was missed
 # (rollout, NFS mount hang), the first run after it catches up.
 # 10# forces decimal: bash reads "08"/"09" as invalid octal.
@@ -54,12 +53,9 @@ case "$state" in *recognize_backend*"[enabled]"*) enabled=1 ;; esac
 if [ "$open" -eq 1 ] && [ "$enabled" -eq 0 ] && [ "$state" != error ]; then
     timeout 300 php occ app_api:app:enable recognize_backend || echo "WARNING: enabling recognize_backend failed" >&2
 elif [ "$open" -eq 0 ] && [ "$enabled" -eq 1 ]; then
-    # Running = status 2 and updated within 30 min (older ones are stale). A
-    # list or parse error counts as running. Wait until 06:45, then force.
+    # Any status-2 (running) task, or a list error, defers until 06:45, then force.
     out=$(php occ taskprocessing:task:list --appId=recognize -s 2 --output=json) || out=error
-    # shellcheck disable=SC2016  # $ vars belong to php
-    running=$(printf '%s' "$out" | php -r '$t = json_decode(stream_get_contents(STDIN), true); if (!is_array($t)) { echo 1; exit; } $n = 0; foreach ($t as $x) { $u = $x["lastUpdated"] ?? null; $u = is_numeric($u) ? (int) $u : strtotime((string) $u); if ($u === false || $u >= time() - 1800) { $n++; } } echo $n;') || running=1
-    if [ "$running" != 0 ] && [ "$DOW" -eq 7 ] && [ "$HM" -lt 645 ]; then
+    if [ "$(printf '%s' "$out" | tr -d '[:space:]')" != "[]" ] && [ "$DOW" -eq 7 ] && [ "$HM" -lt 645 ]; then
         echo "recognize task running, deferring disable" >&2
     else
         timeout 300 php occ app_api:app:disable recognize_backend || echo "WARNING: disabling recognize_backend failed" >&2
