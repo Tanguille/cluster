@@ -36,16 +36,20 @@ Every number comes from a command run in the planning session. Rerun them before
 ## User Stories
 
 ### US-1: Weekly faces and tags
+
 **As** the owner **I want** recognize_backend to run all four task types once a week **so that** Memories gets faces and tags without OOM failures.
 
 #### Acceptance Criteria
+
 - [ ] Per window, `php occ taskprocessing:task:list --appId=recognize -s 1 --output=json` shrinks toward `[]` (across several windows for the first backlog), status 3 grows, status 4 stays at its pre-window count, and the ExApp log has no `CUDA out of memory` at model load. (The `oc_recognize_queue_*` tables empty as soon as tasks are scheduled, so they say nothing about progress.)
 - [ ] No `recognize:%` task is left in status 2 (running) when recognize is disabled.
 
 ### US-2: decision unaffected outside the window
+
 **As** the owner **I want** decision always on outside the window **so that** auto-effort and 8-ball behave as today.
 
 #### Acceptance Criteria
+
 - [ ] Sunday 07:00 local: `kubectl -n ai get isvc decision` is Ready, `nvidia-smi` shows its 4 GiB again, and an auto-effort chat is routed by decision, not the fallback.
 - [ ] During the window, an auto-effort chat is answered via the fallback, timed: well under 1 s extra.
 
@@ -54,11 +58,13 @@ Every number comes from a command run in the planning session. Rerun them before
 ## Technical Analysis
 
 ### New Files
+
 | File | Purpose |
 |------|---------|
 | `kubernetes/apps/ai/llmkube/models/gpu-window.yaml` | ServiceAccount, Role, RoleBinding and two CronJobs that scale the `decision` InferenceService 0 ↔ 1, following `kubernetes/apps/ai/toolhive/app/vmcp-restart.yaml` |
 
 ### Modified Files
+
 | File | Changes |
 |------|---------|
 | `kubernetes/apps/ai/llmkube/models/kustomization.yaml` | add `gpu-window.yaml` |
@@ -67,6 +73,7 @@ Every number comes from a command run in the planning session. Rerun them before
 | `docs/nvidia-gpu-control-1.md` | "Weekly recognize window" section with measured numbers |
 
 ### Conventions Checklist
+
 - [ ] Image digests from upstream; reuse vmcp-restart's pinned `registry.k8s.io/kubectl` (Renovate-managed)
 - [ ] `bash .agents/skills/pr-review/scripts/validate-pr.sh`; `mise exec -- shuck check` on cron.sh; `mise exec -- kustomize build`
 - [ ] Ask before push, reconcile and every live action
@@ -76,15 +83,19 @@ Every number comes from a command run in the planning session. Rerun them before
 ## Decisions & Trade-offs
 
 ### Decision 1: Weekly window, not on-demand pooling
+
 **Chosen:** scale decision 0 ↔ 1 on a schedule. The owner needs recognize about weekly, and the pool design breaks auto-effort (see baseline). No ModelPool, placeholder or router.
 
 ### Decision 2: Window Sunday 01:00–07:00 local (`timeZone: ${TIMEZONE}` = Europe/Brussels)
+
 Owner's pick (2026-12-01) after the 30-day re-check. No night is empty: decision plus its predecessor d3-nano, busy minutes 01:00–07:00 local over 4 weeks (since 2026-11-02, `llamacpp:prompt_tokens_total{pod=~"(decision|d3-nano)-.*"}`, step 120): Sun 94, Thu 104, Mon 110, Fri 116, Wed 126, Sat 128, Tue 150. Sunday costs ~24 busy minutes per window on the auto-effort fallback.
 
 ### Decision 3: cron.sh follows decision, not the clock alone
+
 Enable recognize only when all of these hold: it is Sunday local, before 06:30, and `curl` to `decision.ai.svc.cluster.local:8080/health` exits 7 (connection refused, meaning decision is scaled down). Anything else means disable. The disable waits while a `recognize:%` task is running (status 2), with a hard cutoff at 06:45 local, so the 07:00 scale-up lands after recognize has freed its VRAM. The day guard keeps a decision crash or restart on any other day (control-1 resets ~16×/90 d) from enabling recognize.
 
 ### Decision 4: Known costs
+
 - Auto-effort runs on its default-effort fallback for 6 h a week, and 8-ball `ask` fails in the window (0 measured use then).
 - While the ExApp is disabled, recognize logs `Failed to schedule …` each cron run (`AbstractTaskProcessingClassifier.php:87-91`). Files stay queued. Do not toggle `recognize taskprocessing.enabled`: that switches back to the Node backend.
 - New uploads get faces and tags up to a week late.
@@ -95,6 +106,7 @@ Enable recognize only when all of these hold: it is Sunday local, before 06:30, 
 ## Dependencies
 
 ### Prerequisites
+
 - [x] Before Wave 1: 30-day night traffic re-check done; owner picked Sunday (Decision 2).
 - [ ] #7503 and #7529 merged (HaRP, `/exapps/` route): done.
 - [ ] decision.yaml sets no `replicas` (`grep -n replicas kubernetes/apps/ai/llmkube/models/decision.yaml` is empty), so Flux does not undo the CronJob's scale. The isvc has a `scale` subresource (llmkube's guide uses `kubectl scale isvc`).
@@ -107,13 +119,16 @@ Enable recognize only when all of these hold: it is Sunday local, before 06:30, 
 ### Progress Tracker
 
 #### Wave 1 (parallel) — Manifests and script
+
 - [x] Chunk 1: decision scale CronJobs + RBAC
 - [x] Chunk 2: cron.sh recognize window
 
 #### Wave 2 (sequential) — Live
+
 - [ ] Chunk 3: first window, measurement, backlog, docs (depends on Chunks 1, 2)
 
 ### Wave Conflict Matrix
+
 | Chunk | Write Set | Dependencies | Wave |
 |-------|-----------|--------------|------|
 | 1 | llmkube/models/{gpu-window,kustomization}.yaml, gpu-operator/app/prometheusrule.yaml | None | 1 |
@@ -123,12 +138,15 @@ Enable recognize only when all of these hold: it is Sunday local, before 06:30, 
 ---
 
 ### Chunk 1: decision scale CronJobs + RBAC
+
 **Status:** Complete · **Wave:** 1 · **Complexity:** Low
 
 #### Scope
+
 - `kubernetes/apps/ai/llmkube/models/gpu-window.yaml` (new), `kubernetes/apps/ai/llmkube/models/kustomization.yaml`
 
 #### Detailed Steps
+
 1. Copy vmcp-restart.yaml's structure: ServiceAccount `gpu-window`; Role with `apiGroups: ["inference.llmkube.dev"]`, rules `inferenceservices/scale` `get, patch` and `inferenceservices` `get`, both `resourceNames: ["decision"]`; RoleBinding.
 2. Two CronJobs with vmcp-restart's pod spec, securityContext and image digest, `timeZone: ${TIMEZONE}`:
    - `gpu-window-open`: `schedule: "0 1 * * 0"`, args `scale`, `inferenceservice/decision`, `--replicas=0`.
@@ -140,24 +158,29 @@ Enable recognize only when all of these hold: it is Sunday local, before 06:30, 
 5. Comment on both CronJobs that cron.sh's DOW/HM checks must match these schedules.
 
 #### Verification
+
 - [ ] `mise exec -- kustomize build kubernetes/apps/ai/llmkube/models` renders; validate-pr.sh passes.
 - [ ] After merge (ask first): `kubectl -n ai auth can-i patch inferenceservices/decision --subresource=scale --as=system:serviceaccount:ai:gpu-window` → yes.
 - [ ] Running either job by hand outside the window is a live outage of decision: only with the owner's OK, in Chunk 3.
 
 #### Files Changed Summary
-```
+
+```text
 feat(llmkube): free the 2070 weekly for recognize by scaling decision to 0
 ```
 
 ---
 
 ### Chunk 2: cron.sh recognize window
+
 **Status:** Complete · **Wave:** 1 · **Complexity:** Medium
 
 #### Scope
+
 - `kubernetes/apps/default/nextcloud/app/scripts/cron.sh`
 
 #### Detailed Steps
+
 1. After `cron.php`, add a block. Runs every 5 min, ~1 min each (2026-12-01, `kubectl -n default get jobs | grep cron`); the 02:xx UTC daily block runs longer. Also fix the existing stale "~9min" comment in cron.sh.
    - `DOW=$(TZ=Europe/Brussels date +%u)`, `HM=$((10#$(TZ=Europe/Brussels date +%H%M)))`. Write the zone literally (the `nextcloud-scripts` ConfigMap has `kustomize.toolkit.fluxcd.io/substitute: disabled`, so `${TIMEZONE}` would stay literal). Comment that DOW/HM must match gpu-window.yaml's schedules.
    - `rc=0; curl -s -m 3 -o /dev/null http://decision.ai.svc.cluster.local:8080/health || rc=$?`.
@@ -170,30 +193,35 @@ feat(llmkube): free the 2070 weekly for recognize by scaling decision to 0
 3. Comment the why: the backend never unloads models, so scaling to 0 is the only way to free its VRAM, and decision returns at 07:00.
 
 #### Verification
+
 - [ ] `mise exec -- shuck check kubernetes/apps/default/nextcloud/app/scripts/cron.sh`; validate-pr.sh passes.
 - [ ] Dry run in the live pod (ask first): copy to `/tmp`, replace the `occ app_api` calls with `echo`, run as www-data with `DOW`/`HM` forced to an open and a closed value. Check `command -v curl` and `TZ=Europe/Brussels date` there.
 
 #### Files Changed Summary
-```
+
+```text
 feat(nextcloud): run recognize_backend in the weekly GPU window
 ```
 
 ---
 
 ### Chunk 3: First window, measurement, backlog, docs
+
 **Status:** Not Started · **Wave:** 2 · **Complexity:** Medium
 
 #### Detailed Steps (each live action: ask first)
-2. First window (scheduled, or a manual run with the owner's OK): record per-model VRAM as each task type first loads (`nvidia-smi --query-compute-apps` in the ExApp), and the throughput per task type from the ExApp log (`Task N done in Xs`, 256 files per task).
-3. Budget: all four models must fit 8192 − 1390 − 510 − 512 (`NvidiaVramLow` threshold) − 256 MiB margin ≈ 5.4 GiB; an arena that grows during the window would otherwise trip the alert. If they don't, re-register the ExApp with a smaller `RECOGNIZE_VIDEO_MODEL` / `RECOGNIZE_IMAGE_MODEL` (admin_manual/ai/app_recognize.html) and pick the models with the owner.
-4. Backlog at 2026-12-01: ~12,000 images, ~950 videos, ~3,100 audio files. Estimate the windows needed from the throughput; if more than ~3, propose a one-off longer window to the owner.
-5. Requeue the files of the failed status-4 tasks from 2026-12-01 (14 at review time). `occ recognize:recrawl` may re-queue the whole library; check what it does first, and prefer re-queueing only those files.
-5a. Rollout of Chunk 2: merge when `php occ taskprocessing:task:list --appId=recognize -s 2` is `[]`, because the first post-merge run outside the window disables the ExApp and strands a running task.
-6. Check US-2 at 07:00: decision Ready, auto-effort routed by decision.
-7. Separate issue: the Hugging Face download `OSError 90 'Message too long'` from 2026-12-01. If downloads keep failing, investigate MTU on its own.
-8. Docs: add a "Weekly recognize window" section to `docs/nvidia-gpu-control-1.md`: schedule, measured VRAM and throughput, how to run a window by hand, and the failed-close runbook (Decision 4).
+
+1. First window (scheduled, or a manual run with the owner's OK): record per-model VRAM as each task type first loads (`nvidia-smi --query-compute-apps` in the ExApp), and the throughput per task type from the ExApp log (`Task N done in Xs`, 256 files per task).
+2. Budget: all four models must fit 8192 − 1390 − 510 − 512 (`NvidiaVramLow` threshold) − 256 MiB margin ≈ 5.4 GiB; an arena that grows during the window would otherwise trip the alert. If they don't, re-register the ExApp with a smaller `RECOGNIZE_VIDEO_MODEL` / `RECOGNIZE_IMAGE_MODEL` (admin_manual/ai/app_recognize.html) and pick the models with the owner.
+3. Backlog at 2026-12-01: ~12,000 images, ~950 videos, ~3,100 audio files. Estimate the windows needed from the throughput; if more than ~3, propose a one-off longer window to the owner.
+4. Requeue the files of the failed status-4 tasks from 2026-12-01 (14 at review time). `occ recognize:recrawl` may re-queue the whole library; check what it does first, and prefer re-queueing only those files.
+4a. Rollout of Chunk 2: merge when `php occ taskprocessing:task:list --appId=recognize -s 2` is `[]`, because the first post-merge run outside the window disables the ExApp and strands a running task.
+5. Check US-2 at 07:00: decision Ready, auto-effort routed by decision.
+6. Separate issue: the Hugging Face download `OSError 90 'Message too long'` from 2026-12-01. If downloads keep failing, investigate MTU on its own.
+7. Docs: add a "Weekly recognize window" section to `docs/nvidia-gpu-control-1.md`: schedule, measured VRAM and throughput, how to run a window by hand, and the failed-close runbook (Decision 4).
 
 #### Verification
+
 - [ ] US-1 and US-2 criteria checked with command output.
 
 ---
@@ -201,6 +229,7 @@ feat(nextcloud): run recognize_backend in the weekly GPU window
 ## Testing Strategy
 
 ### E2E Verification
+
 - [ ] Sunday 01:00–07:00: decision at 0 replicas, ExApp 1/1, queues draining, no load OOM.
 - [ ] Before 07:00 Sunday: `kubectl -n nextcloud-exapps get deploy nc-app-recognize-backend` shows 0 replicas (or the Deployment is gone). Then at 07:00 decision is Ready, and auto-effort and 8-ball work.
 
@@ -227,10 +256,13 @@ feat(nextcloud): run recognize_backend in the weekly GPU window
 ## Review Reports
 
 ### Review 1 (ModelPool design, 2026-12-01)
+
 CRIT-1 (8-ball `ask` 20 s deadline vs cold load) and CRIT-2 (callouts invisible to the 30 s idle poll; auto-effort on fallback ~95 %) led the owner to the weekly design ("recognize is only needed weekly"). Superseded.
 
 ### Review 2 (weekly design, 2026-12-01): 0 CRIT
+
 Verified: scale subresource and replicas 0 → PhaseStopped (llmkube v0.10.19 controller), Flux does not own `replicas`, Cilium `service-no-backend-response=reject` (curl rc 7, callout fails fast), curl/timeout/zoneinfo in the Nextcloud image, `taskprocessing:task:list --appId -s --output=json`, task expiry 6 months, no alert targets decision, pearl-miner paused.
+
 - HIGH-1 no safety net for a failed disable **[FIXED: failure mode + runbook]** · HIGH-2 set -e traps **[FIXED]** · HIGH-3 US-1 measured queue drain **[FIXED: TaskProcessing statuses]**
 - MED-1 HighGpuUsage **[FIXED: exemption in Chunk 1]** · MED-2 enable/disable every run **[FIXED: state check]** · MED-3 rollout strands a running task **[FIXED: step 5a, stale filter]** · MED-4 budget on the alert edge **[FIXED: 256 MiB margin]**
 - LOW-1 lower bound **[FIXED]** · LOW-2 two places for the window **[FIXED: cross-comments]** · LOW-3 recrawl scope **[FIXED]** · LOW-4 RBAC fine, no change
