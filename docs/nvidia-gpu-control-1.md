@@ -211,7 +211,8 @@ Nextcloud's `recognize_backend` ExApp (deployed by HaRP into `nextcloud-exapps`,
 unloads its models, so it only runs on Sunday 01:00-07:00 local. `ai/gpu-window-open` scales `decision`
 to 0 at 01:00, the nextcloud cron (`scripts/cron.sh`, every 5 min) enables the ExApp while decision's
 `/health` refuses connections, and disables it from 06:30 (waiting for a running task until 06:45).
-`ai/gpu-window-close` scales decision back at 07:00. A missed close leaves decision off: run
+`ai/gpu-window-close` scales decision back at 07:00. A missed close leaves decision off: check that
+`php occ app_api:app:list` shows `recognize_backend` disabled (disable it if not), then run
 `kubectl create job -n ai --from=cronjob/gpu-window-close gpu-window-close-manual`.
 
 Measured on 2026-12-02: image tags (convnextv2-large, batch 19) plus faces (buffalo_l, batch 16) held
@@ -236,9 +237,11 @@ php occ app_api:app:register recognize_backend k8s_harp --wait-finish --info-xml
 
 Manual window: `flux suspend hr nextcloud -n default` first (its drift fix reverts a cron suspend),
 `kubectl patch cronjob -n default nextcloud-cron -p '{"spec":{"suspend":true}}'`, run
-`gpu-window-open` as a Job, `php occ app_api:app:enable recognize_backend`. To close:
-`php occ app_api:app:disable recognize_backend`, `flux resume hr nextcloud -n default` (restores the
-cron), then run `gpu-window-close` as a Job.
+`gpu-window-open` as a Job and wait for it (`kubectl wait --for=condition=complete`, then
+`--for=delete pod -l app=decision`), then `php occ app_api:app:enable recognize_backend`. To close:
+`php occ app_api:app:disable recognize_backend`, run `gpu-window-close` as a Job, wait until decision
+is Ready, then `flux resume hr nextcloud -n default` (restores the cron; earlier, it could re-enable
+the ExApp while decision is still down).
 
 ## Undervolt (`kube-system/nvidia-undervolt`)
 
