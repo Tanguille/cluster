@@ -86,6 +86,8 @@ spec:
               FORGEJO__repository__DEFAULT_REPO_UNITS: repo.code,repo.issues,repo.pulls,repo.releases,repo.wiki,repo.projects,repo.packages
               # Explicit: the env-to-ini step persisted the old "false" in app.ini on the volume.
               FORGEJO__actions__ENABLED: "true"
+              # Bare `uses: owner/repo@ref` otherwise resolves on data.forgejo.org, which lacks most marketplace actions.
+              FORGEJO__actions__DEFAULT_ACTIONS_URL: https://github.com
               FORGEJO__federation__ENABLED: "false"
               # Kritika's public host resolves to a LAN address here; both checks refuse private addresses unless named.
               FORGEJO__webhook__ALLOWED_HOST_LIST: external,kritika-webhook.${SECRET_DOMAIN}
