@@ -17,11 +17,15 @@ require explicit approval. This runbook is guidance, not authorization to do the
   renders `kubernetes/apps` and patches every child Flux Kustomization with
   `decryption.provider: sops` and no `secretRef`, so kustomize-controller's
   `--sops-age-secret=sops-age` fallback decrypts everything with
-  [`flux-system/sops-age`](../kubernetes/apps/flux-system/sops-age.sops.yaml), the only copy of the key.
-
-**Never remove it.** Flux already decrypts SOPS; no additional secrets operator is needed.
-Splitting recipients is deferred: the same controller holding all private keys does not
-isolate a controller compromise.
+  [`flux-system/sops-age`](../kubernetes/apps/flux-system/sops-age.sops.yaml), the only
+  copy of the key. **Never remove it.**
+- Every file is on the PQ recipient with a fresh data key (migration finished
+  2026-12; see [Coordinated rotation](#coordinated-rotation-approval-and-separate-change-required)
+  for the procedure). Git history still holds the older ciphertext under the retired
+  classical key, so only rotating the secrets at their issuers protects those values.
+- Flux already decrypts SOPS; no additional secrets operator is needed. Splitting
+  recipients is deferred: the same controller holding all private keys does not isolate
+  a controller compromise.
 
 ## Guardrails and safe checks
 
@@ -63,8 +67,8 @@ secret or adding an allowlist; encrypt it in an approved workflow instead.
 The owner should keep a verified, access-controlled backup of the PQ identity in
 **Vaultwarden** (plus the archived classical one for historical Git blobs), with
 recovery instructions and independent access that does not depend on this cluster
-working. This is human-held backup:
-do not upload keys automatically or store them in CI variables, logs, or this repo.
+working. This is human-held backup: do not upload keys automatically or store them in
+CI variables, logs, or this repo.
 Test recovery on an approved trusted workstation for one Talos and one Kubernetes
 file, without printing plaintext. Confirm the pinned tools support PQ age.
 
@@ -72,10 +76,12 @@ On loss of local access, obtain approval, recover the PQ identity from Vaultward
 to a protected local file (restrict permissions to the owner), and verify it
 decrypts one Talos and one Kubernetes file before doing anything live. The classical
 identity decrypts nothing current. If Flux cannot decrypt, inspect Kustomization
-status without fetching Secret values. Restore `flux-system/sops-age` through an approved recovery procedure. For a
-fresh/lost cluster, the initial `flux-system/sops-age` must be provisioned securely out of band: an encrypted
-copy of the key cannot bootstrap its own decryption. Preserve the `.agekey` data-key
-suffix Flux expects when provisioning the Secret; do not put plaintext manifests in Git.
+status without fetching Secret values. Restore `flux-system/sops-age` through an
+approved recovery procedure.
+
+For a fresh or lost cluster, provision the initial `flux-system/sops-age` securely out
+of band: an encrypted copy of the key cannot bootstrap its own decryption. Preserve the
+`.agekey` data-key suffix Flux expects; do not put plaintext manifests in Git.
 
 ## Coordinated rotation (approval and separate change required)
 
@@ -87,10 +93,9 @@ rotate the actual passwords/tokens/certificates at their issuers too.
 
 Use an overlap migration, not a sequential switch of the only key:
 
-1. Inventory both recipient families and all key consumers: bootstrap, Talos
-   recovery and `flux-system`. Generate new identities on an approved trusted
-   workstation and back up both old and new bundles
-   in Vaultwarden. Verify new-identity-only decryption of a synthetic encrypted
+1. Inventory all key consumers: bootstrap, Talos recovery and `flux-system`. Generate
+   new identities on an approved trusted workstation and back up both old and new
+   bundles in Vaultwarden. Verify new-identity-only decryption of a synthetic encrypted
    fixture in a controlled recovery test before touching repository ciphertext.
 2. While old keys still decrypt the current tree, prepare the distributed key bundle
    containing **old plus new** identities, encrypted for currently usable recipients.
