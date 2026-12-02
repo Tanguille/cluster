@@ -65,7 +65,7 @@ spec:
           - name: cache
             configBlock: |-
               prefetch 20
-              serve_stale
+              serve_stale 1h verify 100ms 0 30s
               servfail 0
           - name: loop
           - name: reload
