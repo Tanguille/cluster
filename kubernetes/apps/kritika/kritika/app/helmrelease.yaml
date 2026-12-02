@@ -299,6 +299,9 @@ spec:
           backup-restore:
             paths: ["**/backup*", "**/restore*", "**/kopia*"]
             load: false
+          kritika-tuning:
+            paths: [".kritika.yaml", "kubernetes/apps/kritika/**"]
+            load: false
       # Benchmark output the default globs miss.
       ignore:
         - "**/*.out"
@@ -320,6 +323,8 @@ spec:
       # Read-only public hosts runners were refused ("egress refused" in VictoriaLogs).
       # github.com and api.github.com are implicit. CONNECT tunnels carry any method, so add no host that takes
       # uploads from self-registered accounts (npm, public forges); the self-hosted forges below are trusted.
+      # Nor a proxy that fetches an origin named in the request (proxy.golang.org): the path carries data out.
+      # Use *. only where every subdomain is operator-run and read-only; it does not match the apex.
       egress:
         allow:
           # GitHub content hosts: source archives, registry and release assets, Actions results, Pages docs.
