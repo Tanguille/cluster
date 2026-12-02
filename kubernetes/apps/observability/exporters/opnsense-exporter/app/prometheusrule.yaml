@@ -11,8 +11,8 @@ spec:
         - alert: UnboundDroppingLookups
           # Lookups abandoned after discard-timeout; 1.6% knocked the Tuya cloud hub offline.
           expr: |-
-            sum(rate(opnsense_unbound_stat{nodename="opnsense",name="total.num.queries_discard_timeout"}[1h]))
-              / sum(rate(opnsense_unbound_stat{nodename="opnsense",name="total.num.queries"}[1h]))
+            sum(rate(opnsense_unbound_dns_queries_discard_timeout_total{opnsense_instance="gw"}[1h]))
+              / sum(rate(opnsense_unbound_dns_queries_total{opnsense_instance="gw"}[1h]))
               > 0.005
           for: 30m
           annotations:
@@ -21,17 +21,14 @@ spec:
           labels:
             severity: warning
         - alert: UnboundStatsStale
-          # node_exporter keeps serving the last unbound.prom if the per-minute cron stops.
+          # The exporter emits no unbound series when the stats call fails; 10m rides out one missed 5m scrape.
+          # A single absent() branch has one fixed label set, so it cannot resolve and refire on its own.
           expr: |-
-            time() - max(node_textfile_mtime_seconds{nodename="opnsense",file=~".*unbound.prom"}) > 300
-              or absent(max(node_textfile_mtime_seconds{nodename="opnsense",file=~".*unbound.prom"}))
-          # absent() over max() keeps the label set empty like the age branch, so a vanished
-          # file stays the same alert instead of resolving it and restarting the `for` timer.
-          # 5m age + 5m hold = paged at 10m stale, as the summary says.
-          for: 5m
+            absent(opnsense_unbound_dns_uptime_seconds{opnsense_instance="gw"})
+          for: 10m
           annotations:
             summary: >-
-              OPNsense Unbound stats have not been refreshed for over 10 minutes;
-              check the "Unbound stats for node_exporter" cron job and /usr/local/bin/unbound-prom.sh
+              OPNsense Unbound stats have been missing from opnsense-exporter for over 10 minutes;
+              check opnsense_exporter_endpoint_errors_total and the opnsense-exporter logs
           labels:
             severity: warning
