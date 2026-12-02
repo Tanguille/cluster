@@ -11,8 +11,8 @@ require explicit approval. This runbook is guidance, not authorization to do the
   `talos/*.sops.yaml`, and only `data`/`stringData` values in `kubernetes/`, leaving
   resource metadata public.
 - [`.mise.toml`](../.mise.toml) points `SOPS_AGE_KEY_FILE` at the local `age.key`.
-  The PQ identity in that file and in recovery backups decrypts every file; no file
-  uses the old classical identity anymore.
+  Keep only the PQ identity there; it decrypts every file. The retired classical
+  identity is archived in Vaultwarden for historical Git blobs only.
 - The [`cluster-apps`](../kubernetes/flux/cluster/ks.yaml) Kustomization
   renders `kubernetes/apps` and patches every child Flux Kustomization with
   `decryption.provider: sops` and no `secretRef`, so kustomize-controller's
@@ -60,18 +60,19 @@ secret or adding an allowlist; encrypt it in an approved workflow instead.
 
 ## Human-held backup and recovery
 
-The owner should keep a verified, access-controlled backup of the complete dual
-identity bundle in **Vaultwarden**, with recovery instructions and independent
-access that does not depend on this cluster working. This is human-held backup:
+The owner should keep a verified, access-controlled backup of the PQ identity in
+**Vaultwarden** (plus the archived classical one for historical Git blobs), with
+recovery instructions and independent access that does not depend on this cluster
+working. This is human-held backup:
 do not upload keys automatically or store them in CI variables, logs, or this repo.
 Test recovery on an approved trusted workstation for one Talos and one Kubernetes
 file, without printing plaintext. Confirm the pinned tools support PQ age.
 
-On loss of local access, obtain approval, recover both identities from Vaultwarden
-to a protected local file (restrict permissions to the owner), and verify both
-recipient families before doing anything live. Do not substitute a classical-only
-backup. If Flux cannot decrypt, inspect Kustomization status without fetching Secret
-values. Restore `flux-system/sops-age` through an approved recovery procedure. For a
+On loss of local access, obtain approval, recover the PQ identity from Vaultwarden
+to a protected local file (restrict permissions to the owner), and verify it
+decrypts one Talos and one Kubernetes file before doing anything live. The classical
+identity decrypts nothing current. If Flux cannot decrypt, inspect Kustomization
+status without fetching Secret values. Restore `flux-system/sops-age` through an approved recovery procedure. For a
 fresh/lost cluster, the initial `flux-system/sops-age` must be provisioned securely out of band: an encrypted
 copy of the key cannot bootstrap its own decryption. Preserve the `.agekey` data-key
 suffix Flux expects when provisioning the Secret; do not put plaintext manifests in Git.
