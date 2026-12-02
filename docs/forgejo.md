@@ -143,8 +143,8 @@ jobs:
 ```
 
 - Bare `uses: owner/repo@ref` names resolve on github.com (`DEFAULT_ACTIONS_URL`), so GitHub-style workflows work
-  as they are. Without it they fail in "Set up job" within a second, with `repository ... not found`, since
-  data.forgejo.org lacks most marketplace actions.
+  as they are. On the previous default, data.forgejo.org, an action that site lacks (such as `actions/github-script`
+  or `Swatinem/rust-cache`) failed the job in "Set up job" within a second, with `repository ... not found`.
 - Build test binaries with `+crt-static`: Server Core has no `VCRUNTIME140.dll`, and a dynamic exe
   exits silently.
 - The image has Node 26 LTS (from `node:*-trixie-slim`), so current `node24` actions run, such as
