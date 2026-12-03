@@ -149,6 +149,8 @@ plugin request took 312 ms.
 
 ### Original D3-nano deployment
 
+Flash replaced d3-nano on 2026-11-24 (#7255); its rollback Model was removed on 2026-12-03.
+
 Per-process measurements after the CUDA 13 migration (`nvidia-smi --query-compute-apps` in each pod) and in the first CUDA 12.8 pods:
 
 | Service | Flags | VRAM MiB, CUDA 13 | CUDA 12.8 |

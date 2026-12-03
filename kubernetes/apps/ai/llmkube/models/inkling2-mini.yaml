@@ -32,8 +32,8 @@ metadata:
   name: inkling2-mini
 spec:
   # Upstream's prebuilt radiance container (IQR-V4 experts, DFlash2 drafter, vision tower), not a checkpoint:
-  # nothing to convert. radiance 2.3.0 serves Inkling only from this layout. Move the revision and the image
-  # together, then the cache dir in resources/radiance.yaml (sha256 of this source, first 16 hex).
+  # nothing to convert. Our 2.4.1-based radiance build serves Inkling only from this layout. Move the revision
+  # and the image together, then the cache dir in resources/radiance.yaml (sha256 of this source, first 16 hex).
   source: hf://StillDeadcode/inkling-2-mini-iq4r-v4@e1eca628d2c9b855d82e0e402a0f1e2d1c54f49e
   format: custom
   quantization: IQR-V4
@@ -67,7 +67,7 @@ spec:
     - radiance
   # Our build: upstream radiance 2.4.1 (fe12b49a, carries our PR #613) plus --prefix-cache-save (our PR
   # StillDeadcode/radiance#797, commit 1a17434f, live-tested 12-03). Back to docker.io/stilldeadcode/radiance once
-  # a release carries #797: until then Renovate proposes no engine bumps for this pod.
+  # a release carries #797: until then Renovate proposes no engine bumps for this pod
   # (docs/llm-hosting/inkling2-mini-2026-11.md). After a bump the owner runs
   # from docs/llm-hosting: python3 bench/qualitygate.py needle --model inkling-2-mini --chat-needles (and qwen-3.8)
   # and prodshape.py --levels 8 (0 preemptions). The card holds one engine, so a bench means stopping production.
@@ -130,9 +130,9 @@ spec:
       type: Unconfined
   resources:
     cpu: "2"
-    # Engine log pins 16.00 tier + 7.8 checkpoints + 1.03 host pool GiB (25.0 in all) on 2.3.0; re-measure on 2.4.1.
-    # qwen-3.8 pinned 26.4 GiB on 1.17. Only one of
-    # the two is loaded at a time (park ram: never in the radiance config).
+    # Engine log pinned 16.00 tier + 7.8 checkpoints + 1.03 host pool GiB (25.0 in all) on 2.3.0, not yet
+    # re-measured on 2.4.1; qwen-3.8 pinned 26.4 GiB on 1.17. Only one of the two is loaded at a time
+    # (park ram: never in the radiance config).
     memory: 26Gi
     # The engine warns when it pins over 80% of the limit. A ceiling, not a reservation: 64Gi would pass
     # control-1's 59 GiB allocatable.

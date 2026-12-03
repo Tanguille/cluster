@@ -31,15 +31,3 @@ spec:
     amd.com/gpu: "true"
   modelCache:
     claimName: qwen38-27b-model-cache
----
-# Bench scratch, mounted by no manifest: trial .rads and the KL corpus (kld/).
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: radiance-engine-rad
-spec:
-  accessModes: [ReadWriteOnce]
-  storageClassName: openebs-hostpath
-  resources:
-    requests:
-      storage: 24Gi
