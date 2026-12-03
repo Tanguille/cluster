@@ -145,23 +145,8 @@ Evaluate separately rather than adopting blindly: NRI is enabled by default in 1
 
 ## Talos 1.15 adoption
 
-Same rule as 1.14: apply only after a node runs 1.15, since a 1.14 node rejects the whole config
-over `DiskSMARTConfig`.
-
-**Rollout order.** tuppr builds a node's target from the install image in its *live* config, which
-still names the self-built `ghcr.io/tanguille/installer/*` repos that no longer get new tags. So
-merging first parks tuppr on an image nothing publishes. Move the nodes by hand from this branch
-before merging, one at a time (control-1 last), waiting for `Ready` and a running Cilium agent:
-
-```sh
-just talos upgrade-node <node> <ip>   # reads the rendered Factory image for v1.15.0-beta.1
-```
-
-Then merge (tuppr finds every node at its target and completes), run `diff-node` on all three, and
-`apply-node` one node at a time (etcd config changes now restart etcd without a reboot) to land the
-Factory install image and `DiskSMARTConfig`. A 1.14 UKI cannot read that config, so `talosctl
-rollback` is off the table from here. With no node reporting `-k`, tuppr derives the talosctl image
-from the node's version again, so the CRs pin no `talosctl.image.tag`.
+With no node reporting `-k`, tuppr derives the talosctl image from the node's version again, so the
+CRs pin no `talosctl.image.tag`.
 
 | Document | Replaces / adds |
 | --- | --- |

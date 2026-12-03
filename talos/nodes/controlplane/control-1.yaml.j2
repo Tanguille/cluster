@@ -6,8 +6,6 @@ provisioning:
   diskSelector:
     match: disk.dev_path == "/dev/vda"
 ---
-# GPU label for applications; the amdgpu kernel module is loaded
-# automatically by the siderolabs/amdgpu system extension
 apiVersion: v1alpha1
 kind: KubeNodeConfig
 labels:

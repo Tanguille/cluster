@@ -111,13 +111,13 @@ Drive details, PLP and write-cache policy: [docs/drives.md](docs/drives.md).
 | **OpenCode** | CLI coding agent for repo work                             |
 | **ToolHive** | Unified MCP server gateway                                 |
 | **agentgateway** | LLM gateway: keys, routing, fallback, Headroom compression |
+| **Headroom** | Prompt compression for chat requests via agentgateway      |
 | **OmniRoute**| LLM routing                                                |
 | **LLMKube**  | K8s-native LLM model management (radiance/llama.cpp)       |
 | **Memini**   | Long-term memory for agents                                |
 | **Paseo**    | Web UI to run and manage coding agents                     |
 | **PasteGuard** | Masks secrets in requests to free cloud models           |
 | **8-ball**   | Decisions with Decider Flash v1.3 and Inkling escalation   |
-| **Pearl miner** | Solar-gated miner on the RTX 2070                       |
 
 Tuning constraints and benchmark history for the inference stack live in
 [`docs/llm-hosting/`](docs/llm-hosting/).
@@ -170,7 +170,8 @@ External-Service · SMTP-Relay · Cloudflare-DDNS
 Prometheus Operator CRDs · Grafana · Gatus (uptime) · Siren ·
 VictoriaMetrics · VictoriaLogs · KEDA (event-driven scaling) ·
 kube-state-metrics · Kromgo (cluster stats badges) ·
-Kepler (power metrics) · custom exporters
+Kepler (power metrics) · talos-log-relay (Talos logs to VictoriaLogs) ·
+custom exporters
 
 </details>
 
@@ -194,11 +195,12 @@ security monitoring) · Trivy-Operator (image & CVE scanning)
 
 Cilium · CoreDNS · Spegel (local path) · descheduler · etcd-defrag ·
 metrics-server · reloader · snapshot-controller · node-problem-detector ·
-generic-device-plugin · AMD GPU undervolt · actions-runner-controller (self-hosted
+generic-device-plugin · AMD and NVIDIA GPU undervolt · actions-runner-controller (self-hosted
 GitHub runners) · Flux · Konflate · Rook-Ceph · OpenEBS · cert-manager ·
 kopiur (backup machinery) · Kopia (backup browser) · system-upgrade (Talos upgrades) ·
 renovate-operator · NVIDIA GPU Operator · TrueNAS CSI ·
-Kritika (namespace kritika/) · Monero node + P2Pool (namespace web3/)
+Kritika (namespace kritika/) · Forgejo runner (namespace forgejo-runner/) ·
+Monero node + P2Pool, solar-gated Pearl miner (namespace web3/)
 
 </details>
 
