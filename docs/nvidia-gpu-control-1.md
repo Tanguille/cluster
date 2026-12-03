@@ -220,7 +220,8 @@ Measured on 2026-12-02: image tags (convnextv2-large, batch 19) plus faces (buff
 the VRAM free at model load, so the ExApp now runs with `RECOGNIZE_VRAM_BUDGET=0.25` (default 0.5):
 image batch 7, faces 14, same task time. Video tagging is off
 (`recognize movinet.enabled=false`, task type `recognize:video:classification` disabled): videomae
-hangs on HEVC files in PyAV's threaded decoder and blocks the whole ExApp. Per-file errors on tiny or
+hangs on HEVC files in PyAV's threaded decoder and blocks the whole ExApp. Audio tagging is off too
+(`recognize musicnn.enabled=false`, task type `recognize:audio:classification` disabled): unused. Per-file errors on tiny or
 over-178-MP images are upstream and skip only that file.
 
 Deploy options live in Nextcloud's database, not in Git, and AppAPI only passes `--env` for variables
