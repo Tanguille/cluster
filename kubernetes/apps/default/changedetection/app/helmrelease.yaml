@@ -33,6 +33,7 @@ spec:
               BASE_URL: https://changedetection.${SECRET_DOMAIN}
               # INFO logs full Apprise URLs, secrets included.
               LOGGER_LEVEL: WARNING
+              PLAYWRIGHT_DRIVER_URL: ws://localhost:3000
             resources:
               requests:
                 cpu: 10m
@@ -56,6 +57,32 @@ spec:
                 spec:
                   failureThreshold: 30
                   periodSeconds: 5
+          browser:
+            image:
+              repository: docker.io/dgtlmoon/sockpuppetbrowser
+              tag: 0.0.5@sha256:71fed9b1de8de865a8f30c61e6d8d129de183bf34f8cc545dc7ae499198ec935
+            # Unauthenticated CDP; only the app container may reach it.
+            args:
+              - --host
+              - 127.0.0.1
+            env:
+              # DEBUG traces every CDP call.
+              LOG_LEVEL: WARNING
+              MAX_CONCURRENT_CHROME_PROCESSES: "2"
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+            securityContext:
+              # Image's chrome user, owns /home/chrome.
+              runAsUser: 1000
+              runAsGroup: 1000
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
     service:
       app:
         ports:
@@ -82,3 +109,8 @@ spec:
     persistence:
       datastore:
         existingClaim: *app
+        # Keep watch data and API key away from the browser.
+        advancedMounts:
+          changedetection:
+            app:
+              - path: /datastore
