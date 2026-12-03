@@ -61,6 +61,9 @@ spec:
             image:
               repository: docker.io/dgtlmoon/sockpuppetbrowser
               tag: 0.0.5@sha256:71fed9b1de8de865a8f30c61e6d8d129de183bf34f8cc545dc7ae499198ec935
+            # Image has no ENTRYPOINT; args alone would replace its CMD.
+            command:
+              - /usr/local/bin/entrypoint.sh
             # Unauthenticated CDP; only the app container may reach it.
             args:
               - --host
@@ -69,6 +72,8 @@ spec:
               # DEBUG traces every CDP call.
               LOG_LEVEL: WARNING
               MAX_CONCURRENT_CHROME_PROCESSES: "2"
+              # Default true would let watched pages read the app UI on localhost.
+              CHROME_DISABLE_WEB_SECURITY: "false"
             resources:
               requests:
                 cpu: 10m
