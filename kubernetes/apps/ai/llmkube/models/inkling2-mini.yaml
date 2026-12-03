@@ -12,6 +12,19 @@ spec:
       # The .rad is 15.5 GB.
       storage: 20Gi
 ---
+# hostpath: size unenforced. --prefix-cache-save files of both fleet models (resources/radiance.yaml): written on a
+# graceful stop or a swap's unload, read once and deleted at the next load. A full tier plus its snapshots is ~25 GiB.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: inkling2-mini-prefix-cache
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: openebs-hostpath
+  resources:
+    requests:
+      storage: 64Gi
+---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
@@ -52,11 +65,13 @@ spec:
     - -c
     - exec radiance --config /etc/radiance/config.yaml
     - radiance
-  # Upstream radiance 2.4.1, which carries our PR #613 (closed unmerged 11-27; its kernel landed in 2.4.0 unchanged)
+  # Our build: upstream radiance 2.4.1 (fe12b49a, carries our PR #613) plus --prefix-cache-save (our PR
+  # StillDeadcode/radiance#797, commit 1a17434f, live-tested 12-03). Back to docker.io/stilldeadcode/radiance once
+  # a release carries #797: until then Renovate proposes no engine bumps for this pod.
   # (docs/llm-hosting/inkling2-mini-2026-11.md). After a bump the owner runs
   # from docs/llm-hosting: python3 bench/qualitygate.py needle --model inkling-2-mini --chat-needles (and qwen-3.8)
   # and prodshape.py --levels 8 (0 preemptions). The card holds one engine, so a bench means stopping production.
-  image: docker.io/stilldeadcode/radiance:2.4.1@sha256:35eeee1966e4f6e04173922e0acbe277ec6f3dc63f123adf43943273b7247db7
+  image: ghcr.io/tanguille/radiance:pcs-1a17434f@sha256:a420045ff762294685dd9b66667babbf815bc733a0307049ceb0bb036cebc21c
   # Variant 2 of the relative-attention kernel (reads K and V straight from memory). Unset, the build runs the older
   # kernel: same output, ~12% slower at 8 sessions.
   # COMPACT_MIN=1 lets one or two sessions' long verifies take the compact band too (default: 4 sessions and up).
@@ -87,6 +102,9 @@ spec:
     - name: qwen38-sharp-chat-template
       configMap:
         name: qwen38-sharp-chat-template
+    - name: prefix-cache
+      persistentVolumeClaim:
+        claimName: inkling2-mini-prefix-cache
   extraVolumeMounts:
     - name: radiance-config
       mountPath: /etc/radiance/config.yaml
@@ -99,6 +117,8 @@ spec:
       mountPath: /chat-templates/chat_template.jinja
       subPath: chat_template.jinja
       readOnly: true
+    - name: prefix-cache
+      mountPath: /prefix-cache
   nodeSelector:
     amd.com/gpu: "true"
   podSecurityContext:

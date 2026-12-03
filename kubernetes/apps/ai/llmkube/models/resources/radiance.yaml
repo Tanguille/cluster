@@ -14,7 +14,7 @@ defaults:
   kv-cache-dtype: i8 # bf16 cannot hold one 262K inkling sequence beside its experts; i8 passes the needles through the chat template.
   reasoning-effort: medium # For requests that name no effort (the engine defaults Qwen3.8 to xhigh); inkling-2-mini-auto picks per request.
   prefix-cache-ttl: 0 # Never expire: the 3600 s default drops idle sessions.
-  prefix-cache-mib: 16384 # Host KV tier, pinned in node RAM; there is no disk tier.
+  prefix-cache-mib: 16384 # Host KV tier, pinned in node RAM; nothing is written to disk while serving.
   vision-tower-placement: ram # Tower read over the link once per image; its VRAM goes to the KV pool.
   weight-prefetch: off # Leave room for Jellyfin and FileFlows on the shared card.
 models:
@@ -22,6 +22,9 @@ models:
     aliases:
       - default # A request without a model field still gets inkling.
     model: /models/f047232a7c24db73/inkling-2-mini-iq4r-v4.rad
+    # The host tier and snapshots, saved on a graceful stop or unload, loaded once at the next load. One file per
+    # model: a load deletes a file another model wrote.
+    prefix-cache-save: /prefix-cache/inkling-2-mini.pcs
     max-num-seqs: 8 # 12 x ~52K sessions overflowed the old container's ~483K pool; not re-measured since.
     num-speculative-tokens: 7 # The DFlash2 block drafter; adaptive verifies only what pays.
     draft-window: adaptive
@@ -33,6 +36,7 @@ models:
         min-tokens: 884736
   qwen-3.8:
     model: /models-qwen/914951ec7d617dec/qwen3.8-27b-iq4r-s-v4.rad
+    prefix-cache-save: /prefix-cache/qwen-3.8.pcs
     max-num-seqs: 6 # i8 costs ~47% more per token than 1.17's k6_v4 (gone in 2.x): 8 slots re-prefilled at 8 sessions on 2.0 and 2.2, 6 held on 2.0.
     override-chat-template: /chat-templates/chat_template.jinja # Sharp over the container's.
     chat-template-kwargs:
