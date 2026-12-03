@@ -20,10 +20,6 @@ spec:
             image:
               repository: ghcr.io/connorgallopo/tracearr
               tag: 3.3.0
-            # Named container port; the probes reference it by name.
-            ports:
-              - name: http
-                containerPort: 3000
             env:
               # Same value as database/tracearr-db; secretKeyRef cannot cross namespaces.
               DB_PASSWORD:
@@ -63,7 +59,7 @@ spec:
                 spec:
                   httpGet:
                     path: /health
-                    port: http
+                    port: 3000
                   periodSeconds: 30
                   timeoutSeconds: 5
                   failureThreshold: 5

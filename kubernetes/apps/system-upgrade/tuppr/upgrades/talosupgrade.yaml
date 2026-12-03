@@ -19,7 +19,7 @@ spec:
     windows:
       - start: "0 7 * * 1-5"
         duration: 4h
-        timezone: Europe/Brussels
+        timezone: ${TIMEZONE}
   healthChecks:
     - apiVersion: v1
       kind: Node

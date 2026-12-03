@@ -14,5 +14,5 @@ configMapGenerator:
 generatorOptions:
   disableNameSuffixHash: true
   annotations:
-    # The PowerShell template contains `$`.
+    # Keeps Flux envsubst off the Windows templates, where `$` is common in PowerShell.
     kustomize.toolkit.fluxcd.io/substitute: disabled
