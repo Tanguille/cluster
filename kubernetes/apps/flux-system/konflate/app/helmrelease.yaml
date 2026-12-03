@@ -48,6 +48,10 @@ spec:
     persistence:
       enabled: true
       storageClass: ceph-block
+      # The chart default (5Gi) fills: flate's source cache + git mirror + rendered
+      # diffs grow unbounded (konflate does not prune the source cache — it needs
+      # `flate cache gc`). 99.6% full in <24h; 20Gi gives ~4x headroom.
+      size: 20Gi
     networkPolicy:
       enabled: true
     monitoring:
