@@ -1,0 +1,14 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+# Temporary test instance of Tanguille/mesh-organiser#751. Delete this directory and its line in
+# ../kustomization.yaml to remove it, volume included.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app mesh-organiser-test
+  namespace: &namespace maker
+spec:
+  path: ./kubernetes/apps/maker/mesh-organiser-test/app
+  targetNamespace: *namespace
+  prune: true
+  interval: 30m
