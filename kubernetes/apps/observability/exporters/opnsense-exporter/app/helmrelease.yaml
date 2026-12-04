@@ -24,6 +24,11 @@ spec:
               OPNSENSE_EXPORTER_INSTANCE_LABEL: "gw"
               OPNSENSE_EXPORTER_OPS_INSECURE: true
               OPNSENSE_EXPORTER_OPS_PROTOCOL: https
+              # node_exporter on the router already exports memory, swap, disk and load with more detail.
+              OPNSENSE_EXPORTER_DISABLE_MEMORY: true
+              OPNSENSE_EXPORTER_DISABLE_SWAP: true
+              OPNSENSE_EXPORTER_DISABLE_DISK: true
+              OPNSENSE_EXPORTER_DISABLE_SYSTEM: true
             envFrom:
               - secretRef:
                   name: opnsense-exporter-secret
