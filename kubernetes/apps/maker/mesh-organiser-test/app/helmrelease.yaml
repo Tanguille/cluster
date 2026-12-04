@@ -20,13 +20,16 @@ spec:
               # Built by hand from the PR branch (commit 28443df8); not a release.
               repository: ghcr.io/tanguille/mesh-organiser
               tag: pr751-28443df@sha256:63eb893b884da6c4e9dc92e526e295c42f0da60804adc3bce53407ad35a68ae8
+            # This unreleased build gets no production credential: the local admin
+            # (local@noemail.com) password is generated on first start and kept on the test volume.
+            command: ["/bin/sh", "-euc"]
+            args:
+              - |
+                umask 077
+                [ -s /cfg/admin-password ] || od -An -N24 -tx1 /dev/urandom | tr -d ' \n' > /cfg/admin-password
+                LOCAL_ACCOUNT_PASSWORD="$(cat /cfg/admin-password)" exec /app/web
             env:
               APP_CONFIG_PATH: /cfg/config.json
-            # The production secret, so the local admin (local@noemail.com) has the password
-            # already in use.
-            envFrom:
-              - secretRef:
-                  name: mesh-organiser-secret
             probes:
               liveness:
                 enabled: true
