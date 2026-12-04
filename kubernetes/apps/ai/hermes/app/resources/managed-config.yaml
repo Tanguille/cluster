@@ -1,7 +1,7 @@
 # Mounted at /etc/hermes/config.yaml: pins these leaves over root and every profile config (profiles never
 # inherit root). Per-profile keys (platform_toolsets, memini namespace) stay on the PVC.
 model:
-  default: inkling-2-mini-auto
+  default: qwen-4-auto
   provider: custom
   base_url: http://agentgateway.ai.svc.cluster.local:4000/v1
   # The engine's max-model-len; compaction fires at the default 0.5 of it.
@@ -11,7 +11,7 @@ model:
 # Keyed by model.default: rename both together on a model cutover.
 model_overrides:
   custom:
-    inkling-2-mini-auto:
+    qwen-4-auto:
       context_window: 262144
 providers:
   custom:

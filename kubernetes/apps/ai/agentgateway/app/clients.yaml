@@ -125,7 +125,7 @@ spec:
       action: Require
       policy:
         matchExpressions:
-          - '!has(apiKey.user_id) || apiKey.user_id != "home-assistant" || request.method == "GET" || json(request.body).model == "inkling-2-mini-auto"'
+          - '!has(apiKey.user_id) || apiKey.user_id != "home-assistant" || request.method == "GET" || json(request.body).model in ["qwen-4-auto", "inkling-2-mini-auto"]'
     rateLimit:
       conditional:
         - condition: 'has(apiKey.user_id) && apiKey.user_id == "home-assistant"'

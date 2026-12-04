@@ -1,8 +1,9 @@
 # radiance 2.x fleet config of the inkling2-mini pod, mounted at /etc/radiance/config.yaml. Each models key is a served
-# name: inkling-2-mini (the ModelRouter backend's displayName) and qwen-3.8 (agentgateway/app/models/qwen-3.8.yaml).
-# The two swap on the card on demand: docs/llm-hosting/inkling2-mini-2026-11.md#qwen-38-on-demand.
+# name: qwen-4, the primary (agentgateway/app/models/qwen-4.yaml, qwen-4-auto), and inkling-2-mini (the ModelRouter
+# backend's displayName).
+# The two swap on the card on demand: docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-the-primary-model.
 server:
-  kernels: libr4d # Holds both models' kernels; a gap fails only that model's load.
+  kernels: libr4d,libavx # libr4d first; libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk).
 memory:
   gpu-headroom-mib: 2048 # Leaves 2 GiB VRAM free for Jellyfin and FileFlows (DgpuVramLow watches it); the engine sizes the KV pool from the rest.
 scheduler:
@@ -12,15 +13,13 @@ defaults:
     ram: never # The leaving model unloads, so the pod pins one model's host memory at a time.
   max-model-len: 262144
   kv-cache-dtype: i8 # bf16 cannot hold one 262K inkling sequence beside its experts; i8 passes the needles through the chat template.
-  reasoning-effort: medium # For requests that name no effort (the engine defaults Qwen3.8 to xhigh); inkling-2-mini-auto picks per request.
+  reasoning-effort: medium # For requests that name no effort; the -auto routes pick per request.
   prefix-cache-ttl: 0 # Never expire: the 3600 s default drops idle sessions.
   prefix-cache-mib: 16384 # Host KV tier, pinned in node RAM; nothing is written to disk while serving.
   vision-tower-placement: ram # Tower read over the link once per image; its VRAM goes to the KV pool.
   weight-prefetch: off # Leave room for Jellyfin and FileFlows on the shared card.
 models:
   inkling-2-mini:
-    aliases:
-      - default # A request without a model field still gets inkling.
     model: /models/f047232a7c24db73/inkling-2-mini-iq4r-v4.rad
     # The host tier and snapshots, saved on a graceful stop or unload, loaded once at the next load. One file per
     # model: a load deletes a file another model wrote.
@@ -34,17 +33,17 @@ models:
         # Sizes the KV claim, which the cache never grows past: 839,488 tokens (14.05 GiB) beside 13.2 GiB of weights,
         # settling 1.2 GiB above the 2 GiB headroom (alone, the engine took 909,808). Recompute on a .rad or headroom change.
         min-tokens: 884736
-  qwen-3.8:
-    model: /models-qwen/914951ec7d617dec/qwen3.8-27b-iq4r-s-v4.rad
-    prefix-cache-save: /prefix-cache/qwen-3.8.pcs
-    max-num-seqs: 6 # i8 costs ~47% more per token than 1.17's k6_v4 (gone in 2.x): 8 slots re-prefilled at 8 sessions on 2.0 and 2.2, 6 held on 2.0.
-    override-chat-template: /chat-templates/chat_template.jinja # Sharp over the container's.
-    chat-template-kwargs:
-      preserve_thinking: true # Keep prior-turn reasoning in context.
+  qwen-4:
+    aliases:
+      - default # The primary model: a request without a model field gets qwen-4.
+    model: /models-qwen/f8da5582d9eb8bd8/qwen4-35b-a3b-iqr-v4.rad
+    prefix-cache-save: /prefix-cache/qwen-4.pcs
+    max-num-seqs: 8 # Hermes runs up to 8 sessions; upstream measured 8 at once on one R9700 (4K context). Not measured here.
+    ngram-placement: disk # 19 GiB PLE table: in VRAM it takes the KV pool, in host RAM it overruns the pod limit.
+    # The Qwen4 template takes only xhigh, high, low and off. The map covers client kwargs, not the fleet default.
+    reasoning-effort: high
+    reasoning-effort-map:
+      medium: high
     checkpoint-policy: tip-only # One state snapshot per session.
-    checkpoint-slots: 48 # 16 and 32 overflowed (store_full) under 8 agent sessions on 1.17.
+    checkpoint-slots: 16 # Upstream GUIDE: the auto count (320 slots, 19.8 GiB pinned) made KFD evict the GPU queues.
     prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.
-    flex:
-      kv:
-        # Sizes the KV claim; the default, one 262K sequence, left 4.3 GiB of the card unused. ~34 KiB a token.
-        min-tokens: 360448
