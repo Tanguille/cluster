@@ -13,7 +13,7 @@ defaults:
     ram: never # The leaving model unloads, so the pod pins one model's host memory at a time.
   max-model-len: 262144
   kv-cache-dtype: i8 # bf16 cannot hold one 262K inkling sequence beside its experts; i8 passes the needles through the chat template.
-  reasoning-effort: medium # For requests that name no effort (the engine defaults Qwen3.8 to xhigh); qwen-4-auto and inkling-2-mini-auto pick per request.
+  reasoning-effort: medium # For requests that name no effort; the -auto routes pick per request.
   prefix-cache-ttl: 0 # Never expire: the 3600 s default drops idle sessions.
   prefix-cache-mib: 16384 # Host KV tier, pinned in node RAM; nothing is written to disk while serving.
   vision-tower-placement: ram # Tower read over the link once per image; its VRAM goes to the KV pool.
@@ -39,15 +39,9 @@ models:
     model: /models-qwen/f8da5582d9eb8bd8/qwen4-35b-a3b-iqr-v4.rad
     prefix-cache-save: /prefix-cache/qwen-4.pcs
     max-num-seqs: 8 # Hermes runs up to 8 sessions; upstream measured 8 at once on one R9700 (4K context). Not measured here.
-    # The 19 GiB PLE n-gram table is read from the container on the node's NVMe: in VRAM it would take the KV pool,
-    # pinned in host RAM it would not fit the pod's limit beside the host tier.
-    ngram-placement: disk
-    # The Qwen4 template takes only xhigh, high, low and off and refuses any other effort, including the fleet's medium.
-    reasoning-effort: high
+    ngram-placement: disk # 19 GiB PLE table: in VRAM it takes the KV pool, in host RAM it overruns the pod limit.
     reasoning-effort-map:
-      medium: high
+      medium: high # The Qwen4 template takes only xhigh, high, low and off; the engine maps the default and client kwargs.
     checkpoint-policy: tip-only # One state snapshot per session.
-    # Upstream GUIDE: the auto count (320 slots, 19.8 GiB pinned at tp 2) made KFD evict the GPU queues. 16 is a session
-    # per slot for an on-demand model that sees a few requests a week.
-    checkpoint-slots: 16
+    checkpoint-slots: 16 # Upstream GUIDE: the auto count (320 slots, 19.8 GiB pinned) made KFD evict the GPU queues.
     prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.
