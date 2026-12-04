@@ -1,10 +1,10 @@
 # Inkling 2 Mini on radiance (2026-11)
 
-`inkling-2-mini` replaced `qwen-3.8` as the local model on control-1's R9700 (gfx1201, 32 GB). The same radiance process serves `qwen-3.8` on demand: see [qwen-3.8 on demand](#qwen-38-on-demand).
+`inkling-2-mini` replaced `qwen-3.8` as the local model on control-1's R9700 (gfx1201, 32 GB). The same radiance process serves `qwen-4` on demand: see [qwen-4 on demand](#qwen-4-on-demand).
 
 ## Engine and model
 
-- Image: our `ghcr.io/tanguille/radiance:pcs-1a17434f`, upstream `stilldeadcode/radiance` 2.4.1 plus `--prefix-cache-save` (see [Prefix cache across restarts](#prefix-cache-across-restarts-2026-12-03)). Our PR [#613](https://codeberg.org/StillDeadcode/radiance/pulls/613) was closed unmerged on 11-27 and landed unchanged in 2.4.0: the `moe_gather_inv` slot table, packed 8-row verifies, live prefill splits, the compact verify workgroup and keyed WMMA mixed passes. `RADIANCE_REL_VARIANT=2` and spizzerp's `RADIANCE_REL_COMPACT_MIN=1` ([Tangenius/radiance#1](https://codeberg.org/Tangenius/radiance/pulls/1)) are off by default and set in `inkling2-mini.yaml`. Until 2.4.1 we ran our own `attnrel-<sha>` build of 2.3.0 plus #613; the dated sections below measure those builds.
+- Image: our `ghcr.io/tanguille/radiance:pcs-b63623eb`, upstream `stilldeadcode/radiance` 2.5.0 plus `--prefix-cache-save` (see [Prefix cache across restarts](#prefix-cache-across-restarts-2026-12-03)). Our PR [#613](https://codeberg.org/StillDeadcode/radiance/pulls/613) was closed unmerged on 11-27 and landed unchanged in 2.4.0: the `moe_gather_inv` slot table, packed 8-row verifies, live prefill splits, the compact verify workgroup and keyed WMMA mixed passes. `RADIANCE_REL_VARIANT=2` and spizzerp's `RADIANCE_REL_COMPACT_MIN=1` ([Tangenius/radiance#1](https://codeberg.org/Tangenius/radiance/pulls/1)) are off by default and set in `inkling2-mini.yaml`. Until 2.4.1 we ran our own `attnrel-<sha>` build of 2.3.0 plus #613; the dated sections below measure those builds.
 - Model: upstream's [StillDeadcode/inkling-2-mini-iq4r-v4](https://huggingface.co/StillDeadcode/inkling-2-mini-iq4r-v4), a ready `.rad` (IQR-V4 experts, DFlash2 drafter, vision tower). 2.3.0 refuses the older NVFP4/DSpark containers by name.
 
 ## Config and why
@@ -58,18 +58,18 @@ Gates with compact-min on: drafter-off agreement 100% (0/60, warm vs cold 20/20)
 - Gates: GSM8K 144/150, tools 12/12 single and concurrent, vision 2/2, needles at 20K/60K/200K plus cached prefix. QualityBench quick against the previous container passes the paired gate on 7/7 tasks.
 - saber-engine on Inkling, same day and card: about half of this build's throughput and no tools or vision ([alt-engines-2026-11.md](alt-engines-2026-11.md#saber-engine-on-inkling-2-mini-2026-11-27)).
 
-## qwen-3.8 on demand
+## qwen-4 on demand
 
-radiance 2.x serves several models from one process (upstream `docs/MULTIMODEL.md`). `qwen-3.8` is the second entry of the fleet config; agentgateway sends it to the same Service (`agentgateway/app/models/qwen-3.8.yaml`). Started from JJGadgets/Biohazard's `qwen3.8-27b-radiance.yaml`.
+radiance 2.x serves several models from one process (upstream `docs/MULTIMODEL.md`). `qwen-4` (Qwen4-35B-A3B, `qwen4_moe`, replaced `qwen-3.8` on 2026-12-04) is the second entry of the fleet config; agentgateway sends it to the same Service (`agentgateway/app/models/qwen-4.yaml`).
 
-- Weights: upstream's [StillDeadcode/qwen3.8-27b-iqr-v4](https://huggingface.co/StillDeadcode/qwen3.8-27b-iqr-v4) IQ4R-S-V4 container, prefetched by the `qwen38-27b` Model. It is base Qwen3.8-27B, not Swift 1.5 (which thinks less), with a DFlash2 drafter; KL 0.0064 against bf16. 2.x refuses Swift's M2XFP4 and block-FP8 containers and the 1.17 `.rad`, and the W4A16 checkpoint is gated.
-- The two never fit on the card together. A request for the one not loaded takes the card once the other has served its quantum (5-30 s) and drained (30 s; open streams are then cut). The leaving model unloads (`park: ram: never`), so its sessions prefill again and the pod pins one model's host memory at a time. Under mixed traffic the two swap back and forth.
-- Equal priority, no `ttl`: on this build every `/metrics` scrape counts as a use, so a model never goes idle (2.3.0 fixed that, so a qwen `ttl` could now hand the card back; not set yet).
+- Weights: [zihaomu/Qwen4-35B-A3B-Radiance-IQR-V4](https://huggingface.co/zihaomu/Qwen4-35B-A3B-Radiance-IQR-V4), prefetched by the `qwen4-35b` Model: the validated IQR-V4 export of upstream `docs/QWEN4-35B.md` (same sha256, `d8cf7e22...`, mean KL 0.040 against BF16), with the native MTP head and the vision tower, no DFlash2 drafter. Its 19 GiB PLE n-gram table is read from the container on disk (`ngram-placement: disk`).
+- Not measured yet on this card: load time, KV pool, decode with the table on disk, tools, quality. Carried over from qwen-3.8 untested: `tip-only`, `prefix-resume: nearest`. `checkpoint-slots: 16`, not auto: upstream saw KFD evict the GPU queues at 320 auto slots. The template takes only `xhigh`, `high`, `low` and `off`, so `qwen-4` defaults to `high` and maps the fleet's `medium` to it. The Sharp chat template and `preserve_thinking` were qwen-3.8 only and are gone.
+- The two never fit on the card together. A request for the one not loaded takes the card once the other has served its quantum (5-30 s) and drained (30 s; open streams are then cut). The leaving model unloads (`park: ram: never`) and saves its prefix cache, so the pod pins one model's host memory at a time. Under mixed traffic the two swap back and forth.
+- Equal priority, no `ttl`.
 - `warm-up: false`: nothing loads at start. The pod is ready before Inkling is, and the first request waits for its load (up to `load-timeout`, 120 s).
-- Measured on `attnrel-2c0ca6ea` in this fleet config (2026-11-27): qwen loads in 14 s, tools 12/12 single and 5 at once, and Inkling swaps back. prodshape on qwen and the settings carried over from 1.17 (Swift, k6_v4) are not re-measured.
-- Do not send `qwen-3.8` before the Model reads Ready: a missing file fails only qwen's load, but the attempt can still reclaim Inkling's free KV.
+- Do not send `qwen-4` before the Model reads Ready: a missing file fails only qwen's load, but the attempt can still reclaim Inkling's free KV.
 
-### Against Inkling (2026-11-27, same build, same card)
+### qwen-3.8 against Inkling (2026-11-27, same build, same card)
 
 BetterBench 20 passes a category; QualityBench quick, thinking on at effort medium, on the same items (Inkling's run on `attnrel-495db507`).
 
@@ -86,7 +86,7 @@ qwen scores equal or one to three items higher on every task; every paired 95% i
 
 ## Prefix cache across restarts (2026-12-03)
 
-The pod runs our build `ghcr.io/tanguille/radiance:pcs-1a17434f`: upstream 2.4.1 plus `--prefix-cache-save` ([radiance#797](https://codeberg.org/StillDeadcode/radiance/pulls/797), for [#391](https://codeberg.org/StillDeadcode/radiance/issues/391)). On a graceful stop or a swap's unload each model writes its host tier, snapshots and session rows to its own file on PVC `inkling2-mini-prefix-cache` (`/prefix-cache`); the next load of that model reads it once and deletes it. The identity includes the engine version, so an image bump starts cold once.
+The pod runs our build `ghcr.io/tanguille/radiance:pcs-b63623eb` (`pcs-1a17434f` on 2.4.1 until 12-04): upstream 2.5.0 plus `--prefix-cache-save` ([radiance#797](https://codeberg.org/StillDeadcode/radiance/pulls/797), for [#391](https://codeberg.org/StillDeadcode/radiance/issues/391)). On a graceful stop or a swap's unload each model writes its host tier, snapshots and session rows to its own file on PVC `inkling2-mini-prefix-cache` (`/prefix-cache`); the next load of that model reads it once and deletes it. The identity includes the engine version, so an image bump starts cold once.
 
 Live test on the card (12-03): two 30K-word conversations, 4.18 GiB saved in 7.0 s on SIGTERM, loaded in 2.1 s; after the restart they started in 1.15 s and 0.41 s against 6.0 s for a fresh one. The InferenceService has no `terminationGracePeriodSeconds`, so the pod stops within 30 s: a save that runs past it (a full tier is ~25 GiB) leaves only a `.tmp`, never read, and the next start is cold as before. Go back to `docker.io/stilldeadcode/radiance` once a release carries #797; until then Renovate proposes no engine bumps for this pod.
 
@@ -99,4 +99,4 @@ Clients configured on PVCs or in apps name the model themselves; switch them wit
 
 ## Rollback
 
-Serve `qwen-3.8` as the main model again: point the clients outside git back at it; the gateway already routes it. To drop it, remove its entry from `resources/radiance.yaml`, `agentgateway/app/models/qwen-3.8.yaml`, its two `modelcatalog.yaml` rates and the `AgentgatewayRequestsFailing` mute regex, then restart the pod (config edits do not roll it). The Swift 1.5 stack (W4A16 Model, rad-convert Job, `qwen38-27b-vllm` InferenceService) is gone: bringing it back means reverting that commit and porting its flags to 2.x keys.
+Serve `qwen-4` as the main model: point the clients outside git at it; the gateway already routes it. To drop it, remove its entry from `resources/radiance.yaml`, `agentgateway/app/models/qwen-4.yaml`, its two `modelcatalog.yaml` rates and the `AgentgatewayRequestsFailing` mute regex, then restart the pod (config edits do not roll it). The Swift 1.5 stack (W4A16 Model, rad-convert Job, `qwen38-27b-vllm` InferenceService) is gone: bringing it back means reverting that commit and porting its flags to 2.x keys.

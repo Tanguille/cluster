@@ -65,13 +65,13 @@ spec:
     - -c
     - exec radiance --config /etc/radiance/config.yaml
     - radiance
-  # Our build: upstream radiance 2.4.1 (fe12b49a, carries our PR #613) plus --prefix-cache-save (our PR
-  # StillDeadcode/radiance#797, commit 1a17434f, live-tested 12-03). Back to docker.io/stilldeadcode/radiance once
+  # Our build: upstream radiance 2.5.0 (e96d7d3f, adds Qwen4-35B-A3B) plus --prefix-cache-save (our PR
+  # StillDeadcode/radiance#797, rebased as b63623eb). Back to docker.io/stilldeadcode/radiance once
   # a release carries #797: until then Renovate proposes no engine bumps for this pod
   # (docs/llm-hosting/inkling2-mini-2026-11.md). After a bump the owner runs
-  # from docs/llm-hosting: python3 bench/qualitygate.py needle --model inkling-2-mini --chat-needles (and qwen-3.8)
+  # from docs/llm-hosting: python3 bench/qualitygate.py needle --model inkling-2-mini --chat-needles (and qwen-4)
   # and prodshape.py --levels 8 (0 preemptions). The card holds one engine, so a bench means stopping production.
-  image: ghcr.io/tanguille/radiance:pcs-1a17434f@sha256:a420045ff762294685dd9b66667babbf815bc733a0307049ceb0bb036cebc21c
+  image: ghcr.io/tanguille/radiance:pcs-b63623eb@sha256:59f7ee75aeae280e6dbaf63d5f6eb103f8f74f55a257897f587e973595f1077a
   # Variant 2 of the relative-attention kernel (reads K and V straight from memory). Unset, the build runs the older
   # kernel: same output, ~12% slower at 8 sessions.
   # COMPACT_MIN=1 lets one or two sessions' long verifies take the compact band too (default: 4 sessions and up).
@@ -94,14 +94,11 @@ spec:
     - name: radiance-config
       configMap:
         name: radiance-config
-    # qwen-3.8, the fleet's other model: its prefetched .rad (qwen38-27b.yaml) and chat template.
-    - name: qwen38-27b
+    # qwen-4, the fleet's other model: its prefetched .rad (qwen4-35b.yaml).
+    - name: qwen4-35b
       persistentVolumeClaim:
-        claimName: qwen38-27b-model-cache
+        claimName: qwen4-35b-model-cache
         readOnly: true
-    - name: qwen38-sharp-chat-template
-      configMap:
-        name: qwen38-sharp-chat-template
     - name: prefix-cache
       persistentVolumeClaim:
         claimName: inkling2-mini-prefix-cache
@@ -110,12 +107,8 @@ spec:
       mountPath: /etc/radiance/config.yaml
       subPath: config.yaml
       readOnly: true
-    - name: qwen38-27b
+    - name: qwen4-35b
       mountPath: /models-qwen
-      readOnly: true
-    - name: qwen38-sharp-chat-template
-      mountPath: /chat-templates/chat_template.jinja
-      subPath: chat_template.jinja
       readOnly: true
     - name: prefix-cache
       mountPath: /prefix-cache
@@ -131,7 +124,7 @@ spec:
   resources:
     cpu: "2"
     # Engine log pinned 16.00 tier + 7.8 checkpoints + 1.03 host pool GiB (25.0 in all) on 2.3.0, not yet
-    # re-measured on 2.4.1; qwen-3.8 pinned 26.4 GiB on 1.17. Only one of the two is loaded at a time
+    # re-measured on 2.4.1; qwen-4 not measured yet. Only one of the two is loaded at a time
     # (park ram: never in the radiance config).
     memory: 26Gi
     # The engine warns when it pins over 80% of the limit. A ceiling, not a reservation: 64Gi would pass

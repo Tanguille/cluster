@@ -3,31 +3,32 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: qwen38-27b-model-cache
+  name: qwen4-35b-model-cache
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: openebs-hostpath
   resources:
     requests:
-      # The .rad is 16.5 GB.
-      storage: 20Gi
+      # The .rad is 42.2 GB.
+      storage: 48Gi
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
-  name: qwen38-27b
+  name: qwen4-35b
 spec:
-  # qwen-3.8 of the inkling2-mini fleet (docs/llm-hosting/inkling2-mini-2026-11.md). Its .rad path in
+  # qwen-4 of the inkling2-mini fleet (docs/llm-hosting/inkling2-mini-2026-11.md). Its .rad path in
   # resources/radiance.yaml names the cache dir, sha256 of this source (first 16 hex): bump both together.
-  source: hf://StillDeadcode/qwen3.8-27b-iqr-v4@e5f1b3ef70741d705a64a28b852acf3fcefcead7
+  # The validated IQR-V4 export of radiance's docs/QWEN4-35B.md (file sha256 d8cf7e22...).
+  source: hf://zihaomu/Qwen4-35B-A3B-Radiance-IQR-V4@c464ecdb8d2339a400621ddd71942ac28588c74e
   format: custom
-  quantization: IQ4R-S-V4
+  quantization: IQR-V4
   files:
-    - qwen3.8-27b-iq4r-s-v4.rad
+    - qwen4-35b-a3b-iqr-v4.rad
   # No InferenceService of its own fetches it, so the operator does, into this claim on control-1.
   prefetch: true
   prefetchNodeSelector:
     amd.com/gpu: "true"
   modelCache:
-    claimName: qwen38-27b-model-cache
+    claimName: qwen4-35b-model-cache
