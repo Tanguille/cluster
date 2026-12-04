@@ -58,8 +58,8 @@ items:
           code:
             type: Image
             image:
-              # Pin the 0.11.0 child manifest digest verified by the Gateway WASM puller.
-              url: oci://ghcr.io/kariton/crowdsec-wasm-bouncer@sha256:aa36ace04ccf8560c8cb34bad9d4e5750d4edadd34195ed89890c80fa2186b43
+              # Keep the amd64 child digest: the Gateway WASM puller rejects an index digest (checksum mismatch).
+              url: oci://ghcr.io/kariton/crowdsec-wasm-bouncer:0.11.0@sha256:aa36ace04ccf8560c8cb34bad9d4e5750d4edadd34195ed89890c80fa2186b43
           env:
             hostKeys:
               - CROWDSEC_LAPI_KEY
