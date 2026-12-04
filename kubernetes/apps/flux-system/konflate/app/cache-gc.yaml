@@ -14,7 +14,8 @@ spec:
   failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
-      backoffLimit: 1
+      # gc only try-locks the store and exits "store is busy" while a render holds it; retries back off 10s to 5m.
+      backoffLimit: 6
       # gc on a large store is slow (flate#1766): the first manual run took over an hour.
       activeDeadlineSeconds: 14400
       ttlSecondsAfterFinished: 3600
@@ -45,6 +46,7 @@ spec:
                 - --max-age=48h
               securityContext:
                 allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
                 capabilities:
                   drop:
                     - ALL
@@ -57,7 +59,11 @@ spec:
               volumeMounts:
                 - name: cache
                   mountPath: /cache
+                - name: tmp
+                  mountPath: /tmp
           volumes:
+            - name: tmp
+              emptyDir: {}
             - name: cache
               persistentVolumeClaim:
                 claimName: konflate-cache

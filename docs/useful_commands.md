@@ -140,7 +140,7 @@ Every request must arrive through Envoy: Orbit answers `400 https_required` to p
 ## Talos: network interface speeds
 
 ```bash
-talosctl get links -o json | jq -r 'select(.spec.type=="ether" and .spec.operationalState=="up" and (.metadata.id|startswith("lxc")|not)) | "\(.node) \(.metadata.id) \(.spec.speedMbit)"'
+talosctl -n "$(just talos node-ips | xargs | tr " " ,)" get links -o json | jq -r 'select(.spec.type=="ether" and .spec.operationalState=="up" and (.metadata.id|startswith("lxc")|not)) | "\(.node) \(.metadata.id) \(.spec.speedMbit)"'
 ```
 
 `speedMbit` is in Mbps; `4294967295` means virtual/unknown.
