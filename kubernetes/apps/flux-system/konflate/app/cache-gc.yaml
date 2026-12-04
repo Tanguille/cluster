@@ -15,8 +15,8 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 1
-      # gc on a large store is slow (flate#1766).
-      activeDeadlineSeconds: 3600
+      # gc on a large store is slow (flate#1766): the first manual run took over an hour.
+      activeDeadlineSeconds: 14400
       ttlSecondsAfterFinished: 3600
       template:
         spec:
@@ -48,6 +48,12 @@ spec:
                 capabilities:
                   drop:
                     - ALL
+              # The first manual run on a full 5Gi cache peaked at 4.1 GiB RSS.
+              resources:
+                requests:
+                  memory: 3Gi
+                limits:
+                  memory: 6Gi
               volumeMounts:
                 - name: cache
                   mountPath: /cache
