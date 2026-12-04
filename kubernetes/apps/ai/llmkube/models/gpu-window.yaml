@@ -47,7 +47,7 @@ spec:
   timeZone: ${TIMEZONE}
   # Skip a run missed by more than an hour.
   startingDeadlineSeconds: 3600
-  # Idempotent `scale`, so an overlapping or stuck-Pending run is harmless (see vmcp-restart).
+  # Allow, not Forbid: a stuck-Pending run would skip the next tick, and an overlapping `scale` is idempotent.
   concurrencyPolicy: Allow
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3

@@ -48,6 +48,8 @@ spec:
     persistence:
       enabled: true
       storageClass: ceph-block
+      # The 5Gi default filled in under a week (git mirror plus flate#1766 render tags) and every render hit ENOSPC.
+      size: 10Gi
     networkPolicy:
       enabled: true
     monitoring:

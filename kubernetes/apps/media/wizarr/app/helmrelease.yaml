@@ -22,7 +22,6 @@ spec:
               TZ: ${TIMEZONE}
               # UID 1000 has no passwd entry, so HOME is /; gunicorn puts its control socket under $HOME.
               HOME: /tmp
-              UV_CACHE_DIR: /tmp/.uv-cache
             probes:
               liveness:
                 enabled: true

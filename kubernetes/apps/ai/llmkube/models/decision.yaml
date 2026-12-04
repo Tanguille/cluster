@@ -8,8 +8,6 @@ metadata:
 spec:
   source: https://huggingface.co/fxoz/pplx-decider-flash-v1.3-GGUF/resolve/6ff75cda62a1cbbceda5d0a24b81dab874a28b85/pplx-decider-flash-v1.3-Q4_K_M.gguf
   sha256: be71648b53548959a995f5a4404264d9edefeab775ff51d3b6a14b3b882c7600
-  prefetch: true
-  format: gguf
   quantization: Q4_K_M
   hardware:
     accelerator: cuda
@@ -25,7 +23,6 @@ kind: InferenceService
 metadata:
   name: decision
 spec:
-  # Rollback: modelRef d3-nano (d3-nano.yaml).
   modelRef: decision
   # CUDA 13 image: its PTX loads on Turing because toolkit >= 1.19.1 injects the image's compat libcuda
   # (llama.cpp #31503); measured on the 2070 in docs/nvidia-gpu-control-1.md.
@@ -52,7 +49,7 @@ spec:
   extraArgs:
     - --load-mode
     - none
-    # Keep the served id when modelRef switches between decision models.
+    # Serve the id `decision`, not the GGUF file name.
     - --alias
     - decision
   # The first typed decision can compile CUDA kernels after the HTTP health check passes.

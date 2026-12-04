@@ -140,39 +140,10 @@ Every request must arrive through Envoy: Orbit answers `400 https_required` to p
 ## Talos: network interface speeds
 
 ```bash
-# One node
-talosctl --nodes <node-ip> get links -o yaml | grep -E "id:|speedMbit:|operationalState: up"
-
-# All nodes (script)
-for node_ip in $(just talos node-ips); do
-  echo "=== Node: $node_ip ==="
-  talosctl --nodes "$node_ip" get links -o yaml 2>/dev/null | \
-    awk '
-      BEGIN { name=""; speed=""; state=""; type="" }
-      /^    id:/ { name=$2 }
-      /^    type:/ { type=$2 }
-      /^    speedMbit:/ { speed=$2 }
-      /^    operationalState:/ { state=$2 }
-      /^---$/ {
-        if (name && state == "up" && type == "ether" && !match(name, /^lxc/)) {
-          if (speed == "" || speed == "4294967295") printf "  %-20s %s\n", name, "N/A (virtual/unknown)"
-          else printf "  %-20s %s Mbps\n", name, speed
-        }
-        name=""; speed=""; state=""; type=""
-      }
-      END {
-        if (name && state == "up" && type == "ether" && !match(name, /^lxc/)) {
-          if (speed == "" || speed == "4294967295") printf "  %-20s %s\n", name, "N/A (virtual/unknown)"
-          else printf "  %-20s %s Mbps\n", name, speed
-        }
-      }
-    ' | sort
-  echo ""
-done
+talosctl -n "$(just talos node-ips | xargs | tr " " ,)" get links -o json | jq -r 'select(.spec.type=="ether" and .spec.operationalState=="up" and (.metadata.id|startswith("lxc")|not)) | "\(.node) \(.metadata.id) \(.spec.speedMbit)"'
 ```
 
-- `speedMbit`: link speed in Mbps; `4294967295` usually means virtual/unknown.
-- Physical NICs show real speeds (for example, 1000, 2500, or 10000).
+`speedMbit` is in Mbps; `4294967295` means virtual/unknown.
 
 ## Hermes cron delivery failures
 

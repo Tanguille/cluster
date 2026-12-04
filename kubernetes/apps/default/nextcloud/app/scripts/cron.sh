@@ -32,8 +32,8 @@ if [ "$HOUR" -ge 2 ] && [ ! -e "$STAMP" ]; then
     done
 fi
 
-# Weekly recognize window, Sunday 01:00-07:00 local (gpu-window.yaml's schedules
-# must match). recognize_backend never unloads models, so disabling the app is
+# Weekly recognize window, Sunday 01:00-06:30 local (disable deferred to 06:45);
+# gpu-window.yaml's 01:00/07:00 schedules bracket it. recognize_backend never unloads models, so disabling the app is
 # the only way to free the 2070's VRAM for decision's 07:00 scale-up. Enabled
 # only while decision is scaled down (/health refuses the connection, curl rc 7),
 # so a decision crash on another day never enables it. Failures here only warn.

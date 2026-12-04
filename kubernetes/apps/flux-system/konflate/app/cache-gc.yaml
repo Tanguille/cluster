@@ -1,0 +1,69 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/batch/cronjob_v1.json
+# konflate never prunes flate's render cache (home-operations/flate#1766, phycoforce/home-ops#3518),
+# so render-* tags fill the cache PVC until git fetches fail with ENOSPC. Delete once flate#1766 ships in konflate.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: konflate-cache-gc
+spec:
+  schedule: "30 4 * * *"
+  timeZone: ${TIMEZONE}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      # gc only try-locks the store and exits "store is busy" while a render holds it; retries back off 10s to 5m.
+      backoffLimit: 6
+      # gc on a large store is slow (flate#1766): the first manual run took over an hour.
+      activeDeadlineSeconds: 14400
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          # The cache PVC is RWO: run on konflate's node so both pods can mount it.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: konflate
+                  topologyKey: kubernetes.io/hostname
+          containers:
+            - name: gc
+              image: ghcr.io/home-operations/flate:0.8.0@sha256:d7a5ca296f687eec1ea6fb51148c8b373dd3cc7272cbd1d224d0d69aca09582a
+              args:
+                - cache
+                - gc
+                - --cache-dir=/cache
+                - --max-age=48h
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              # The first manual run on a full 5Gi cache peaked at 4.1 GiB RSS.
+              resources:
+                requests:
+                  memory: 3Gi
+                limits:
+                  memory: 6Gi
+              volumeMounts:
+                - name: cache
+                  mountPath: /cache
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir: {}
+            - name: cache
+              persistentVolumeClaim:
+                claimName: konflate-cache

@@ -60,8 +60,7 @@ spec:
                 while True:
                     page = call("GET", f"/request?filter=pending&sort=added&sortDirection=asc&take=100&skip={skip}")
                     for req in page["results"]:
-                        # filter=pending already returns only status 1 (pending approval); the check guards the delete.
-                        if req["status"] == 1 and datetime.datetime.fromisoformat(req["createdAt"]) < cutoff:
+                        if datetime.datetime.fromisoformat(req["createdAt"]) < cutoff:
                             stale.append(req)
                     skip += len(page["results"])
                     if not page["results"] or skip >= page["pageInfo"]["results"]:

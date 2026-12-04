@@ -145,6 +145,7 @@ spec:
       random_page_cost: "1.1"
       effective_io_concurrency: "200"
       maintenance_io_concurrency: "200"
+      # Any pg_stat_statements.* parameter makes CNPG preload the library and create the extension.
       pg_stat_statements.max: "7500"
       # pg_stat_io and pg_stat_wal timings were 0, so IO and fsync stalls were invisible.
       track_io_timing: "on"
@@ -157,7 +158,6 @@ spec:
       max_locks_per_transaction: "128"
     shared_preload_libraries:
       - "vchord.so"
-      - "pg_stat_statements"
       - "timescaledb"
     # pgvector is bundled in the image; a mounted copy would be shadowed ($system leads extension_control_path).
     extensions:

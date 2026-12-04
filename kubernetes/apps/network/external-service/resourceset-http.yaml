@@ -5,7 +5,6 @@ kind: ResourceSet
 metadata:
   name: external-service-http
 spec:
-  # ResourceSet.spec.wait defaults to false.
   wait: true
   # Plain HTTP to an off-cluster host, fronted on :80. One input entry per service.
   # gethomepage.dev/external skips the pod status: no pods back these targets.

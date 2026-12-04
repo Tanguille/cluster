@@ -150,7 +150,7 @@ spec:
           hermes:
             app:
               - path: /opt/data
-      # uv/huggingface/pnpm caches reached 9.4GB of the 20Gi PVC (and every kopiur snapshot).
+      # uv/huggingface/pnpm caches reached 9.4GB of the then-20Gi PVC (and every kopiur snapshot).
       cache:
         type: emptyDir
         sizeLimit: 10Gi

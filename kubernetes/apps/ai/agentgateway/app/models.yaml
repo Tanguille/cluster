@@ -69,9 +69,9 @@ spec:
 # Retry dropped connections (each costs a Hermes cron run). A refused or reset connection
 # surfaces as 503. A call that hits the timeout below is re-sent too (agentgateway retries that
 # error whatever `codes` says); Headroom's request timeout and the http listener's cut the replay
-# short. Every model gets it, omniroute too (see the 64 KiB note in controller/helmrelease.yaml; kritika retries
-# itself). The timeout covers the longest call, a
-# 100K+ token prefill on inkling-2-mini under GPU contention.
+# short. Every model gets it, omniroute too; since v1.8.0 (#4140) that includes bodies over 64 KiB, so
+# kritika's omniroute calls retry (2 x the 240s timeout in models/omniroute.yaml exceeds kritika's 300s step
+# timeout). The timeout covers the longest call, a 100K+ token prefill on inkling-2-mini under GPU contention.
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayPolicy

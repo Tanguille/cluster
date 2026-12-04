@@ -13,8 +13,6 @@ spec:
     defaultPodOptions:
       priorityClassName: homelab-important
       runtimeClassName: gvisor
-      nodeSelector:
-        kubernetes.io/arch: amd64
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
