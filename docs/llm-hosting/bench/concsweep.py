@@ -28,7 +28,7 @@ def _port():
 URL = f"http://127.0.0.1:{_port()}/v1/completions"
 # 2nd arg overrides the served-model-name, since the port-forward target decides
 # which engine answers. Hardcoding it once cost a whole run of silent 0.00 tok/s.
-MODEL = sys.argv[2] if len(sys.argv) > 2 else "qwen-3.8"
+MODEL = sys.argv[2] if len(sys.argv) > 2 else "qwen-4"
 GEN = 96
 # One point per real batch size. Keep the top of the range <= max_num_seqs, or
 # the extra points just re-measure the cap.

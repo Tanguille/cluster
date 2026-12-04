@@ -381,7 +381,7 @@ def main():
     ap.add_argument("--name")
     ap.add_argument("--compare")
     ap.add_argument("--port", type=int, default=18000)
-    ap.add_argument("--model", default="qwen-3.8")
+    ap.add_argument("--model", default="qwen-4")
     ap.add_argument("--chat-needles", action="store_true", help="use chat completions for needle checks")
     ap.add_argument("--conc", type=int, default=4, help="gsm8k threads")
     A = ap.parse_args()

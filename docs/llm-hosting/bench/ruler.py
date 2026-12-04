@@ -84,9 +84,9 @@ def quiet(port):
 
 def preflight(base):
     """Exits unless WRAP is token-identical to the served no-thinking render (else new WRAP, new baseline)."""
-    served = {"model": "qwen-3.8", "messages": [{"role": "user", "content": "Reply OK."}],
+    served = {"model": "qwen-4", "messages": [{"role": "user", "content": "Reply OK."}],
               "add_generation_prompt": True, "chat_template_kwargs": {"enable_thinking": False}}
-    wrapped = {"model": "qwen-3.8", "prompt": WRAP.format("Reply OK.", "")}
+    wrapped = {"model": "qwen-4", "prompt": WRAP.format("Reply OK.", "")}
     if retry(lambda: post(base, "/tokenize", served, 120))["tokens"] != retry(
             lambda: post(base, "/tokenize", wrapped, 120))["tokens"]:
         sys.exit("WRAP no longer matches the served chat template's no-thinking render")
@@ -169,7 +169,7 @@ def main():
                 checked = True
             t0 = time.time()
             r = retry(lambda: post(base, "/v1/completions", {
-                "model": "qwen-3.8", "prompt": WRAP.format(s["input"], s["answer_prefix"]),
+                "model": "qwen-4", "prompt": WRAP.format(s["input"], s["answer_prefix"]),
                 "max_tokens": gen[kind]["tokens_to_generate"], "temperature": 0}, 1800))
             pred, tok, dt = r["choices"][0]["text"], r["usage"]["prompt_tokens"], round(time.time() - t0, 1)
             preempted = retry(lambda: scrape(a.port))[1] - before
