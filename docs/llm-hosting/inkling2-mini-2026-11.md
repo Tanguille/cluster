@@ -1,6 +1,6 @@
 # Inkling 2 Mini on radiance (2026-11)
 
-`inkling-2-mini` replaced `qwen-3.8` as the local model on control-1's R9700 (gfx1201, 32 GB). The same radiance process serves `qwen-4` on demand: see [qwen-4 on demand](#qwen-4-on-demand).
+`inkling-2-mini` replaced `qwen-3.8` as the local model on control-1's R9700 (gfx1201, 32 GB) on 2026-11-24. Since 2026-12-04 `qwen-4` (Qwen4-35B-A3B) is the primary model of the same radiance process (`qwen-4-auto`, the `default` alias) and Inkling is served on demand: see [qwen-4, the primary model](#qwen-4-the-primary-model).
 
 ## Engine and model
 
@@ -58,7 +58,7 @@ Gates with compact-min on: drafter-off agreement 100% (0/60, warm vs cold 20/20)
 - Gates: GSM8K 144/150, tools 12/12 single and concurrent, vision 2/2, needles at 20K/60K/200K plus cached prefix. QualityBench quick against the previous container passes the paired gate on 7/7 tasks.
 - saber-engine on Inkling, same day and card: about half of this build's throughput and no tools or vision ([alt-engines-2026-11.md](alt-engines-2026-11.md#saber-engine-on-inkling-2-mini-2026-11-27)).
 
-## qwen-4 on demand
+## qwen-4, the primary model
 
 radiance 2.x serves several models from one process (upstream `docs/MULTIMODEL.md`). `qwen-4` (Qwen4-35B-A3B, `qwen4_moe`, replaced `qwen-3.8` on 2026-12-04) is the second entry of the fleet config; agentgateway sends it to the same Service (`agentgateway/app/models/qwen-4.yaml`).
 
@@ -92,7 +92,7 @@ Live test on the card (12-03): two 30K-word conversations, 4.18 GiB saved in 7.0
 
 ## Outside git
 
-Clients configured on PVCs or in apps name the model themselves; switch them with the cutover:
+Clients configured on PVCs or in apps name the model themselves; switch them with the cutover. On 2026-12-04 (qwen-4 primary) the clients in git moved to `qwen-4-auto` (Hermes managed config, Karakeep, kguardian, Kritika's fallback); still to switch outside git: Hermes profile configs on the PVC that name `inkling-2-mini-auto`, OpenCode, and Home Assistant's assist agent (its key may call `qwen-4-auto` or `inkling-2-mini-auto`). `inkling-2-mini-auto` keeps working. Earlier:
 
 - Hermes root and profiles, OpenCode: `qwen-3.8-auto` -> `inkling-2-mini-auto`.
 - Home Assistant's assist agent: `qwen-3.8-fast` -> `inkling-2-mini-auto` (its API key may only call that name, `agentgateway/app/clients.yaml`). The `-auto` route selects the lowest supported effort for easy requests.

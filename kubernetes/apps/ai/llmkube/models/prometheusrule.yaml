@@ -45,23 +45,3 @@ spec:
               band: restart the pod to clear it.
           labels:
             severity: warning
-
-        # Inkling has no linear state, so attention tokens are its prefix hits. 0.4 is carried over from qwen-3.8,
-        # provisional until a week of Inkling traffic. Inkling only: qwen-4 (same pod, on demand) hits through
-        # linear-state checkpoints and gets too little traffic for a daily ratio.
-        - alert: LLMPrefixCacheHitRateLow
-          expr: |-
-            sum by (model_name) (increase(radiance:attn_cached_tokens_total{model_name="inkling-2-mini"}[1d]))
-            /
-            (
-              sum by (model_name) (increase(radiance:attn_cached_tokens_total{model_name="inkling-2-mini"}[1d]))
-              + sum by (model_name) (increase(radiance:prefill_tokens_total{model_name="inkling-2-mini"}[1d]))
-            )
-            < 0.4
-          annotations:
-            summary: >-
-              {{ $labels.model_name }} prefix cache served only {{ $value | humanizePercentage }}
-              of prompt tokens over 24h: sessions are being evicted
-              (radiance:prefix_cache_ckpt_evictions_by_reason_total) or something is rewriting the resent prefix.
-          labels:
-            severity: warning
