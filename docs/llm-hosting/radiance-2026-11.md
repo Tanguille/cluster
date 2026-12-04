@@ -136,9 +136,8 @@ Full context 2026-11-09, same engine and flags: five tasks at 261,888 tokens (th
 
 ## Operations
 
-- Alerts: `LLMDecodeStepLatched` is the only slow-band guard (no liveness band probe); `LLMPrefixCacheHitRateLow` read
-  `radiance:linear_cached_tokens_total` for qwen (attention hits without a state snapshot still re-prefill) and now reads
-  attention hits for inkling-2-mini only; its 0.4 threshold is provisional.
+- Alerts: `LLMDecodeStepLatched` is the only slow-band guard (no liveness band probe). `LLMPrefixCacheHitRateLow` was
+  removed on 2026-12-04 when qwen-4 became the primary model: inkling-2-mini, which it watched, is now on demand.
 - Dashboard: upstream's `deploy/grafana/radiance.json`, pinned to the image's tag. Renovate's `radiance` group moves the
   image and the dashboard together; merging stays manual.
 - Roll: llmkube's vllm runtime in own-launcher mode (`command: [radiance]`, flags in `extraArgs`; radiance 2.x takes only `--config`, see `inkling2-mini.yaml`) gives idle-gated rollouts

@@ -49,7 +49,7 @@ def wait_drained(timeout=30):
 
 def stream(prompt, t0, out, lk):
     req = json.dumps({
-        "model": "qwen-3.8", "prompt": prompt, "max_tokens": GEN,
+        "model": "qwen-4", "prompt": prompt, "max_tokens": GEN,
         "temperature": 0.7, "ignore_eos": True, "stream": True,
         "stream_options": {"include_usage": True},
     }).encode()
