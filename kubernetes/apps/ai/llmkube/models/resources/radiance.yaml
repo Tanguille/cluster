@@ -3,7 +3,7 @@
 # backend's displayName).
 # The two swap on the card on demand: docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-the-primary-model.
 server:
-  kernels: libr4d # Holds both models' kernels; a gap fails only that model's load.
+  kernels: libr4d,libavx # libr4d first; libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk).
 memory:
   gpu-headroom-mib: 2048 # Leaves 2 GiB VRAM free for Jellyfin and FileFlows (DgpuVramLow watches it); the engine sizes the KV pool from the rest.
 scheduler:
@@ -40,8 +40,10 @@ models:
     prefix-cache-save: /prefix-cache/qwen-4.pcs
     max-num-seqs: 8 # Hermes runs up to 8 sessions; upstream measured 8 at once on one R9700 (4K context). Not measured here.
     ngram-placement: disk # 19 GiB PLE table: in VRAM it takes the KV pool, in host RAM it overruns the pod limit.
+    # The Qwen4 template takes only xhigh, high, low and off. The map covers client kwargs, not the fleet default.
+    reasoning-effort: high
     reasoning-effort-map:
-      medium: high # The Qwen4 template takes only xhigh, high, low and off; the engine maps the default and client kwargs.
+      medium: high
     checkpoint-policy: tip-only # One state snapshot per session.
     checkpoint-slots: 16 # Upstream GUIDE: the auto count (320 slots, 19.8 GiB pinned) made KFD evict the GPU queues.
     prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.

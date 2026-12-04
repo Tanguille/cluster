@@ -1,6 +1,6 @@
 # Effort routing for `inkling-2-mini-auto` and `qwen-4-auto`
 
-[`qwen-4-auto.yaml`](../../kubernetes/apps/ai/agentgateway/app/models/qwen-4-auto.yaml), the primary model's route since 2026-12-04, is the same callout sent to `qwen-4`, with plain `qwen-4` as its fallback. The Qwen4 template takes only `xhigh`, `high`, `low` and `off`: the engine maps `medium` to `high` (`reasoning-effort-map`) and turns `none` into thinking off. The rest of this page describes `inkling-2-mini-auto`.
+[`qwen-4-auto.yaml`](../../kubernetes/apps/ai/agentgateway/app/models/qwen-4-auto.yaml), the primary model's route since 2026-12-04, is the same callout sent to `qwen-4`, with plain `qwen-4` as its fallback. The Qwen4 template takes only `xhigh`, `high`, `low` and `off`: `qwen-4` defaults to `high`, the engine maps a client's `medium` to `high` (`reasoning-effort-map`) and turns `none` into thinking off. The rest of this page describes `inkling-2-mini-auto`.
 
 [`inkling-2-mini-auto.yaml`](../../kubernetes/apps/ai/agentgateway/app/models/inkling-2-mini-auto.yaml) is a virtual
 model whose `callout` (agentgateway v1.7) asks Perplexity Decider Flash v1.3 a `choice` question (low, medium or xhigh) at
