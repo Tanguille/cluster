@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: flaresolverr
+  name: &app flaresolverr
 spec:
   interval: 30m
   chartRef:
@@ -14,15 +14,13 @@ spec:
     controllers:
       flaresolverr:
         strategy: RollingUpdate
+        annotations:
+          reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
               repository: ghcr.io/flaresolverr/flaresolverr
               tag: v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
-            # The image runs as flaresolverr and disables Chromium's setuid sandbox.
-            securityContext:
-              allowPrivilegeEscalation: false
-              capabilities: { drop: ["ALL"] }
             resources:
               requests:
                 cpu: 10m
@@ -36,7 +34,7 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet: &httpGet
+                  httpGet:
                     path: /health
                     port: 8191
                   # /health responds slowly while Chromium is busy solving a
@@ -47,12 +45,43 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet: *httpGet
+                  httpGet:
+                    path: /health
+                    port: 8191
                   failureThreshold: 30
                   periodSeconds: 5
 
+    networkpolicies:
+      flaresolverr-ingress:
+        type: cilium
+        forceRename: flaresolverr-ingress-allowlist
+        description: Ingress only (kubelet probes, prowlarr); egress stays open.
+        endpointSelector:
+          matchLabels:
+            app.kubernetes.io/name: flaresolverr
+        ingress:
+          # kubelet probes on :8191.
+          - fromEntities:
+              - host
+          - fromEndpoints:
+              # Unauthenticated headless browser; prowlarr is its only client
+              # (kguardian pod traffic, 2026-09-18).
+              - matchLabels:
+                  io.kubernetes.pod.namespace: media
+                  app.kubernetes.io/name: prowlarr
+            toPorts:
+              - ports:
+                  - port: "8191"
+                    protocol: TCP
+          # Rev-NAT'd DNS replies hit ingress; no toPorts, dest port is
+          # ephemeral not 53.
+          - fromEndpoints:
+              - matchLabels:
+                  io.kubernetes.pod.namespace: kube-system
+                  k8s-app: kube-dns
     service:
       app:
+        controller: *app
         ports:
           http:
             port: 8191
