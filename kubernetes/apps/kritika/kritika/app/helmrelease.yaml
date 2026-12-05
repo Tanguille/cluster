@@ -245,7 +245,7 @@ spec:
             - expr: pr.headRef.startsWith("renovate/") && pr.headRef.endsWith("radiance")
           rule: >-
             radiance engine bump on the gfx1201 card. Production runs our own
-            build (image in kubernetes/apps/ai/llmkube/models/inkling2-mini.yaml),
+            build (image in kubernetes/apps/ai/llmkube/models/radiance.yaml),
             so a Renovate radiance PR moves only the GrafanaDashboard URL: judge
             the release for when that build rebases on it. One process serves
             the fleet in
