@@ -4,9 +4,12 @@ model:
   default: qwen-4-auto
   provider: custom
   base_url: http://agentgateway.ai.svc.cluster.local:4000/v1
-  # The engine's max-model-len; compaction fires at the default 0.5 of it.
+  # Below qwen-4's 917504 max-model-len on purpose: compaction fires at the default 0.5 of this, which keeps 12
+  # sessions inside the shared KV pool.
   context_length: 262144
-  max_tokens: 8192
+  # Thinking plus answer. Qwen4's card allows far more for agentic work; 32K leaves high effort room to finish
+  # without letting a thinking loop hold a slot for long.
+  max_tokens: 32768
   supports_vision: true
 # Keyed by model.default: rename both together on a model cutover.
 model_overrides:
