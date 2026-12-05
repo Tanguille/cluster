@@ -13,8 +13,8 @@ spec:
   values:
     controllers:
       challenge:
-        # State is one SQLite file on a ReadWriteOnce volume, so the old pod must release it first.
-        strategy: Recreate
+        # State is one SQLite file on a ReadWriteOnce volume: one replica, and the chart's default
+        # Recreate strategy lets the old pod release the volume first.
         containers:
           app:
             image:
@@ -74,9 +74,5 @@ spec:
     persistence:
       data:
         existingClaim: challenge
-        globalMounts:
-          - path: /data
       tmp:
         type: emptyDir
-        globalMounts:
-          - path: /tmp
