@@ -15,6 +15,16 @@ spec:
       app:
         replicas: 2
         strategy: RollingUpdate
+        rollingUpdate:
+          # Recycle in place: scale down one old pod (freeing its 1Gi memory
+          # limit and its topology-spread slot) BEFORE scaling up the
+          # replacement. maxSurge: 0 avoids a transient 3rd pod, which cannot
+          # be placed under DoNotSchedule spread + control-2 memory pressure
+          # (see #5325). This un-stalls the RetriesExceeded upgrade that wiped
+          # searxng on 2026-09-30. PDB minAvailable:1 is respected (we never
+          # drop below 1 ready pod).
+          maxSurge: 0
+          maxUnavailable: 1
         podDisruptionBudget:
           minAvailable: 1
         annotations:
