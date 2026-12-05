@@ -50,6 +50,8 @@ models:
     draft-window: adaptive
     checkpoint-draft-window: true
     checkpoint-policy: tip-only # One state snapshot per session.
-    # Not auto: upstream saw KFD evict the GPU queues at 320 auto slots (tp 2, geometric-backoff). tip-only auto would be 24-36, untested.
-    checkpoint-slots: 16
+    # bf16 halves a snapshot's f32 state (a resume rounds it once): 32 slots pin ~1.25 GiB, 16 f32 ones 1.10. Not auto
+    # (KFD evictions at 320): inkling2-mini-2026-11.md#qwen-4-snapshots-2026-12-05.
+    checkpoint-dtype: bf16
+    checkpoint-slots: 32
     prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.

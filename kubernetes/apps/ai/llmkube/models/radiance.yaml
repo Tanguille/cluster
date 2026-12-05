@@ -28,11 +28,8 @@ spec:
     - -c
     - exec radiance --config /etc/radiance/config.yaml
     - radiance
-  # Our build: upstream radiance 2.5.0 (e96d7d3f, adds Qwen4-35B-A3B) plus --prefix-cache-save (our PR
-  # StillDeadcode/radiance#797, rebased as b63623eb). Back to docker.io/stilldeadcode/radiance once
-  # a release carries #797: until then Renovate proposes no engine bumps for this pod. Bench gates after a bump:
-  # docs/llm-hosting/inkling2-mini-2026-11.md.
-  image: ghcr.io/tanguille/radiance:pcs-b63623eb@sha256:59f7ee75aeae280e6dbaf63d5f6eb103f8f74f55a257897f587e973595f1077a
+  # Bench gates after a bump: docs/llm-hosting/inkling2-mini-2026-11.md.
+  image: docker.io/stilldeadcode/radiance:2.6.0@sha256:b613c28243102b0f748582cd52a9bdac086789f50e0d5ff370016fd152a39c4e
   # Inkling's relative attention only. Variant 2 reads K and V straight from memory (~12% faster at 8 sessions);
   # COMPACT_MIN=1 lets one or two sessions' long verifies take the compact band too (default: 4 sessions and up).
   env:
@@ -83,7 +80,7 @@ spec:
       type: Unconfined
   resources:
     cpu: "2"
-    # Inkling pinned 25.0 GiB on 2.3.0 (16 tier + 7.8 checkpoints + 1.03 host pool); qwen-4 not measured.
+    # Inkling pinned 25.0 GiB on 2.3.0 (16 tier + 7.8 checkpoints + 1.03 host pool); qwen-4 21.3 GiB on 2.5.0.
     # One model's pins at a time (park: unload).
     memory: 26Gi
     # The engine warns when it pins over 80% of the limit. A ceiling, not a reservation: 64Gi would pass
