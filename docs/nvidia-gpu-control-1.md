@@ -1,8 +1,9 @@
 # NVIDIA RTX 2070 on control-1
 
-The RTX 2070 (TU106) is passed through to the control-1 VM next to the R9700. Stack: signed
-NVIDIA open modules built into the custom kernel pipeline, the toolkit extension, and the GPU
-Operator (driver and toolkit disabled) with time-slicing, `nvidia.com/gpu` x8. Plan and spike
+The RTX 2070 (TU106) is passed through to the control-1 VM next to the R9700. Stack: the stock
+Image Factory extensions (NVIDIA open modules and driver userspace) and the GPU Operator (driver
+disabled; its toolkit registers with containerd through NRI, so there is no `nvidia` RuntimeClass)
+with time-slicing, `nvidia.com/gpu` x8. Driver and kernel only change with a Talos bump. Plan and spike
 record: `docs/plans/nvidia-gpu-operator-control-1.md` in git at `764b538101`. Workloads on it:
 [llama.cpp services](#llamacpp-services-on-the-2070) and the solar-gated
 [Pearl miner](pearl-solar-mining.md). [Fenrir](../kubernetes/apps/games/fenrir/) game streaming is
@@ -50,7 +51,7 @@ Do not start unless all hold. Control-1 reboots and hosts osd.3.
 
    Expect `nvidia.com/gpu: "8"` and `amd.com/gpu` unchanged.
 
-2. A test pod sees the TU106. The image must be glibc (the toolkit injects `nvidia-smi`; busybox
+2. A test pod sees the TU106. The image must be glibc (CDI injects `nvidia-smi`; busybox
    will not run it), for example any Debian or Ubuntu image already pinned in the repo:
 
    ```sh
@@ -61,7 +62,6 @@ Do not start unless all hold. Control-1 reboots and hosts osd.3.
      name: nvidia-smi-test
    spec:
      restartPolicy: Never
-     runtimeClassName: nvidia
      nodeSelector:
        kubernetes.io/hostname: control-1
      containers:
@@ -72,7 +72,7 @@ Do not start unless all hold. Control-1 reboots and hosts osd.3.
            limits:
              nvidia.com/gpu: 1
    EOF
-   kubectl -n gpu-operator logs nvidia-smi-test       # TU106 / RTX 2070, driver 595.112.07
+   kubectl -n gpu-operator logs nvidia-smi-test       # TU106 / RTX 2070
    kubectl -n gpu-operator delete pod nvidia-smi-test   # [ASK: delete]
    ```
 
@@ -104,18 +104,56 @@ Do not start unless all hold. Control-1 reboots and hosts osd.3.
 
 ## llama.cpp services on the 2070
 
-d3-nano, bge-reranker-v2-m3 and the embedder (`embeddinggemma-2`) run on the card through
-llmkube (`accelerator: cuda`, `runtimeClassName: nvidia`, one time-slice each), image
-`server-cuda13` (CUDA 13.4). Its PTX loads on Turing because toolkit 1.19.1 or newer injects the
+Perplexity Decider Flash v1.3 (Service `decision`), bge-reranker-v2-m3 and the embedder (`embeddinggemma-2`) run on the card through
+llmkube (`accelerator: cuda`, one time-slice each), image
+`server-cuda13`. Its PTX loads on Turing because toolkit 1.19.1 or newer injects the
 image's forward-compat `libcuda`; an older toolkit fails with "unsupported PTX toolchain"
-([llama.cpp #31503](https://github.com/ggml-org/llama.cpp/issues/31503)). We run v1.19.1 and all
-three services were tested on it. The first run used `server-cuda` (CUDA 12.8, b12407) and is kept
+([llama.cpp #31503](https://github.com/ggml-org/llama.cpp/issues/31503)). All three services were
+tested on the extension's v1.19.1; Talos 1.15 moves the toolkit to the GPU Operator's. The first run used `server-cuda` (CUDA 12.8, b12407) and is kept
 below for comparison; rolling back means pinning that image again.
 
-Per process in production after the merge (`nvidia-smi --query-compute-apps` in each pod) and in the
-first CUDA 12.8 pods:
+### Decider Flash v1.3, 2026-11-23
 
-| Service | Flags | VRAM MiB, CUDA 13 (production) | CUDA 12.8 |
+Both models ran through 8-ball on this RTX 2070 with two slots. Flash kept its output tensor in host RAM for this first trial.
+The table gives correct / wrong / unsure verdicts at the default thresholds. The 60 plugin cases cover ad hoc requests,
+GitOps, model radar and jobs. The 48 external
+cases use public, teacher-labeled agent traces and incidents. All 108 final Flash requests succeeded with learning
+and escalation off.
+
+| Cases | D3-nano Q8_0 | Flash Q4_K_M | Nano p50 / p95 | Flash p50 / p95 |
+| --- | --- | --- | --- | --- |
+| Plugin (60) | 42 / 4 / 14 | 51 / 0 / 9 | 52 / 125 ms | 204 / 309 ms |
+| External (48) | 11 / 5 / 32 | 24 / 7 / 17 | 80 / 105 ms | 343 / 478 ms |
+
+Flash corrected three wrong plugin decisions and deferred the fourth. Five of its seven external errors were
+urgency or severity ratings. All six synthetic effort-routing probes passed. The Qwen fallback was already suspended.
+
+We then tested the same Q4_K_M GGUF with the output tensor on the CPU or GPU, using llama.cpp b12648 and
+`--load-mode none`. Pearl was paused for all four passes over the 108 cases (CPU, GPU, GPU, CPU). Every verdict
+matched across passes. The table pools the two passes for each mode.
+
+| Cases | CPU output p50 / p95 | GPU output p50 / p95 |
+| --- | --- | --- |
+| Plugin (60) | 142 / 212 ms | 78 / 135 ms |
+| External (48) | 213 / 270 ms | 149 / 210 ms |
+| All (108) | 179 / 265 ms | 115 / 198 ms |
+
+Flash now runs fully on the GPU. Its process used 4088 MiB after warm-up, up from 2828–2838 MiB with CPU output.
+The board had 1787 MiB free with the miner paused. After rollout, one overlapping request to each of Flash,
+EmbeddingGemma and BGE succeeded. The lowest of 50 GPU readings was 1793 MiB free. Pearl stayed idle because
+UPS load and the R9700 junction temperature blocked startup. See [Pearl's gate](pearl-solar-mining.md#gate) for the mining margin.
+
+With the default HTTP startup check, the first typed request exceeded 8-ball's 20-second timeout. The startup
+probe now posts a typed question before Kubernetes sends traffic. On a cached restart with CPU output the first
+plugin request took 312 ms.
+
+### Original D3-nano deployment
+
+Flash replaced d3-nano on 2026-11-24 (#7255); its rollback Model was removed on 2026-12-03.
+
+Per-process measurements after the CUDA 13 migration (`nvidia-smi --query-compute-apps` in each pod) and in the first CUDA 12.8 pods:
+
+| Service | Flags | VRAM MiB, CUDA 13 | CUDA 12.8 |
 | --- | --- | --- | --- |
 | embeddinggemma-2 Q8_0 | 8 slots, ubatch 8192, `-fa on` | 1344 | 1388 (weights 144, compute 1088) |
 | bge-reranker-v2-m3 Q8_0 | 4 slots x 2048, `-fa on` | 500 | 510 |
@@ -137,7 +175,8 @@ the same order, d3 picks the same effort with probabilities within 0.011.
 
 Each process also holds ~110 MiB of CUDA context and ~1 GiB of host RSS (0.3-0.4 GiB anonymous,
 the rest mmapped model pages). llama.cpp allocates its buffers at load, so VRAM is flat under load.
-`NvidiaVramLow` fires below 512 MiB free: time-slicing gives no VRAM isolation between pods.
+`NvidiaVramLow` fires when total minus used stays below 512 MiB for 10 minutes. Pearl uses the driver's reported
+free memory, which excludes reserved VRAM.
 
 Turing is built only as PTX, so the driver JIT-compiles the kernels: with an empty cache the
 embedder took 59 s to load and 27 s for its first request; with a warm cache 1.3 s and 0.08 s.
@@ -149,7 +188,7 @@ Against the iGPU services (same inputs): embeddings cosine >= 0.9998, bge scores
 logit, d3-nano identical on the 8-ball bench (27 wrong of 1119) and the effort prompts. Latency:
 194 x 400-char embeddings 0.9 s (7.4 s on the iGPU), rerank of 15 x 1024-char docs p95 0.39 s
 idle and 0.97 s beside embedder load, d3 effort decisions p50 0.05 s idle, 0.12 s under load.
-Board power reached 165 W under the combined load; the UPS shed query does not see the 2070.
+Board power reached 165 W under the combined load.
 
 The embedder switched in place: `embeddinggemma-2` is the CUDA service with the same name,
 Service and GGUF, so the stored vectors and every consumer stayed valid.
@@ -164,16 +203,55 @@ vectorless writes later, qwen-3.8-auto to plain qwen-3.8 (also on control-1).
 
 `web3/pearl-miner` is an optional workload: a Deployment at 0 replicas that KEDA raises to 1 on
 solar surplus ([gate and thresholds](pearl-solar-mining.md)). It needs about 1.6 GiB of VRAM beside
-the three services, starts only with 2560 MiB free, stops below 1024 MiB, and has no toleration
-(control-1 has no taint). The UPS shed query does not see the 2070's draw, so the gate reads the UPS
+the three services, starts with at least 1776 MiB free, stops below 96 MiB, and has no toleration
+(control-1 has no taint). Its gate reads the UPS load
 itself. Metrics come from `nvidia_smi_*`; DCGM is disabled.
+
+## Weekly recognize window
+
+Nextcloud's `recognize_backend` ExApp (deployed by HaRP into `nextcloud-exapps`, not by Flux) never
+unloads its models, so it only runs on Sunday 01:00-07:00 local. `ai/gpu-window-open` scales `decision`
+to 0 at 01:00, the nextcloud cron (`scripts/cron.sh`, every 5 min) enables the ExApp while decision's
+`/health` refuses connections, and disables it from 06:30 (waiting for a running task until 06:45).
+`ai/gpu-window-close` scales decision back at 07:00. A missed close leaves decision off: check that
+`php occ app_api:app:list` shows `recognize_backend` disabled (disable it if not), then run
+`kubectl create job -n ai --from=cronjob/gpu-window-close gpu-window-close-manual`.
+
+Measured on 2026-12-02: image tags (convnextv2-large, batch 19) plus faces (buffalo_l, batch 16) held
+4.6 GiB and peaked at 5.8 GiB (35 MiB free), 55-90 s per 256-file task. The batch size is a share of
+the VRAM free at model load, so the ExApp now runs with `RECOGNIZE_VRAM_BUDGET=0.25` (default 0.5):
+image batch 7, faces 14, same task time. Video tagging is off
+(`recognize movinet.enabled=false`, task type `recognize:video:classification` disabled): videomae
+hangs on HEVC files in PyAV's threaded decoder and blocks the whole ExApp. Audio tagging is off too
+(`recognize musicnn.enabled=false`, task type `recognize:audio:classification` disabled): unused. Per-file errors on tiny or
+over-178-MP images are upstream and skip only that file.
+
+Deploy options live in Nextcloud's database, not in Git, and AppAPI only passes `--env` for variables
+the app's `info.xml` declares; 1.1.0 declares neither of ours. Re-register (also after an app update)
+inside a window, so the models never load beside decision, with the upstream
+`appinfo/info.xml` of the release plus `<variable>` entries for `RECOGNIZE_VRAM_BUDGET` and
+`PYTORCH_CUDA_ALLOC_CONF`, copied into the nextcloud pod:
+
+```sh
+php occ app_api:app:unregister recognize_backend   # keeps the model volume
+php occ app_api:app:register recognize_backend k8s_harp --wait-finish --info-xml /tmp/rb-info.xml \
+  --env RECOGNIZE_VRAM_BUDGET=0.25 --env PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+```
+
+Manual window: `flux suspend hr nextcloud -n default` first (its drift fix reverts a cron suspend),
+`kubectl patch cronjob -n default nextcloud-cron -p '{"spec":{"suspend":true}}'`, run
+`gpu-window-open` as a Job and wait for it (`kubectl wait --for=condition=complete`, then
+`--for=delete pod -l app=decision`), then `php occ app_api:app:enable recognize_backend`. To close:
+`php occ app_api:app:disable recognize_backend`, run `gpu-window-close` as a Job, wait until decision
+is Ready, then `flux resume hr nextcloud -n default` (restores the cron; earlier, it could re-enable
+the ExApp while decision is still down).
 
 ## Undervolt (`kube-system/nvidia-undervolt`)
 
 A DaemonSet caps the 2070 at 1500 MHz and applies a +200 MHz GPC clock offset (a lower voltage at the same
 clock; NVML has no direct voltage control) through `libnvidia-ml` from a privileged pod. The settings live
-in the driver, so it reapplies every minute (reboot, driver reload, GPU reset) and validates the GPU again on SIGTERM,
-reacquiring its handle after an apply error. Cleanup clears the offset before lifting the clock cap.
+in the driver, so it reapplies every minute (reboot, driver reload, GPU reset) and clears both on SIGTERM,
+offset first, after checking the GPU name again.
 The offset is only stable with the cap: on 2026-11-22 +400 at 1400 MHz was clean, +500 gave Xid 31 and
 crashed the miner, and +300 with the cap lifted to 1560 faulted too. Caps of 1500, 1600 and 1700 MHz with
 +100, +150 and +200 were all clean (5/5 miner self-tests, no Xid, identical embedder, reranker and d3-nano
