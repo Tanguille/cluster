@@ -13,8 +13,6 @@ spec:
       url: oci://ghcr.io/recyclarr/charts/recyclarr
   interval: 30m
   values:
-    defaultPodOptions:
-      automountServiceAccountToken: false
       apiKey:
       existingSecret: recyclarr-secret
     # The chart renders this into a configmap and rolls the pod when it changes.
