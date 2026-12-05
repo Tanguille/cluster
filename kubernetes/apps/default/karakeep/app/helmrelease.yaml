@@ -9,6 +9,13 @@ spec:
   chartRef:
     kind: OCIRepository
     name: app-template
+  # homelab-optional pods may sit Pending; don't wait on them.
+  install:
+    disableWait: true
+  upgrade:
+    disableWait: true
+  rollback:
+    disableWait: true
 
   values:
     defaultPodOptions:
@@ -23,11 +30,29 @@ spec:
       karakeep:
         annotations:
           reloader.stakater.com/auto: "true"
+        pod:
+          # karakeep and meilisearch share one RWO volume, so each must land on the other's node. The term
+          # matches both pods, so the first to schedule matches itself and goes anywhere; the second follows.
+          affinity: &sharedVolumeAffinity
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchExpressions:
+                      - key: app.kubernetes.io/name
+                        operator: In
+                        values:
+                          - karakeep
+                      - key: app.kubernetes.io/controller
+                        operator: In
+                        values:
+                          - karakeep
+                          - meilisearch
+                  topologyKey: kubernetes.io/hostname
         containers:
           app:
             image:
               repository: ghcr.io/karakeep-app/karakeep
-              tag: 0.33.2@sha256:b069e4307dec06ea06d16989c6861c30a1ff208568be44ed5fb5d422cd3e950c
+              tag: 0.35.0@sha256:6f7d32ef296ddf1fc7c67ff56b8a201b7006a6a47b92b202afee1338841b353d
             env:
               BROWSER_WEB_URL: http://karakeep-chrome.default.svc.cluster.local:9222
               DATA_DIR: /data
@@ -45,31 +70,22 @@ spec:
                     key: encryption_key
               NEXTAUTH_URL: https://karakeep.${SECRET_DOMAIN}
               DISABLE_NEW_RELEASE_CHECK: true
-              COREPACK_INTEGRITY_KEYS: 0
-              # OpenAI-compatible endpoint (via litellm); must match /v1/models ids.
-              OPENAI_BASE_URL: http://litellm.ai.svc.cluster.local/v1
-              OPENAI_API_KEY: ${LITELLM_API_KEY}
-              # Text tasks (auto-tags, summaries) run on the 2B iGPU model to
-              # spare the 27B; image tagging/OCR stay on the 27B (vision) because
-              # the qwen35-2b GGUF is text-only. qwen35-2b is llmkube-managed, so
-              # its LiteLLMModel is auto-registered (litellm-operator autoRegister)
-              # under the InferenceService's name, not a hand-written alias.
-              INFERENCE_TEXT_MODEL: qwen35-2b
-              INFERENCE_IMAGE_MODEL: qwen-3.8-fast
+              # OpenAI-compatible endpoint (via agentgateway); must match /v1/models ids.
+              OPENAI_BASE_URL: http://agentgateway.ai.svc.cluster.local:4000/v1
+              OPENAI_API_KEY: ${LLM_API_KEY}
+              INFERENCE_TEXT_MODEL: qwen-4-auto
+              INFERENCE_IMAGE_MODEL: qwen-4-auto
               INFERENCE_NUM_WORKERS: "2"
               INFERENCE_OUTPUT_SCHEMA: "plain"
               INFERENCE_ENABLE_AUTO_SUMMARIZATION: "true"
-              # Leaves headroom under the 2B's 16K-per-slot budget (see qwen35-2b.yaml).
+              # Bound background bookmark prefill on the shared Inkling backend.
               INFERENCE_CONTEXT_LENGTH: "12000"
               INFERENCE_JOB_TIMEOUT_SEC: "300"
               OCR_USE_LLM: "true"
-              # enableAutoIndexing defaults to off whenever OPENAI_BASE_URL is set (v0.33.1
-              # packages/shared/config.ts), so it must be explicit here. The embedding client
-              # falls back to OPENAI_BASE_URL/OPENAI_API_KEY when EMBEDDING_OPENAI_* isn't set
-              # (packages/shared/inference.ts), so no separate EMBEDDING_OPENAI_BASE_URL is needed.
+              # Auto-indexing defaults off once OPENAI_BASE_URL is set; embeddings reuse OPENAI_BASE_URL/OPENAI_API_KEY.
               EMBEDDING_ENABLE_AUTO_INDEXING: "true"
-              EMBEDDING_TEXT_MODEL: qwen3-embedding
-              EMBEDDING_DIMENSIONS: "1024"
+              EMBEDDING_TEXT_MODEL: embeddinggemma-2
+              EMBEDDING_DIMENSIONS: "768"
             probes:
               liveness:
                 enabled: true
@@ -77,50 +93,43 @@ spec:
                 enabled: true
               startup:
                 enabled: true
-            # No allowPrivilegeEscalation/drop ALL here: the image boots via the
-            # setuid s6-overlay-suexec, which chowns /run before dropping to uid 1000.
+            # No allowPrivilegeEscalation/drop ALL: setuid s6-overlay-suexec chowns /run before dropping to uid 1000.
             resources:
               requests:
                 cpu: 10m
-                memory: 512Mi
+                memory: 192Mi
               limits:
                 memory: 1Gi
 
       chrome:
-        annotations:
-          reloader.stakater.com/auto: "true"
+        pod:
+          priorityClassName: homelab-optional
+          # Renders untrusted pages; already --no-sandbox, so gVisor is its only sandbox.
+          runtimeClassName: gvisor
         containers:
           app:
             image:
-              repository: ghcr.io/zenika/alpine-chrome
-              tag: "124@sha256:1a0046448e0bb6c275c88f86e01faf0de62b02ec8572901256ada0a8c08be23f"
-            command:
-              - chromium-browser
+              repository: ghcr.io/karakeep-app/karakeep-chrome
+              tag: 158.0.8127.88-r1@sha256:4f23c2630fbcea09c4a8a5272490855f2dd25686017ab379fbec78615782782d
+            # Entrypoint adds --headless=new, --no-sandbox and a socat forward to :9222.
             args:
-              - --headless
-              - --no-sandbox
               - --disable-gpu
               - --disable-dev-shm-usage
-              - --remote-debugging-address=0.0.0.0
-              - --remote-debugging-port=9222
               - --hide-scrollbars
+              - --disable-blink-features=AutomationControlled
+              - --window-size=1440,900
             securityContext:
               allowPrivilegeEscalation: false
               capabilities: { drop: ["ALL"] }
-            # tcp: 9222 is the remote-debugging endpoint; only the socket
-            # being open says the browser is up and accepting work.
+            # Default TCP probe on 9222 hits socat, up before Chrome binds: checks the container only.
             probes:
               liveness: &probe
                 enabled: true
-                custom: true
-                spec:
-                  tcpSocket:
-                    port: 9222
               readiness: *probe
             resources:
               requests:
                 cpu: 10m
-                memory: 128Mi
+                memory: 64Mi
               limits:
                 cpu: 1
                 memory: 1Gi
@@ -129,29 +138,15 @@ spec:
         annotations:
           reloader.stakater.com/auto: "true"
         pod:
-          affinity:
-            podAffinity:
-              requiredDuringSchedulingIgnoredDuringExecution:
-                - labelSelector:
-                    matchExpressions:
-                      - key: app.kubernetes.io/name
-                        operator: In
-                        values:
-                          - karakeep
-                      - key: app.kubernetes.io/controller
-                        operator: In
-                        values:
-                          - karakeep
-                  topologyKey: kubernetes.io/hostname
+          affinity: *sharedVolumeAffinity
         containers:
           app:
             image:
               repository: getmeili/meilisearch
-              tag: v1.54.0@sha256:0bf32debcbfa8ba4e418679025f4935884972171513c92f0584689ff994a61df
+              tag: v1.59.0@sha256:159db8c7967f7443f7f4b73fe0382e31cbdc27727641d9867d246c71685ad0e5
             args:
               - /bin/meilisearch
-              # v1.51 renamed --experimental-dumpless-upgrade to this; without it
-              # the engine refuses to open a database written by the prior version.
+              # Renamed from --experimental-dumpless-upgrade in v1.51; without it a prior-version database won't open.
               - --upgrade-db
             env:
               MEILI_NO_ANALYTICS: true
@@ -175,8 +170,8 @@ spec:
             resources:
               requests:
                 cpu: 10m
-                # 91Mi cgroup peak over 30d; recheck after a meilisearch version bump
-                memory: 128Mi
+                # 7d peak 26Mi; recheck after a meilisearch version bump
+                memory: 32Mi
               limits:
                 cpu: 1
                 memory: 4Gi
@@ -264,4 +259,3 @@ spec:
         rules:
           - backendRefs:
               - identifier: app
-                port: http

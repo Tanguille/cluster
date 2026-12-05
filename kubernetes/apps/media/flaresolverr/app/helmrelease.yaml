@@ -14,13 +14,15 @@ spec:
     controllers:
       flaresolverr:
         strategy: RollingUpdate
-        annotations:
-          reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
               repository: ghcr.io/flaresolverr/flaresolverr
               tag: v3.5.2@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
+            # The image runs as flaresolverr and disables Chromium's setuid sandbox.
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
             resources:
               requests:
                 cpu: 10m
@@ -34,7 +36,7 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet:
+                  httpGet: &httpGet
                     path: /health
                     port: 8191
                   # /health responds slowly while Chromium is busy solving a
@@ -45,9 +47,7 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet:
-                    path: /health
-                    port: 8191
+                  httpGet: *httpGet
                   failureThreshold: 30
                   periodSeconds: 5
 
