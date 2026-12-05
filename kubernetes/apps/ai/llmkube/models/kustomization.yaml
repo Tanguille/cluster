@@ -6,6 +6,7 @@ resources:
   - prometheusrule.yaml
   - grafanadashboard.yaml
   - inkling2-mini.yaml
+  - radiance.yaml
   - qwen4-35b.yaml
   - embeddinggemma-2.yaml
   - decision.yaml
@@ -14,7 +15,7 @@ resources:
 # No hash suffix: referenced by name, and kustomize only rewrites built-in types.
 # Editing the chat template or the radiance config does not roll the pod; restart it.
 configMapGenerator:
-  # radiance config of inkling2-mini, which also serves qwen-4.
+  # Fleet config of the radiance pod (radiance.yaml): inkling-2-mini and qwen-4.
   - name: radiance-config
     files:
       - config.yaml=./resources/radiance.yaml
