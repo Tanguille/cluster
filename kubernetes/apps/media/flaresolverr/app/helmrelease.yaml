@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: &app flaresolverr
+  name: flaresolverr
 spec:
   interval: 30m
   chartRef:
@@ -81,7 +81,6 @@ spec:
                   k8s-app: kube-dns
     service:
       app:
-        controller: *app
         ports:
           http:
             port: 8191
