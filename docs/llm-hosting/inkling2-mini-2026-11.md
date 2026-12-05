@@ -63,11 +63,30 @@ Gates with compact-min on: drafter-off agreement 100% (0/60, warm vs cold 20/20)
 radiance 2.x serves several models from one process (upstream `docs/MULTIMODEL.md`). `qwen-4` (Qwen4-35B-A3B, `qwen4_moe`, replaced `qwen-3.8` on 2026-12-04) is the second entry of the fleet config; agentgateway sends it to the same Service (`agentgateway/app/models/qwen-4.yaml`).
 
 - Weights: [zihaomu/Qwen4-35B-A3B-Radiance-IQR-V4](https://huggingface.co/zihaomu/Qwen4-35B-A3B-Radiance-IQR-V4), prefetched by the `qwen4-35b` Model: the validated IQR-V4 export of upstream `docs/QWEN4-35B.md` (same sha256, `d8cf7e22...`, mean KL 0.040 against BF16), with the native MTP head and the vision tower, no DFlash2 drafter. Its 19 GiB PLE n-gram table is read from the container on disk (`ngram-placement: disk`).
-- Not measured yet on this card: load time, KV pool, decode with the table on disk, tools, quality. Carried over from qwen-3.8 untested: `tip-only`, `prefix-resume: nearest`. `checkpoint-slots: 16`, not auto: upstream saw KFD evict the GPU queues at 320 auto slots. The template takes only `xhigh`, `high`, `low` and `off`, so `qwen-4` defaults to `high` and the engine maps a client's `medium` to `high`. Reading the table from disk needs the `libavx` kernel library (`server.kernels`). The Sharp chat template and `preserve_thinking` were qwen-3.8 only and are gone.
+- Carried over from qwen-3.8 untested: `tip-only`, `prefix-resume: nearest`. `checkpoint-slots: 16`, not auto: upstream saw KFD evict the GPU queues at 320 auto slots. The template takes only `xhigh`, `high`, `low` and `off`, so `qwen-4` defaults to `high` and the engine maps a client's `medium` to `high`. Reading the table from disk needs the `libavx` kernel library (`server.kernels`). The Sharp chat template and `preserve_thinking` were qwen-3.8 only and are gone.
 - The two never fit on the card together. A request for the one not loaded takes the card once the other has served its quantum (5-30 s) and drained (30 s; open streams are then cut). The leaving model unloads (`park: ram: never`) and saves its prefix cache, so the pod pins one model's host memory at a time. Under mixed traffic the two swap back and forth.
 - Equal priority, no `ttl`.
 - `warm-up: false`: nothing loads at start. The pod is ready before Inkling is, and the first request waits for its load (up to `load-timeout`, 120 s).
 - Do not send `qwen-4` before the Model reads Ready: a missing file fails only qwen's load, but the attempt can still reclaim Inkling's free KV.
+
+### qwen-4 KV and context (2026-12-04)
+
+Live pod, clients blocked; QualityBench quick at the server default effort `high` with a 131K thinking cap, BetterBench 0.6.1, `bench/prodshape.py`.
+
+| | i8, 262K, 8 slots | i6r, 896K, 12 slots |
+| --- | --- | --- |
+| KV per token, pool | 11.77 KiB, 3.91 GiB | 9.02 KiB, 9.34 GiB |
+| Card free once settled | 8.60 GiB (2 GiB headroom) | 1.89 GiB (1.5 GiB headroom) |
+| GSM8K / IFEval / MMLU-Pro | 128/132, 45/55, 79/100 | 122/132, 46/55, 80/100 |
+| HumanEval+ / MBPP+ / LiveCodeBench v6 | 17/17, 30/38, 13/18 | 17/17, 26/38, 12/18 |
+| BFCL / needle | 35/40, 2/2 | 37/40, 2/2 |
+| BetterBench aggregate at 8 / 12 | 546 / - | 507 / 630 |
+| prodshape (16-98K prompts) at 8 / 12 | - / - | 340 / 385 tok/s, 0 preemptions |
+
+- The fleet grants a model one `max-model-len` session of KV plus its `flex.kv.min-tokens`; at the default 262K qwen-4 left 6.6 GiB of the card unused. `max-model-len` now sizes the pool. 1M (1,048,576) did not fit: its activation arena grows with the context too.
+- Needles at 10/50/90% of an 800K-token chat prompt: 3/3, ~120 s prefill each.
+- i6r's single-stream BetterBench (82 tok/s) ran wholly in the card's slow 27 ms band; the prodshape run after it on the same pod decoded at 11.7 ms, as i8 does. Not re-measured in the fast band.
+- i6r costs 7 of 402 items on the quick tier (a tenth of each task, not a paired test); GSM8K (-6) and MBPP+ (-4) carry it.
 
 ### qwen-3.8 against Inkling (2026-11-27, same build, same card)
 
