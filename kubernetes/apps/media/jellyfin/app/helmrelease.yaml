@@ -13,6 +13,7 @@ spec:
   # and the soft preference let an eviction reschedule this onto control-3 with neither.
   values:
     defaultPodOptions:
+      automountServiceAccountToken: false
       nodeSelector:
         kubernetes.io/hostname: control-1
       priorityClassName: homelab-important
@@ -35,7 +36,7 @@ spec:
           app:
             image:
               repository: ghcr.io/jellyfin/jellyfin
-              tag: 12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+              tag: 12.1@sha256:008ec8024bdaaa6f0a3f0de468e185633eeba9d67c56936e8dbf5ef6b8d6200f
             env:
               TZ: ${TIMEZONE}
               # uid 568 has no writable $HOME, Mesa needs an explicit shader cache dir
@@ -59,12 +60,20 @@ spec:
                   httpGet:
                     path: /health
                     port: *port
+                  periodSeconds: 10
                   failureThreshold: 30
+            lifecycle:
+              preStop:
+                exec:
+                  command:
+                    - /bin/sh
+                    - -c
+                    - sleep 5
             resources:
               requests:
                 cpu: 100m
-                # 7d average 593Mi; 549Mi RSS at idle
-                memory: 576Mi
+                # 549Mi RSS at idle
+                memory: 1Gi
                 # matches the tmpfs sizeLimit below; without it the transcode cache
                 # counts as 100% over request and ranks first for nodefs eviction
                 ephemeral-storage: 10Gi
@@ -76,10 +85,9 @@ spec:
             securityContext:
               allowPrivilegeEscalation: false
               capabilities: { drop: ["ALL"] }
-              # Writable paths are the config PVC and the tmpfs mounts below.
-              readOnlyRootFilesystem: true
     service:
       app:
+        controller: jellyfin
         ports:
           http:
             port: *port
@@ -114,6 +122,10 @@ spec:
         path: ${MEDIA_NFS_PATH}
         globalMounts:
           - path: /ext_media
+
+      library:
+        type: hostPath
+        hostPath: "/var/mnt/merged/"
 
       tmpfs:
         type: emptyDir

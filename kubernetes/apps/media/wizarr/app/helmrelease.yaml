@@ -11,17 +11,22 @@ spec:
     name: app-template
 
   values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
     controllers:
       wizarr:
+        annotations:
+          reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
               repository: ghcr.io/wizarrrr/wizarr
-              tag: v2026.12.0@sha256:cb78c7c581229792c3534bd1a720b586aeb14347532a08d27888fe11610c623f
+              tag: v2026.9.1@sha256:3e89f4850092d60f532406209100f5e929e06dd679bfd78c5f3559065f2854e0
             env:
               TZ: ${TIMEZONE}
-              # UID 1000 has no passwd entry, so HOME is /; gunicorn puts its control socket under $HOME.
-              HOME: /tmp
+              UV_CACHE_DIR: /tmp/.uv-cache
+              PUID: 1000
+              PGID: 1000
             probes:
               liveness:
                 enabled: true
@@ -34,9 +39,6 @@ spec:
                   periodSeconds: 5
             securityContext:
               allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
             resources:
               requests:
                 cpu: 15m
@@ -44,12 +46,6 @@ spec:
               limits:
                 cpu: 500m
                 memory: 500Mi
-    # Started as root, the entrypoint only creates PUID 1000 and su-execs to it.
-    defaultPodOptions:
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 1000
-        runAsGroup: 1000
     service:
       app:
         ports:

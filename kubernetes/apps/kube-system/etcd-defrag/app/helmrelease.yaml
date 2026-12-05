@@ -12,10 +12,13 @@ spec:
 
   values:
     defaultPodOptions:
-      # Host network reaches Talos etcd on localhost:2379.
+      automountServiceAccountToken: false
+      # Must use host network and PID namespace to access Talos etcd on localhost:2379.
       hostNetwork: true
+      hostPID: true
       securityContext:
         runAsGroup: 0
+        runAsNonRoot: false
         runAsUser: 0
       nodeSelector:
         node-role.kubernetes.io/control-plane: ""
@@ -28,27 +31,27 @@ spec:
       etcd-defrag:
         type: cronjob
         cronjob:
-          schedule: "0 * * * *"
+          # Daily check; --defrag-rule only defrags a member once >50MiB is free.
+          timeZone: ${TIMEZONE}
+          schedule: "0 3 * * *"
           backoffLimit: 1
-          # A kept failed Job held KubeJobFailed ~10h; the next hourly run retries anyway.
-          ttlSecondsAfterFinished: 3600
-          # Under Forbid a hung run blocks every later tick and CronJobNotScheduled does not see it.
-          activeDeadlineSeconds: 1800
         containers:
           app:
             image:
               repository: ghcr.io/ahrtr/etcd-defrag
-              tag: v0.48.0@sha256:7b579eff06a7e2feeb16360f67a7540dfa1b8365456df417b80df94b3f9b44b5
+              tag: v0.45.0@sha256:b2a97f7fac6efceb4c74b90e86325f0d9536af77a2f77a5201fb34a4659abf91
             args:
               - --endpoints=https://127.0.0.1:2379
-              # Defragments all three control-plane etcd members.
               - --cluster
               - --cacert=/certs/ca.crt
               - --cert=/certs/server.crt
               - --key=/certs/server.key
               - --defrag-rule=dbQuotaUsage > 0.5 || dbSizeFree > 50*1024*1024
               - --move-leader
+              # --cluster defragments all three control-plane etcd members.
               - --wait-between-defrags=30s
+              # Talos uses etcd's default --quota-backend-bytes value (2 GiB).
+              - --etcd-storage-quota-bytes=2147483648
               - --auto-disalarm
               - --disalarm-threshold=0.8
             resources:
@@ -70,3 +73,10 @@ spec:
         globalMounts:
           - path: /certs
             readOnly: true
+      tmpfs:
+        type: emptyDir
+        advancedMounts:
+          etcd-defrag:
+            app:
+              - path: /tmp
+                subPath: tmp

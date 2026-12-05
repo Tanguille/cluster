@@ -9,6 +9,7 @@ spec:
   chartRef:
     kind: OCIRepository
     name: app-template
+  maxHistory: 3
   valuesFrom:
     - kind: ConfigMap
       name: affinity-control-1
@@ -24,17 +25,19 @@ spec:
           app:
             image:
               repository: ghcr.io/home-operations/sonarr
-              tag: 5.0.0.3041@sha256:ec7797f30e65cc411fba6768ed575337a5787de7d06c382173df610f2d23a317
+              tag: 4.0.20.3012@sha256:1f19eb5e0f421418c1a956bbe01310a0141423afe28bd9a4b1dcb8629ff2bce2
             env:
               SONARR__AUTH__METHOD: External
               SONARR__AUTH__REQUIRED: DisabledForLocalAddresses
+              SONARR__APP__INSTANCENAME: Sonarr
               SONARR__SERVER__PORT: &port 80
               SONARR__SERVER__ALLOWEDHOSTS: "{{ .Release.Name }}.${SECRET_DOMAIN},sonarr.media.svc.cluster.local"
-              SONARR__SERVER__TRUSTEDNETWORKS: ${POD_CIDR}
+              SONARR__SERVER__TRUSTEDNETWORKS: 10.42.0.0/16
               SONARR__LOG__DBENABLED: "False"
               SONARR__LOG__LEVEL: info
               SONARR__APP__THEME: dark
-              SONARR__LOG__ANALYTICSENABLED: "false"
+              SONARR__LOG__ANALYTICS_ENABLED: "false"
+              SONARR__UPDATE__BRANCH: develop
               SONARR__AUTH__APIKEY: ${SONARR_API_KEY}
               TZ: ${TIMEZONE}
             envFrom:
@@ -58,6 +61,7 @@ spec:
                     httpHeaders:
                       - name: Host
                         value: localhost
+                  periodSeconds: 10
                   timeoutSeconds: 5
                   failureThreshold: 5
               startup:
@@ -72,14 +76,20 @@ spec:
               limits:
                 cpu: 2
                 memory: 1Gi
+            lifecycle:
+              preStop:
+                exec:
+                  command:
+                    - /bin/sh
+                    - -c
+                    - sleep 5
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: { drop: ["ALL"] }
 
     defaultPodOptions:
-      labels:
-        egress.home.arpa/postgres: allow
+      automountServiceAccountToken: false
       securityContext:
         runAsUser: 568
         runAsGroup: 568
@@ -90,6 +100,7 @@ spec:
 
     service:
       app:
+        controller: *app
         ports:
           http:
             port: *port

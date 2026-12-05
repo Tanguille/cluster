@@ -10,6 +10,8 @@ spec:
     name: app-template
   interval: 1h
   values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
     controllers:
       smtp-relay:
         annotations:
@@ -17,22 +19,20 @@ spec:
         containers:
           app:
             image:
-              repository: boky/postfix
-              tag: 5.2.1-alpine
+              repository: docker.io/boky/postfix
+              tag: 5.1.0-alpine
             env:
-              RELAYHOST: smtp.gmail.com:587
-              POSTFIX_mynetworks: "${POD_CIDR}"
-              POSTFIX_myhostname: "smtp-relay.network.svc.cluster.local"
+              RELAY_HOST: smtp.gmail.com:587
+              POSTFIX_mynetworks: "10.0.0.0/8;172.16.0.0/12;192.168.0.0/16"
+              MYHOSTNAME: "smtp-relay.network.svc.cluster.local"
               POSTFIX_message_size_limit: "52428800"
-              # The default "may" exposes the Gmail credentials to a STARTTLS strip; "encrypt" skips the cert check.
-              POSTFIX_smtp_tls_security_level: secure
               ALLOW_EMPTY_SENDER_DOMAINS: "true"
-              RELAYHOST_USERNAME:
+              RELAY_USERNAME:
                 valueFrom:
                   secretKeyRef:
                     name: smtp-relay-secret
                     key: RELAY_USERNAME
-              RELAYHOST_PASSWORD:
+              RELAY_PASSWORD:
                 valueFrom:
                   secretKeyRef:
                     name: smtp-relay-secret
@@ -40,22 +40,28 @@ spec:
             probes:
               liveness:
                 enabled: true
+                custom: true
                 spec:
+                  tcpSocket:
+                    port: &smtpPort 25
                   periodSeconds: 30
                   timeoutSeconds: 5
               readiness:
                 enabled: true
+                custom: true
                 spec:
+                  tcpSocket:
+                    port: *smtpPort
                   timeoutSeconds: 5
               startup:
                 enabled: true
+                custom: true
                 spec:
+                  tcpSocket:
+                    port: *smtpPort
                   initialDelaySeconds: 5
                   periodSeconds: 5
                   failureThreshold: 30
-            # Postfix starts as root and switches users itself, so no capability drop or read-only root.
-            securityContext:
-              allowPrivilegeEscalation: false
             resources:
               requests:
                 cpu: 10m
@@ -64,12 +70,8 @@ spec:
                 cpu: 500m
                 memory: 128Mi
 
-    defaultPodOptions:
-      securityContext:
-        seccompProfile: { type: RuntimeDefault }
-
     service:
       app:
         ports:
           smtp:
-            port: 25
+            port: *smtpPort

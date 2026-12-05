@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: nut-exporter
+  name: &app nut-exporter
 spec:
   interval: 30m
   chartRef:
@@ -19,7 +19,10 @@ spec:
         containers:
           app:
             env:
-              # Do NOT use ${VAR} substitution: the secret is not a flux substituteFrom source.
+              # Credentials from the app's sops secret; its keys (NUT_USERNAME/
+              # NUT_PASSWORD) differ from the env names the exporter reads, so map
+              # them explicitly. Do NOT use ${VAR} substitution here — the secret
+              # is not a flux substituteFrom source.
               NUT_EXPORTER_USERNAME:
                 valueFrom:
                   secretKeyRef:
@@ -39,25 +42,26 @@ spec:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: { drop: ["ALL"] }
-            # TCP liveness: a NUT outage must not restart the exporter; readiness gates on /ups_metrics.
+            # Same endpoint the ServiceMonitor scrapes; a 200 here means the
+            # exporter is up AND the UPS connection answers.
             probes:
-              liveness:
-                enabled: true
-              readiness:
+              liveness: &probe
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
                     path: /ups_metrics
                     port: 9199
+              readiness: *probe
             resources:
               requests:
                 cpu: 10m
-                memory: 8Mi
+                memory: 64Mi
               limits:
                 cpu: 100m
                 memory: 128Mi
     defaultPodOptions:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
@@ -70,7 +74,9 @@ spec:
             port: 9199
     serviceMonitor:
       app:
+        serviceName: *app
         endpoints:
           - port: http
             path: /ups_metrics
             interval: 1m
+            scrapeTimeout: 10s

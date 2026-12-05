@@ -18,8 +18,9 @@ spec:
           app:
             image:
               repository: ghcr.io/home-operations/kopia
-              tag: 0.23.1@sha256:6025a14d5a673bc38de3efdf48711ee93f0130787798b677c85ca95d4eaa0f7a
+              tag: 0.23.1@sha256:27da0a33b44e1b902150a6c963514237217464bb13118a95bb056667be93cda5
             env:
+              KOPIA_WEB_ENABLED: true
               KOPIA_WEB_PORT: &port 80
               TZ: ${TIMEZONE}
             envFrom:
@@ -27,7 +28,11 @@ spec:
                   name: kopia-secret
             args:
               - --without-password
-              # homepage's widget calls /api/v1/* without a CSRF token; accepted LAN drive-by risk behind envoy-internal.
+              # homepage's widget calls /api/v1/* directly; kopia only issues
+              # CSRF tokens to browser sessions, so API calls need checks off.
+              # Accepted risk (2026-06-07): combined with --without-password a
+              # LAN browser drive-by could hit the API; envoy-internal-only
+              # exposure and login-free UI convenience were judged worth it.
               - --disable-csrf-token-checks
             probes:
               liveness: &probes
@@ -37,7 +42,7 @@ spec:
                   httpGet:
                     path: /
                     port: *port
-                  # Indexing a large blob backlog makes / answer >1s; kubelet kill-looped the pod at the defaults.
+                  # 07-18 outage: index digest of a 4.7k-blob backlog made / answer >1s, kubelet kill-looped the pod
                   timeoutSeconds: 10
                   failureThreshold: 6
               readiness: *probes
@@ -48,14 +53,17 @@ spec:
             resources:
               requests:
                 cpu: 10m
-                memory: 512Mi
+                memory: 128Mi
               limits:
                 memory: 1Gi
     defaultPodOptions:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 568
         runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
     service:
       app:
         ports:
@@ -75,24 +83,9 @@ spec:
         parentRefs:
           - name: envoy-internal
             namespace: network
-    networkpolicies:
-      app:
-        # Ingress only from envoy-internal (the route the homepage widget also uses).
-        policyTypes:
-          - Ingress
-        rules:
-          ingress:
-            - from:
-                - namespaceSelector:
-                    matchLabels:
-                      kubernetes.io/metadata.name: network
-                  podSelector:
-                    matchLabels:
-                      gateway.networking.k8s.io/gateway-name: envoy-internal
     configMaps:
       config:
         data:
-          # readonly: frozen NFS history (docs/kopiur-s3.md); in-pod CLI repair needs its own --config-file under /tmp.
           repository.config: |-
             {
               "storage": {
@@ -104,8 +97,7 @@ spec:
               "hostname": "kopia.{{ .Release.Namespace }}.svc.cluster.local",
               "username": "kopia",
               "description": "kopia browser",
-              "enableActions": false,
-              "readonly": true
+              "enableActions": false
             }
     persistence:
       config-file:
@@ -118,12 +110,16 @@ spec:
         type: nfs
         server: ${TRUENAS_IP}
         path: ${BACKUP_NFS_PATH}
+        globalMounts:
+          - path: /repository
       tmpfs:
         type: emptyDir
-        globalMounts:
-          - path: /config/cache
-            subPath: cache
-          - path: /config/logs
-            subPath: logs
-          - path: /tmp
-            subPath: tmp
+        advancedMounts:
+          kopia:
+            app:
+              - path: /config/cache
+                subPath: cache
+              - path: /config/logs
+                subPath: logs
+              - path: /tmp
+                subPath: tmp

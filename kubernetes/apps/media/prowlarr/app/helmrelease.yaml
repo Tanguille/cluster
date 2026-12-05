@@ -12,8 +12,7 @@ spec:
 
   values:
     defaultPodOptions:
-      labels:
-        egress.home.arpa/postgres: allow
+      automountServiceAccountToken: false
       securityContext:
         runAsUser: 568
         runAsGroup: 568
@@ -30,16 +29,16 @@ spec:
           app:
             image:
               repository: ghcr.io/home-operations/prowlarr
-              tag: 3.1.0.5799@sha256:15b68a6e69f893a3ede6fed405594d3f5d9e9d13648246a0fefbafe4fd7f595b
+              tag: 2.6.5.5623@sha256:6152751c3ea2e7751564f5952173d5e83eed0e09f3fabd2cb6bdb58690c39e2f
             env:
+              PROWLARR__APP__INSTANCENAME: Prowlarr
               PROWLARR__APP__THEME: dark
               PROWLARR__AUTH__METHOD: External
               PROWLARR__AUTH__REQUIRED: DisabledForLocalAddresses
               PROWLARR__LOG__LEVEL: info
               PROWLARR__LOG__DBENABLED: "False"
               PROWLARR__SERVER__PORT: &port 80
-              # Every name callers use; loopback and the pod hostname are always allowed.
-              PROWLARR__SERVER__ALLOWEDHOSTS: prowlarr,prowlarr.media,prowlarr.media.svc,prowlarr.media.svc.cluster.local,prowlarr.${SECRET_DOMAIN}
+              PROWLARR__UPDATE__BRANCH: develop
               PROWLARR__AUTH__APIKEY: ${PROWLARR_API_KEY}
               TZ: ${TIMEZONE}
             envFrom:
@@ -47,26 +46,17 @@ spec:
                   name: prowlarr-secret
 
             probes:
-              liveness:
-                enabled: true
-                spec:
-                  periodSeconds: 30
-                  timeoutSeconds: 5
-                  failureThreshold: 5
-              readiness:
+              liveness: &probes
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
                     path: /ping
                     port: *port
-                    # kubelet sends the pod IP as Host, which AllowedHosts rejects.
-                    httpHeaders:
-                      - name: Host
-                        value: localhost
                   periodSeconds: 30
                   timeoutSeconds: 5
                   failureThreshold: 5
+              readiness: *probes
               startup:
                 enabled: true
                 spec:
@@ -75,10 +65,17 @@ spec:
             resources:
               requests:
                 cpu: 10m
-                memory: 128Mi
+                memory: 512Mi
               limits:
                 cpu: 2
-                memory: 1Gi
+                memory: 2Gi
+            lifecycle:
+              preStop:
+                exec:
+                  command:
+                    - /bin/sh
+                    - -c
+                    - sleep 5
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -86,6 +83,7 @@ spec:
 
     service:
       app:
+        controller: *app
         ports:
           http:
             port: *port

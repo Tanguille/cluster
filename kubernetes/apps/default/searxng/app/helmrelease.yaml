@@ -15,24 +15,20 @@ spec:
       app:
         replicas: 2
         strategy: RollingUpdate
-        podDisruptionBudget:
-          minAvailable: 1
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
               repository: ghcr.io/searxng/searxng
-              tag: 2026.12.4-e734a72f5@sha256:a20a461d9fc6b6ac3715291d8aa2b180ba0ce479a0663cbe068a5ee95e77f7b9
+              tag: 2026.9.23-d63bbef7a@sha256:fcec988bcd006f8535cf48659ad72fdc4f46a591c28abfa476d330268bc6f6f3
             env:
+              FORCE_OWNERSHIP: "false"
+              GRANIAN_HOST: "::"
+              GRANIAN_PORT: "8080"
               SEARXNG_BASE_URL: https://search.${SECRET_DOMAIN}
-              DRAGONFLY_PASSWORD:
-                valueFrom:
-                  secretKeyRef:
-                    name: dragonfly-auth
-                    key: password
-              # Limiter needs valkey (Redis-compatible); same Dragonfly, own db. Env, not settings.yml, keeps the password out of the ConfigMap.
-              SEARXNG_VALKEY_URL: valkey://:$(DRAGONFLY_PASSWORD)@dragonfly.database.svc.cluster.local:6379/11
+              SEARXNG_PORT: "8080"
+              SEARXNG_SETTINGS_PATH: /etc/searxng/settings.yml
             envFrom:
               - secretRef:
                   name: searxng-secret
@@ -41,10 +37,10 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet: &httpGet
+                  httpGet:
                     path: /healthz
                     port: &port 8080
-                    httpHeaders:
+                    httpHeaders: &probeHeaders
                       - name: X-Real-IP
                         value: 127.0.0.1
               readiness: *probes
@@ -52,7 +48,10 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet: *httpGet
+                  httpGet:
+                    path: /healthz
+                    port: *port
+                    httpHeaders: *probeHeaders
                   failureThreshold: 30
                   periodSeconds: 5
             securityContext:
@@ -65,24 +64,27 @@ spec:
               capabilities:
                 drop:
                   - ALL
+                add:
+                  - CHOWN
+                  - SETGID
+                  - SETUID
+                  - DAC_OVERRIDE
             resources:
               requests:
                 cpu: 50m
-                memory: 128Mi
+                memory: 256Mi
               limits:
                 cpu: 500m
                 memory: 1Gi
     defaultPodOptions:
-      priorityClassName: homelab-critical
-      labels:
-        egress.home.arpa/dragonfly: allow
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 977
+        fsGroupChangePolicy: OnRootMismatch
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: DoNotSchedule
-          # Skew per ReplicaSet: old replicas on two nodes otherwise pin the surge pod to the third.
-          matchLabelKeys:
-            - pod-template-hash
+          whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels:
               app.kubernetes.io/name: *app
@@ -101,6 +103,7 @@ spec:
           gethomepage.dev/icon: searxng.png
         hostnames:
           - search.${SECRET_DOMAIN}
+          - "{{ .Release.Name }}.${SECRET_DOMAIN}"
         parentRefs:
           - name: envoy-internal
             namespace: network
@@ -119,6 +122,8 @@ spec:
       tmp:
         type: emptyDir
         medium: Memory
+        globalMounts:
+          - path: /tmp
       cache:
         type: emptyDir
         globalMounts:

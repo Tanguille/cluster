@@ -21,19 +21,20 @@ spec:
         containers:
           app:
             image:
-              repository: diegosouzapw/omniroute
-              tag: 3.8.54@sha256:2c4c755a54f8ce5341bc1856580b71f47a0f16a9afab4a55f84d540810631f68
+              repository: docker.io/diegosouzapw/omniroute
+              # On `next` for two upstream fixes: LKGP pin never clears on
+              # failure (#10034) and auto/* credential lookups misresolve
+              # "opencode" as "opencode-zen" (#10892). Both merged into
+              # release/v3.8.50; no tagged release carries them yet -- move to
+              # v3.8.50 once it ships. Digest-pinned since Renovate can't diff
+              # `next` as a version, only offer digest bumps.
+              tag: next@sha256:90358c971b44e9f135edac557352658ddbdb5b6d11fc5e42f732688e5dbac981
             env:
               TZ: ${TIMEZONE}
+              DATA_DIR: /app/data
+              PORT: &port 20128
               REQUIRE_API_KEY: "false"
-              # V8 heap ceiling; chat sheds 503 at 85% of it.
-              OMNIROUTE_MEMORY_MB: "1536"
-              # First-event wait per combo step (default adapts up to 180s for tool-heavy calls); a stalled free provider is cut by agentgateway's 240s.
-              STREAM_READINESS_TIMEOUT_MS: "60000"
-              STREAM_READINESS_MAX_TIMEOUT_MS: "60000"
-              # Default 10000 files of up to 512 KB each can outgrow the 4Gi volume; 4000 tops out at 2 GiB.
-              CALL_LOG_MAX_ENTRIES: "4000"
-              # envoy-internal terminates TLS at the gateway.
+              # envoy-internal-tls terminates TLS at the gateway.
               AUTH_COOKIE_SECURE: "true"
             envFrom:
               - secretRef:
@@ -51,23 +52,22 @@ spec:
                 cpu: 100m
                 memory: 512Mi
               limits:
-                cpu: 2
-                memory: 3Gi
+                cpu: 1000m
+                memory: 2Gi
     defaultPodOptions:
-      runtimeClassName: gvisor
+      automountServiceAccountToken: false
+      # 5000 (homelab-important): evicted before an llmkube model, after unclassified pods.
       priorityClassName: homelab-important
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
-        seccompProfile:
-          type: RuntimeDefault
     service:
       app:
         ports:
           http:
-            port: 20128
+            port: *port
     route:
       app:
         hostnames: ["{{ .Release.Name }}.${SECRET_DOMAIN}"]
