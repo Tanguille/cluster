@@ -57,7 +57,8 @@ spec:
                 cpu: 100m
                 memory: 512Mi
     defaultPodOptions:
-      automountServiceAccountToken: false      priorityClassName: homelab-critical
+      automountServiceAccountToken: false
+      priorityClassName: homelab-critical
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000

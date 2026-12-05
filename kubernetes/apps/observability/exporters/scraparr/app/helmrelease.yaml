@@ -12,7 +12,8 @@ spec:
 
   values:
     defaultPodOptions:
-      automountServiceAccountToken: false      securityContext:
+      automountServiceAccountToken: false
+      securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
