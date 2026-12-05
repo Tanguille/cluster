@@ -75,7 +75,7 @@ spec:
     # llama.cpp splits contextSize across parallelSlots, so it serves a 16384-token
     # window and rejects review-sized payloads, turning a 503 into a 400. Widening
     # it costs iGPU-node RAM not worth spending on a last resort. (The model
-    # itself still runs — karakeep uses it.) Both chain ends are kept live by
+    # itself still runs -- karakeep uses it.) Both chain ends are kept live by
     # LiteLLMFallbackBackendDown.
     fallbacks:
       - omniroute: ["qwen-3.8"]
