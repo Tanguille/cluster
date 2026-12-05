@@ -3,123 +3,22 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: &app searxng
+  name: searxng
+  annotations:
+    reloader.stakater.com/auto: "true"
 spec:
-  interval: 30m
+  interval: 1h
   chartRef:
     kind: OCIRepository
     name: app-template
-
+    namespace: flux-system
   values:
-    controllers:
-      app:
-        replicas: 2
-        strategy: RollingUpdate
-        podDisruptionBudget:
-          minAvailable: 1
-        annotations:
-          reloader.stakater.com/auto: "true"
-        containers:
-          app:
-            image:
-              repository: ghcr.io/searxng/searxng
-              tag: 2026.12.4-e734a72f5@sha256:a20a461d9fc6b6ac3715291d8aa2b180ba0ce479a0663cbe068a5ee95e77f7b9
-            env:
-              SEARXNG_BASE_URL: https://search.${SECRET_DOMAIN}
-              DRAGONFLY_PASSWORD:
-                valueFrom:
-                  secretKeyRef:
-                    name: dragonfly-auth
-                    key: password
-              # Limiter needs valkey (Redis-compatible); same Dragonfly, own db. Env, not settings.yml, keeps the password out of the ConfigMap.
-              SEARXNG_VALKEY_URL: valkey://:$(DRAGONFLY_PASSWORD)@dragonfly.database.svc.cluster.local:6379/11
-            envFrom:
-              - secretRef:
-                  name: searxng-secret
-            probes:
-              liveness: &probes
-                enabled: true
-                custom: true
-                spec:
-                  httpGet: &httpGet
-                    path: /healthz
-                    port: &port 8080
-                    httpHeaders:
-                      - name: X-Real-IP
-                        value: 127.0.0.1
-              readiness: *probes
-              startup:
-                enabled: true
-                custom: true
-                spec:
-                  httpGet: *httpGet
-                  failureThreshold: 30
-                  periodSeconds: 5
-            securityContext:
-              runAsUser: 977
-              runAsGroup: 977
-              runAsNonRoot: true
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              seccompProfile: { type: RuntimeDefault }
-              capabilities:
-                drop:
-                  - ALL
-            resources:
-              requests:
-                cpu: 50m
-                memory: 128Mi
-              limits:
-                cpu: 500m
-                memory: 1Gi
     defaultPodOptions:
-      automountServiceAccountToken: false      priorityClassName: homelab-critical
+      automountServiceAccountToken: false
+      priorityClassName: homelab-critical
       labels:
         egress.home.arpa/dragonfly: allow
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: DoNotSchedule
-          # Skew per ReplicaSet: old replicas on two nodes otherwise pin the surge pod to the third.
-          matchLabelKeys:
-            - pod-template-hash
-          labelSelector:
-            matchLabels:
-              app.kubernetes.io/name: *app
-    service:
-      app:
-        ports:
-          http:
-            port: *port
-    route:
-      app:
-        annotations:
-          gethomepage.dev/enabled: "true"
-          gethomepage.dev/name: SearXNG
-          gethomepage.dev/description: Privacy-respecting meta-search
-          gethomepage.dev/group: Utilities
-          gethomepage.dev/icon: searxng.png
-        hostnames:
-          - search.${SECRET_DOMAIN}
-        parentRefs:
-          - name: envoy-internal
-            namespace: network
-
-    persistence:
-      config:
-        type: configMap
-        name: searxng-configmap
-        globalMounts:
-          - path: /etc/searxng/settings.yml
-            subPath: settings.yml
-            readOnly: true
-          - path: /etc/searxng/limiter.toml
-            subPath: limiter.toml
-            readOnly: true
-      tmp:
-        type: emptyDir
-        medium: Memory
-      cache:
-        type: emptyDir
-        globalMounts:
-          - path: /var/cache/searxng
+          whenUnsatisfiable: ScheduleAnyway

@@ -1,92 +1,26 @@
+---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: ghostfolio
+  annotations:
+    reloader.stakater.com/auto: "true"
 spec:
-  interval: 30m
+  interval: 1h
   chartRef:
     kind: OCIRepository
     name: app-template
-
+    namespace: flux-system
   values:
     defaultPodOptions:
-      automountServiceAccountToken: false      labels:
+      automountServiceAccountToken: false
+      labels:
         egress.home.arpa/dragonfly: allow
         egress.home.arpa/postgres: allow
       securityContext:
-        runAsGroup: 1000
         runAsNonRoot: true
-        runAsUser: 1000
-
-    controllers:
-      ghostfolio:
-        annotations:
-          reloader.stakater.com/auto: "true"
-        containers:
-          app:
-            image:
-              repository: ghostfolio/ghostfolio
-              tag: 3.103.0@sha256:1c4609aa9f44d8fc7f0b41d5a7ecc462c257edc96c711e39060c60dc9ff16d89
-            env:
-              REDIS_HOST: dragonfly.database.svc.cluster.local
-              REDIS_PASSWORD:
-                valueFrom:
-                  secretKeyRef:
-                    name: dragonfly-auth
-                    key: password
-              # node-postgres TLS without verifying the CNPG cert; applies only while the sops URLs carry no sslmode.
-              PGSSLMODE: no-verify
-            # DIRECT_URL bypasses pgbouncer-rw (transaction mode): Prisma migrations need session-level advisory locks.
-            envFrom:
-              - secretRef:
-                  name: ghostfolio-secret
-            probes:
-              # /api/v1/health 503s when Postgres or dragonfly is down: gates readiness and
-              # startup, never liveness (a pooler blip would restart a healthy pod).
-              liveness:
-                enabled: true
-              readiness:
-                enabled: true
-                custom: true
-                spec:
-                  httpGet: &httpGet
-                    path: /api/v1/health
-                    port: 3333
-                  timeoutSeconds: 5
-              startup:
-                enabled: true
-                custom: true
-                spec:
-                  httpGet: *httpGet
-                  failureThreshold: 30
-                  periodSeconds: 5
-            securityContext:
-              allowPrivilegeEscalation: false
-              capabilities: { drop: ["ALL"] }
-            resources:
-              requests:
-                cpu: 10m
-                memory: 384Mi
-              limits:
-                memory: 1Gi
-
-    service:
-      app:
-        ports:
-          http:
-            port: 3333
-
-    route:
-      app:
-        annotations:
-          gethomepage.dev/enabled: "true"
-          gethomepage.dev/name: Ghostfolio
-          gethomepage.dev/description: Wealth management
-          gethomepage.dev/group: Utilities
-          gethomepage.dev/icon: ghostfolio.png
-        hostnames:
-          - "{{ .Release.Name }}.${SECRET_DOMAIN}"
-        parentRefs:
-          - name: envoy-internal
-            namespace: network
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
