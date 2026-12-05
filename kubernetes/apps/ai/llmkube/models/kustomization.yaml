@@ -4,20 +4,27 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - prometheusrule.yaml
-  - grafanadashboard.yaml
-  - inkling2-mini.yaml
-  - radiance.yaml
-  - qwen4-35b.yaml
-  - embeddinggemma-2.yaml
-  - decision.yaml
-  - bge-reranker-v2-m3.yaml
-  - gpu-window.yaml
-# No hash suffix: referenced by name, and kustomize only rewrites built-in types.
-# Editing the chat template or the radiance config does not roll the pod; restart it.
+  - qwen38-27b-vllm.yaml
+  # Parked (spec.suspend: true) DSpark A/B test service; see the file header
+  # for the runbook and the reason it is held until control-1 has a free GPU.
+  - qwen38-27b-vllm-dspark.yaml
+  - qwen38-flash-next.yaml
+  - qwen3-embedding.yaml
+  - qwen35-2b.yaml
+  - vmcp-embedding.yaml
+# Out-of-tree vLLM patch mounted into qwen38-27b-vllm; rationale in the .py.
+# Hash suffix disabled because the consumer is an InferenceService (a CRD), and
+# kustomize only rewrites generated names inside built-in types -- a hashed name
+# would leave the CR pointing at a ConfigMap that does not exist. Consequence:
+# editing the .py does NOT roll the pod on its own, so restart it deliberately.
 configMapGenerator:
-  # Fleet config of the radiance pod (radiance.yaml): inkling-2-mini and qwen-4.
-  - name: radiance-config
+  - name: aiter-kvconn-patch
     files:
-      - config.yaml=./resources/radiance.yaml
+      - zz_aiter_kvconn.pth=./resources/zz_aiter_kvconn.pth
+      - zz_aiter_kvconn_impl.py=./resources/zz_aiter_kvconn_impl.py
+  - name: lds-gate-patch
+    files:
+      - zz_lds_gate.pth=./resources/zz_lds_gate.pth
+      - zz_lds_gate_impl.py=./resources/zz_lds_gate_impl.py
 generatorOptions:
   disableNameSuffixHash: true
