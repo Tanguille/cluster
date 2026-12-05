@@ -1,0 +1,48 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/httproute_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: radiance
+spec:
+  hostnames:
+    - radiance.${SECRET_DOMAIN}
+  parentRefs:
+    - name: envoy-internal
+      namespace: network
+      sectionName: https
+  rules:
+    # The dashboard's page and the reads it makes (upstream dashboard/README.md), GET only: the engine
+    # takes no key, so the inference API and the admin POSTs stay behind agentgateway.
+    - matches:
+        - method: GET
+          path:
+            type: Exact
+            value: /
+        - method: GET
+          path:
+            type: Exact
+            value: /dashboard
+        - method: GET
+          path:
+            type: Exact
+            value: /history
+        - method: GET
+          path:
+            type: Exact
+            value: /sessions
+        - method: GET
+          path:
+            type: Exact
+            value: /graph
+        - method: GET
+          path:
+            type: Exact
+            value: /server_info
+        - method: GET
+          path:
+            type: Exact
+            value: /admin/control-vector
+      backendRefs:
+        - name: radiance
+          port: 8000
