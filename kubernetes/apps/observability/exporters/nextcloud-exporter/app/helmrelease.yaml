@@ -45,7 +45,8 @@ spec:
               capabilities:
                 drop: ["ALL"]
     defaultPodOptions:
-      automountServiceAccountToken: false      securityContext:
+      automountServiceAccountToken: false
+      securityContext:
         runAsNonRoot: true
         runAsUser: 568
         runAsGroup: 568

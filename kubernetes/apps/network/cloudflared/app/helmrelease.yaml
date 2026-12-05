@@ -51,7 +51,8 @@ spec:
                 cpu: 500m
                 memory: 256Mi
     defaultPodOptions:
-      automountServiceAccountToken: false      priorityClassName: homelab-critical
+      automountServiceAccountToken: false
+      priorityClassName: homelab-critical
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
