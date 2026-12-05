@@ -4,78 +4,40 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: omniroute
+  annotations:
+    reloader.stakater.com/auto: "true"
 spec:
+  interval: 1h
   chartRef:
     kind: OCIRepository
     name: app-template
-  interval: 30m
-  valuesFrom:
-    - kind: ConfigMap
-      name: ndots-1
-
+    namespace: flux-system
   values:
     controllers:
       omniroute:
-        annotations:
-          reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
               repository: diegosouzapw/omniroute
               tag: 3.8.54@sha256:2c4c755a54f8ce5341bc1856580b71f47a0f16a9afab4a55f84d540810631f68
-            env:
-              TZ: ${TIMEZONE}
-              REQUIRE_API_KEY: "false"
-              # V8 heap ceiling; chat sheds 503 at 85% of it.
-              OMNIROUTE_MEMORY_MB: "1536"
-              # First-event wait per combo step (default adapts up to 180s for tool-heavy calls); a stalled free provider is cut by agentgateway's 240s.
-              STREAM_READINESS_TIMEOUT_MS: "60000"
-              STREAM_READINESS_MAX_TIMEOUT_MS: "60000"
-              # Default 10000 files of up to 512 KB each can outgrow the 4Gi volume; 4000 tops out at 2 GiB.
-              CALL_LOG_MAX_ENTRIES: "4000"
-              # envoy-internal terminates TLS at the gateway.
-              AUTH_COOKIE_SECURE: "true"
-            envFrom:
-              - secretRef:
-                  name: "{{ .Release.Name }}-secret"
-            probes:
-              liveness:
-                enabled: true
-              readiness:
-                enabled: true
+            probes: default
             securityContext:
-              allowPrivilegeEscalation: false
               capabilities: { drop: ["ALL"] }
+              readOnlyRootFilesystem: true
             resources:
               requests:
                 cpu: 100m
-                memory: 512Mi
+                memory: 256Mi
               limits:
                 cpu: 2
                 memory: 3Gi
     defaultPodOptions:
-      automountServiceAccountToken: false      runtimeClassName: gvisor
+      automountServiceAccountToken: false
+      runtimeClassName: gvisor
       priorityClassName: homelab-important
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
-        runAsGroup: 1000
-        fsGroup: 1000
+        runAsUser: 65532
+        runAsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
-    service:
-      app:
-        ports:
-          http:
-            port: 20128
-    route:
-      app:
-        hostnames: ["{{ .Release.Name }}.${SECRET_DOMAIN}"]
-        parentRefs:
-          - name: envoy-internal
-            namespace: network
-    persistence:
-      data:
-        existingClaim: omniroute
-        globalMounts:
-          - path: /app/data
