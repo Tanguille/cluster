@@ -40,10 +40,12 @@ models:
     max-model-len: 917504 # The fleet grants one full-length session's KV, so this also sizes the pool (9.34 GiB, 1.9 GiB free).
     max-num-seqs: 12 # 12 sessions: +13% aggregate on prodshape (16-98K prompts), 0 preemptions.
     ngram-placement: disk # 19 GiB PLE table: in VRAM it takes the KV pool, in host RAM it overruns the pod limit.
-    # The Qwen4 template takes only xhigh, high, low and off. The map covers client kwargs, not the default.
-    reasoning-effort: high
+    # The template takes xhigh, high (its default) and low; its own "off" conflicts with the engine's enable_thinking, so
+    # off and none (qwen-4-auto's no-thinking pick) map to the engine's none, which turns thinking off. Also for kwargs.
     reasoning-effort-map:
       medium: high
+      none: none
+      off: none
     checkpoint-policy: tip-only # One state snapshot per session.
     # Not auto: upstream saw KFD evict the GPU queues at 320 auto slots (tp 2, geometric-backoff). tip-only auto would be 24-36, untested.
     checkpoint-slots: 16
