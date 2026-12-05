@@ -39,6 +39,9 @@ models:
     kv-cache-dtype: i6r
     max-model-len: 786432 # The fleet grants one full-length session's KV, so this also sizes the pool.
     max-num-seqs: 12 # 12 sessions: +13% aggregate on prodshape (16-98K prompts), 0 preemptions.
+    # Experts' host room, on top of the embedding and towers (default 0): a full-length session pushes ~50 MiB of
+    # experts off the card, which need a tier.
+    host-pool-mib: 128
     ngram-placement: disk # 19 GiB PLE table: in VRAM it takes the KV pool, in host RAM it overruns the pod limit.
     # The template takes xhigh, high (its default) and low; its own "off" conflicts with the engine's enable_thinking, so
     # off and none (qwen-4-auto's no-thinking pick) map to the engine's none, which turns thinking off. Also for kwargs.
