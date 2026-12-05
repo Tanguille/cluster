@@ -13,7 +13,8 @@ spec:
       sectionName: https
   rules:
     # The dashboard's page and the reads it makes (upstream dashboard/README.md), GET only: the engine
-    # takes no key, so the inference API and the admin POSTs stay behind agentgateway.
+    # takes no key, so the inference API and the admin POSTs stay behind agentgateway. Not
+    # /admin/control-vector: keyless, it answers loopback only, and the page hides that panel.
     - matches:
         - method: GET
           path:
@@ -39,10 +40,6 @@ spec:
           path:
             type: Exact
             value: /server_info
-        - method: GET
-          path:
-            type: Exact
-            value: /admin/control-vector
       backendRefs:
         - name: radiance
           port: 8000
