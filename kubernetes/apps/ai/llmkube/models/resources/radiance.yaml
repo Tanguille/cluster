@@ -42,6 +42,9 @@ models:
     # Half the default 2048: the activation arena shrinks 0.87 GiB, ~95K more context; prefill at 32-64K ~15% slower.
     max-num-batched-tokens: 1024
     max-num-seqs: 16 # 12 gave +13% aggregate over 8 on prodshape (16-98K prompts), 0 preemptions; 16 untested under load.
+    # Experts' host room, on top of the embedding and towers (default 0): a full-length session pushes ~50 MiB of
+    # experts off the card, which need a tier.
+    host-pool-mib: 128
     ngram-placement: disk # 19 GiB PLE table: in host RAM no faster on a quiet card (2026-12-05) and +7.2 GiB pod memory.
     # The template takes xhigh, high (its default) and low; its own "off" conflicts with the engine's enable_thinking, so
     # off and none (qwen-4-auto's no-thinking pick) map to the engine's none, which turns thinking off. Also for kwargs.

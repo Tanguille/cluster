@@ -78,6 +78,13 @@ spec:
     # The engine needs io_uring and NUMA binding.
     seccompProfile:
       type: Unconfined
+  # llmkube's defaults restated beside IPC_LOCK, which lets the engine mlock its pinned host memory past the 8 MiB
+  # RLIMIT_MEMLOCK. Talos has no swap, so this only clears the warning.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+      add: [IPC_LOCK]
   resources:
     cpu: "2"
     # Inkling pinned 25.0 GiB on 2.3.0 (16 tier + 7.8 checkpoints + 1.03 host pool); qwen-4 21.3 GiB on 2.5.0.
