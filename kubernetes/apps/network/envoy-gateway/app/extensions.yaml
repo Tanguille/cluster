@@ -24,9 +24,10 @@ items:
             &errorPageConfig # never echo request metadata on the public gateway
             showDetails: false
             filterCodes: [404, "500-599"]
-            # API hosts whose clients parse error bodies (Matrix errcodes, MCP JSON-RPC, OpenAI errors)
+            # API hosts whose clients parse error bodies (Matrix errcodes, MCP JSON-RPC, OpenAI errors,
+            # the challenge app's 502 with the reasons a draft was rejected)
             excludeDomains:
-              - "(?i)^(matrix|mcp|llm)\\.${SECRET_DOMAIN}(:[0-9]+)?$"
+              - "(?i)^(matrix|mcp|llm|challenge)\\.${SECRET_DOMAIN}(:[0-9]+)?$"
           failOpen: true
   - apiVersion: gateway.envoyproxy.io/v1alpha1
     kind: EnvoyExtensionPolicy
