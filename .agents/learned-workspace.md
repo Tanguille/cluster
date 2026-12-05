@@ -21,12 +21,13 @@ box has no `gh`/`GITHUB_TOKEN`, so there it is the only route.
 
 | Job | Tool |
 |---|---|
-| Commit one file to a branch (FULL contents, 1 commit/call) | `github_create_or_update_file` — `path`, `content`, `message`, blob `sha` when updating |
+| Commit several files to a branch (FULL contents, 1 commit/call) | `github_push_files` — `branch`, `files: [{path, content}]`, `message` |
+| Commit one file to a branch (FULL contents) | `github_create_or_update_file` — `path`, `content`, `message`, blob `sha` when updating |
 | Delete a file | `github_delete_file` |
 | New branch | `github_create_branch` |
 
 - Read current contents before pushing (worktree, or `get_diff`/`get_files`, or raw.githubusercontent.com).
-- `create_or_update_file` bypasses local hooks; for code changes verify in a worktree first.
+- `push_files` and `create_or_update_file` bypass local hooks; for code changes verify in a worktree first.
 - Degraded envelope: check `agent.log` first ("unknown argument" = cron model-routing bug, not
   outage), then `~/.hermes/scripts/toolhive_retry.py call <tool> <json>` — flags BEFORE positionals;
   its SDK client crashes on large payloads even when the server succeeds, trust the raw HTTP
