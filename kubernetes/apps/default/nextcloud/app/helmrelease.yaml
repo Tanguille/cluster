@@ -89,18 +89,6 @@ spec:
           fastcgi_read_timeout 3600s;
           # Nothing scrapes the native /metrics, and any pod can spoof X-Forwarded-For into its loopback allowlist, so PHP never sees it.
           location ~ ^/(?:index\.php/)?metrics(?:/|$) { return 404; }
-          # AppAPI reaches ExApps (heartbeat, init, tasks) via $nextcloud_url/exapps/, which HaRP serves.
-          # In-cluster only: Envoy always sets X-Forwarded-For, AppAPI's direct calls never do. No ExApp here has a UI.
-          # Resolved per request, so nginx still starts when harp is absent.
-          location ^~ /exapps/ {
-            if ($http_x_forwarded_for) { return 404; }
-            resolver ${COREDNS_IP} valid=30s;
-            set $harp http://harp.default.svc.cluster.local:8780;
-            proxy_pass $harp;
-            proxy_http_version 1.1;
-            proxy_set_header Host $host;
-            proxy_read_timeout 1800s;
-          }
       resources:
         requests:
           cpu: 5m
@@ -155,7 +143,7 @@ spec:
 
       # Runs after `occ upgrade`; a non-zero exit aborts startup, hence `|| true`.
       hooks:
-        post-upgrade: |
+        post-upgrade: |-
           #!/bin/sh
           for c in db:add-missing-indices db:add-missing-primary-keys db:add-missing-columns "maintenance:repair --include-expensive"; do
             php /var/www/html/occ $c || true
@@ -189,7 +177,7 @@ spec:
           mountPath: /mnt/nas
 
       phpConfigs:
-        www.conf: |
+        www.conf: |-
           [www]
           user = www-data
           group = www-data
@@ -197,8 +185,7 @@ spec:
           pm = dynamic
           ; php-fpm ini: only ';' comments are valid here, '#' fails the parser
           ; 4 workers starved /status.php past the 5s probe under a thumbnail burst; ~175MB RSS/worker measured
-          ; 6 filled up on unified search (~15 parallel provider requests), clients gave up with 499s; 12 x 175MB fits the 4Gi limit
-          pm.max_children = 12
+          pm.max_children = 6
           pm.start_servers = 4
           pm.min_spare_servers = 2
           pm.max_spare_servers = 6
@@ -234,8 +221,6 @@ spec:
             'loglevel' => 1,
             'logdateformat' => 'F d, Y H:i:s',
             'allow_local_remote_servers' => true,
-            // Index each user's timelinePath only; the default (1, everything) crawled the NAS mounts each cron run (~470k folders, 4.7s query).
-            'memories.index.mode' => '2',
             // config.php on the PVC keeps the install-time dbhost (the primary); this file overrides it.
             // Session pooler: the pgsql adapter reads inserted ids with a separate SELECT lastval(), which transaction pooling can route to another backend.
             'dbhost' => 'pgbouncer-session.database.svc.cluster.local:5432',
@@ -248,9 +233,7 @@ spec:
               'OC\Preview\JPEG',
               'OC\Preview\GIF',
               'OC\Preview\BMP',
-              'OC\Preview\XBitmap',
               'OC\Preview\MP3',
-              'OC\Preview\TXT',
               'OC\Preview\MarkDown',
               'OC\Preview\OpenDocument',
               'OC\Preview\Krita',
