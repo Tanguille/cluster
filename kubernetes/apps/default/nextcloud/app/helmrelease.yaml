@@ -143,7 +143,7 @@ spec:
 
       # Runs after `occ upgrade`; a non-zero exit aborts startup, hence `|| true`.
       hooks:
-        post-upgrade: |-
+        post-upgrade: |
           #!/bin/sh
           for c in db:add-missing-indices db:add-missing-primary-keys db:add-missing-columns "maintenance:repair --include-expensive"; do
             php /var/www/html/occ $c || true
@@ -177,7 +177,7 @@ spec:
           mountPath: /mnt/nas
 
       phpConfigs:
-        www.conf: |-
+        www.conf: |
           [www]
           user = www-data
           group = www-data
@@ -233,7 +233,9 @@ spec:
               'OC\Preview\JPEG',
               'OC\Preview\GIF',
               'OC\Preview\BMP',
+              'OC\Preview\XBitmap',
               'OC\Preview\MP3',
+              'OC\Preview\TXT',
               'OC\Preview\MarkDown',
               'OC\Preview\OpenDocument',
               'OC\Preview\Krita',
