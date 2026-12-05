@@ -1,24 +1,17 @@
 ---
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/helmrelease-helm-v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: kritika
 spec:
-  chart:
+  chartRef:
     kind: OCIRepository
-    spec:
-      interval: 1h
-      ref:
-        tag: 0.0.131
-      url: oci://ghcr.io/home-operations/charts/kritika
+    name: kritika
   interval: 30m
   values:
     deploymentAnnotations:
       reloader.stakater.com/auto: "true"
-    # Postgres client grant for database-ingress-allowlist's label gate.
-    podLabels:
-      egress.home.arpa/postgres: allow
     # Direct to postgres16-rw: kritika sets startup params pgbouncer rejects.
     database:
       owner:
@@ -28,28 +21,130 @@ spec:
         existingSecret: *secret
         key: app-uri
         role: kritik_app
-    # Runner Jobs parse untrusted PR content and run model-directed code.
-    # Keys live under podTemplate.spec; top-level runtimeClassName and resources are ignored silently and runner pods lose gVisor.
-    runner:
-      podTemplate:
-        spec:
-          runtimeClassName: gvisor
-          # gh telemetry (cafe.github.com) was the most refused host; kritika refuses GH_* env names.
-          containers:
-            - name: runner
-              env:
-                - name: DO_NOT_TRACK
-                  value: "1"
-          resources:
-            requests:
-              cpu: 10m
-              memory: 128Mi
-            limits:
-              # Full reviews of #5879 were OOMKilled at 1Gi.
-              memory: 2Gi
-    # Aqua tool downloads cached on a per-pod emptyDir; S3 would survive rollouts but adds a storage dependency for one replica.
-    gatewayCache:
-      enabled: true
+      runner:
+        existingSecret: *secret
+        key: runner-uri
+        role: kritik_runner
+    config:
+      webUrl: "https://kritika.${SECRET_DOMAIN}"
+      # Index TTL; 1h (default 720h) re-onboards a re-enabled repo fast.
+      indexGrace: 1h
+      # Runner Jobs parse untrusted PR content and run model-directed code.
+      runnerRuntimeClass: gvisor
+      apps:
+        github:
+          accounts: [tanguille]
+          clientId: Iv23liEpcPGN5z8KRBta
+          privateKey: { env: GITHUB_APP_PRIVATE_KEY }
+          webhookSecret: { env: GITHUB_APP_WEBHOOK_SECRET }
+      providers:
+        litellm:
+          type: openai
+          baseUrl: "http://litellm.ai.svc.cluster.local/v1"
+          apiKey: ***
+      # 0.0.27 dropped the defaults wrapper: repository settings sit at the root.
+      review:
+        # LiteLLM falls back omniroute -> qwen-3.8 (own GPU); a second fallback here only repeats it.
+        model: litellm/omniroute
+        # Every finding carries a suggested fix; repositories cannot lift it.
+        fixes: true
+        # A clean review approves the head; a later finding withdraws it.
+        approve: true
+      # Scores each PR 0-5; under 4 fails the check, critical risk needs a human.
+      confidence:
+        model: litellm/qwen-3.8-fast
+        threshold: 4
+        risk: high
+      agent:
+        # Read-only tools only; no curl, so PR text can't steer raw requests.
+        commands: [gh, rg, fd, jq, yq]
+        steps: 30
+        output: 12288
+        tokens: 1000000
+        # 30m cut off reviews still progressing.
+        timeout: 45m
+      rules:
+        - id: renovate
+          when:
+            - expr: pr.headRef.startsWith("renovate/")
+          rule: >-
+            This is a Renovate dependency update. Read what changed from the
+            release notes in the PR body, or from upstream's release notes or
+            compare view with gh (one call per release, never the releases
+            list). Then use rg to see how this repository uses the package,
+            including the comments in those files, and report each breaking
+            change, deprecation, rename or changed default that affects it,
+            and any version it must stay in lockstep with. Start with a
+            verdict, safe to merge or not, and name the sources you read.
+        # Renovate bumps the nightly by digest alone: the body names no commits.
+        - id: vllm-nightly
+          when:
+            - expr: pr.headRef == "renovate/vllm-vllm-openai-rocm-nightly"
+          rule: >-
+            vLLM nightly bump for the gfx1201 Qwen3.8 stack (W4A16 AWQ, KV
+            offload, hybrid GDN): config
+            kubernetes/apps/ai/llmkube/models/qwen38-27b-vllm.yaml, import hook
+            kubernetes/apps/ai/llmkube/models/resources/zz_lds_gate_impl.py.
+            The body has digests only, so take the vllm-project/vllm main
+            commits from 6 h before the previous vllm-openai-rocm PR was opened
+            (gh pr list --state all --search 'vllm-openai-rocm in:title') to
+            this PR's creation, and name that window. Query one path per call
+            with gh api 'repos/vllm-project/vllm/commits?since=..&until=..&path=P',
+            never the whole list: vllm/v1/attention,
+            vllm/model_executor/kernels/linear/mixed_precision,
+            vllm/v1/kv_offload,
+            vllm/distributed/kv_transfer/kv_connector/v1/offloading,
+            vllm/model_executor/layers/mamba, vllm/v1/core, vllm/v1/worker,
+            vllm/platforms/rocm.py, vllm/config, docker/Dockerfile.rocm,
+            docker/Dockerfile.rocm_base. Read the patch of each hit with gh api
+            repos/vllm-project/vllm/commits/SHA; skip XPU, CUDA-only, DeepSeek,
+            GLM and Kimi changes. Check each hit against every symbol the hook
+            patches and every flag in the config: a moved symbol fails the
+            boot, a new default can undo a flag. The hook also calls upstream
+            functions and Triton kernels itself (kernel[grid](...), orig(...)):
+            for each, diff the full parameter list at the previous and new
+            commit and check the hook's call still binds. An added, removed
+            or reordered parameter is a P1 finding, even if the hook's
+            feature check passes. Any change to a file the hook patches is at
+            least a P1 needs-clone-test finding. Also flag KV pool sizing or
+            page size changes, Qwen3.5 or Qwen3-Next config imports, a ROCm
+            base or torch bump, and anything that makes a hook patch
+            redundant. Start with a verdict: nothing relevant, needs a clone
+            test, or needs a hook change. Then list each relevant commit as sha,
+            title, why it matters here, and what to measure (boot KV cache
+            size, agreement, NLL and needle checks, prodshape). Never call it
+            safe to roll untested.
+      # Scope specialist skills to the paths they cover; pr-review stays unscoped.
+      skills:
+        scope:
+          k8s-at-home-research:
+            paths: ["kubernetes/**", "talos/**"]
+          debug-cluster:
+            paths: ["kubernetes/**", "talos/**"]
+          add-app-to-cluster:
+            paths: ["kubernetes/apps/**"]
+          prometheus-cluster-health:
+            paths:
+              [
+                "**/prometheusrule.yaml",
+                "**/servicemonitor.yaml",
+                "**/grafana*"
+              ]
+          backup-restore:
+            paths: ["**/backup*", "**/restore*", "**/kopia*"]
+      # Benchmark output the default globs miss.
+      ignore:
+        - "**/*.out"
+      embedding:
+        model: litellm/qwen3-embedding
+        dims: 1024
+        # 0.7 (default 0.5): most chunks in this mostly-YAML repo score above it.
+        similarFloor: 0.7
+      # Local admin until GitHub or OIDC is set up.
+      auth:
+        admin:
+          password:
+            env: ADMIN_PASSWORD
     # Internal only: public dashboard with local admin is too exposed.
     httpRoute:
       enabled: true
@@ -59,29 +154,11 @@ spec:
           namespace: network
     # Server egress; runners use the chart's separate policy.
     networkPolicy:
-      # 4000 for the LLM gateway (agentgateway's http listener):
-      # Cilium matches the pod port after service DNAT.
+      enabled: true
+      # 4000 for litellm: Cilium matches the pod port after service DNAT.
       egressPorts:
         - 443
         - 4000
-      # Our Forgejo via envoy-internal: socket LB rewrites 443 to the envoy pods' 10443.
-      extraEgress:
-        - to:
-            - namespaceSelector:
-                matchLabels:
-                  kubernetes.io/metadata.name: network
-              podSelector:
-                matchLabels:
-                  gateway.networking.k8s.io/gateway-name: envoy-internal
-          ports:
-            - port: 10443
-              protocol: TCP
-      # Instance pods only, not poolers: the server connects to the primary directly.
-      postgres:
-        namespace: database
-        podSelector:
-          cnpg.io/cluster: postgres16
-          cnpg.io/podRole: instance
     monitoring:
       serviceMonitor:
         enabled: true
@@ -95,11 +172,11 @@ spec:
           matchLabels:
             grafana.internal/instance: grafana
     env:
-      LLM_API_KEY:
+      LITELLM_API_KEY:
         valueFrom:
           secretKeyRef:
             name: cluster-secrets
-            key: LLM_API_KEY
+            key: LITELLM_API_KEY
       GITHUB_APP_PRIVATE_KEY:
         valueFrom:
           secretKeyRef:
@@ -110,313 +187,8 @@ spec:
           secretKeyRef:
             name: kritika-secret
             key: github-webhook-secret
-      FORGEJO_PRIVATE_KEY:
-        valueFrom:
-          secretKeyRef:
-            name: kritika-secret
-            key: forgejo-private-key
-      FORGEJO_WEBHOOK_SECRET:
-        valueFrom:
-          secretKeyRef:
-            name: kritika-secret
-            key: forgejo-webhook-secret
       ADMIN_PASSWORD:
         valueFrom:
           secretKeyRef:
             name: kritika-secret
             key: admin-password
-    config:
-      # PRs reviewed at once; a split review takes every free llm slot, so llm has more.
-      reviewWorkers: 12
-      # Review-comment badges embed this, so it is the public webhook host; sign-in callbacks derive from it too, so auth.signIns would need /auth/ routed there.
-      webUrl: "https://kritika-webhook.${SECRET_DOMAIN}"
-      # Index TTL; 1h (default 720h) re-onboards a re-enabled repo fast.
-      indexGrace: 1h
-      apps:
-        github:
-          accounts: [tanguille]
-          clientId: Iv23liEpcPGN5z8KRBta
-          privateKey: { env: GITHUB_APP_PRIVATE_KEY }
-          webhookSecret: { env: GITHUB_APP_WEBHOOK_SECRET }
-      # Bot user `kritika` on our Forgejo; tokens are short-lived JWTs signed with privateKey.
-      forgejo:
-        home:
-          host: forgejo.${SECRET_DOMAIN}
-          accounts: [VIctory]
-          # The bot's authorized integrations (read-only one for runner pods).
-          audience: u:3:f0f7f74a-ff41-4207-b7f0-c41a8460e675
-          runnerAudience: u:3:c76d8544-dd33-4c18-a714-c2424d44e8fc
-          privateKey: { env: FORGEJO_PRIVATE_KEY }
-          webhookSecret: { env: FORGEJO_WEBHOOK_SECRET }
-      providers:
-        llm: &llm
-          type: openai
-          baseUrl: "http://agentgateway.ai.svc.cluster.local:4000/v1"
-          apiKey: { env: LLM_API_KEY }
-          # Per model; 24 (omniroute's Logfare cap) put abandoned calls over it and sent 12% to qwen. 16 sent ~2x what
-          # smart-free's working slots served on 2026-11-27 (HMS allows 5 in flight, Munito a few calls a minute), so the
-          # excess pushed providers into cooldown; at 8 the excess queues here instead.
-          concurrency: 8
-          # One retry, then the fallback: a smart-free attempt can run to the 90 s target timeout, so 3 retries kept a
-          # failing review away from inkling for minutes. Also applies to embed, which inherits it.
-          retries: 1
-        # Same endpoint as llm, its own provider so the fallback gets its own slots and timeout.
-        local:
-          <<: *llm
-          # Two of radiance's 8 slots, shared with Hermes (8 sessions); caps what an omniroute outage shifts here.
-          # At 4, queueing behind Hermes pushed 64-188K-token reviews past the timeout: 187 of 205 calls aborted and were resent.
-          # At 2, a failover burst held radiance in 150K-token cold prefills (~80 s each) while interactive sessions queued (2026-11-15).
-          # Back to 2 on 2026-11-27: inkling decodes ~45% faster since 11-24, averaged 0.2 busy slots over 24 h, and two calls
-          # (~300K) fit its 477K-token KV pool beside Hermes; at 1, reviews queued behind a single slot while smart-free failed.
-          # 3 can overfill the pool.
-          concurrency: 2
-          # A retry would resend a call of up to 25m.
-          retries: 0
-          # Fallback calls took up to 807s (p95 387s) unqueued; 5m default abandoned them and resent the step.
-          # 25m rides out queueing and stays under the engine's 1800s backend timeout.
-          timeout: 25m
-        # Own provider so the embedder doesn't scale with llm: index runs hold all but one slot.
-        embed:
-          <<: *llm
-          concurrency: 3
-      review:
-        model: llm/omniroute
-        # The only local fallback: agentgateway's omniroute backend has a single group (ai/agentgateway/app/models/omniroute.yaml).
-        fallback: local/qwen-4-auto
-        # Every finding carries a suggested fix; repositories cannot lift it.
-        fixes: true
-        # Approves only a head with no open finding (p2, the default, lets P2s through); a later finding withdraws it.
-        approve:
-          findings: none
-      agent:
-        parts: 16
-        steps: 100
-        tokens: 12000000
-        # 100 steps at omniroute's ~80s p95 per call need over 2h; the cap is 2h35m.
-        timeout: 150m
-      rules:
-        - id: verify-effective-behavior
-          rule: >-
-            Verify suspected regressions against the reviewed head, callers
-            and pinned dependency defaults; for Helm, inspect templates or
-            rendered output. Cite evidence of changed behavior, not just a
-            removed explicit value. Put unverified concerns in the summary as
-            checks: a finding whose case rests on "if", "may" or "verify
-            whether" is one. Report concrete defects even when tests pass.
-        - id: renovate
-          when:
-            - expr: pr.headRef.startsWith("renovate/")
-          rule: >-
-            This is a Renovate dependency update. Read what changed from the
-            release notes in the PR body. Only when they are missing, cut
-            short or skip versions, read upstream's with gh in one releases
-            call filtered to the range's tags (gh api
-            'repos/OWNER/REPO/releases?per_page=100' --jq '.[] |
-            select(.tag_name | test("TAG_REGEX")) | "## \(.tag_name)\n\(.body)"'),
-            never the unfiltered list. Anchor TAG_REGEX on the chart name
-            (^chart-) in a repository that publishes several charts; add
-            &page=2 when the old version is not in the first 100. When every
-            commit is a release (tags like b12627) or the bodies are mostly
-            asset lists, read the commit titles once instead (gh api
-            repos/OWNER/REPO/compare/OLD...NEW --jq '.total_commits,
-            (.commits[].commit.message | split("\n")[0])'). The compare lists
-            at most 250 commits: when the first line is larger, name how many
-            titles you did not read. With no GitHub upstream, try the project's
-            changelog page and say when none is reachable. Then search this
-            repository for uses of the package, including the comments in
-            those files, and report each breaking change, deprecation, rename
-            or changed default that affects it, and any version it must stay
-            in lockstep with. Name the range as from-version to to-version and
-            list any release in it you did not read. A target published before
-            the current version lacks that version's later fixes: compare the
-            two release dates and name what is lost. Start with a verdict, safe
-            to merge or not, and name the sources you read. End with the
-            release-note entries worth knowing here, patch and digest bumps
-            included, each with a line on what it could mean for this
-            repository: a fix for a bug it shows, a workaround comment that
-            can go, or a new feature, API or option that would simplify code
-            or config here (name the file and line it would replace). Notes,
-            not findings. A digest-only
-            bump's rebuild reason is its note. Mark upstream's speedup claims
-            as upstream's. Write "nothing notable" when there is none.
-        - id: radiance-bump
-          when:
-            # renovate/radiance, and renovate/major-radiance for majors.
-            - expr: pr.headRef.startsWith("renovate/") && pr.headRef.endsWith("radiance")
-          rule: >-
-            radiance engine bump on the gfx1201 card. Production runs our own
-            build (image in kubernetes/apps/ai/llmkube/models/radiance.yaml),
-            so a Renovate radiance PR moves only the GrafanaDashboard URL: judge
-            the release for when that build rebases on it. One process serves
-            the fleet in
-            kubernetes/apps/ai/llmkube/models/resources/radiance.yaml.
-            The body has digests
-            only and Codeberg has no releases: the changelog is the body of the
-            commit the new tag points at. Read it and the commits between the
-            previous and new version at codeberg.org/StillDeadcode/radiance
-            (its API with curl; gh does not reach Codeberg), one path per call.
-            Check every key of that file against renamed, removed or
-            re-defaulted options (an unknown key fails the boot of both
-            models), the .rad container format, fleet scheduling (park,
-            priority, ttl, warm-up), prefix cache, checkpoint policy and KV
-            dtype changes, and the vllm:* and radiance:* metrics read by
-            kubernetes/apps/ai/llmkube/models/prometheusrule.yaml. Start with a verdict: nothing
-            relevant, needs a clone test, or needs a config change. Then list
-            each relevant commit as sha, title, why it matters here, and what
-            to measure (KV pool tokens from radiance:kv_cache_max_tokens, gsm8k,
-            tools and stream gates, prodshape --levels 8 with 0 preemptions).
-            Then say what the release adds for this deployment, in three lists:
-            useful now, useful only after a conversion or config change (name
-            it), and not applicable (other models, formats we do not serve).
-            Judge by the code path we run, not the changelog headline, and mark
-            each speedup or quality figure as upstream's, not measured here.
-            Call out scheduler, preemption and concurrent prefill changes, and
-            whether any open ask landed: warm restart of the prefix cache, a
-            preemption thrash guard, vllm:request_queue_time_seconds,
-            vllm:prefix_cache_queries_total, vllm:prefix_cache_hits_total and
-            vllm:cache_config_info. End with a recommendation: bump, or skip.
-            Never call it safe to roll untested.
-      # Offer specialist skills on demand; path scopes otherwise inject their full text on every match.
-      skills:
-        scope:
-          k8s-at-home-research:
-            paths: ["kubernetes/**", "talos/**"]
-            load: false
-          debug-cluster:
-            paths: ["kubernetes/**", "talos/**"]
-            load: false
-          add-app-to-cluster:
-            paths: ["kubernetes/apps/**"]
-            load: false
-          prometheus-cluster-health:
-            load: false
-            paths:
-              [
-                "**/prometheusrule.yaml",
-                "**/servicemonitor.yaml",
-                "**/grafana*"
-              ]
-          backup-restore:
-            paths: ["**/backup*", "**/restore*", "**/kopia*"]
-            load: false
-          kritika-tuning:
-            paths: [".kritika.yaml", "kubernetes/apps/kritika/**"]
-            load: false
-      # Benchmark output the default globs miss.
-      ignore:
-        - "**/*.out"
-      # The repo is public: a stranger's fork PR would otherwise take review slots.
-      trigger:
-        exclude:
-          - name: forks
-            expr: pr.fork
-      embedding:
-        model: embed/embeddinggemma-2
-        dims: 768
-        # 200000-char default batches of long chunks ran past the 1 min embed timeout on the iGPU.
-        maxBatchChars: 50000
-        # With these prompts a hunk's best match scores 0.82-0.88, an off-topic hunk's 0.78-0.81; 0.7 kept both. Retune after any prompt change.
-        similarFloor: 0.82
-        # One prompt for both sides, as the model card has it. A change rebuilds the index: recheck similarFloor.
-        queryPrompt: &embeddingPrompt "task: sentence similarity | query: "
-        documentPrompt: *embeddingPrompt
-      # Read-only public hosts runners were refused ("egress refused" in VictoriaLogs).
-      # github.com and api.github.com are implicit. CONNECT tunnels carry any method, so add no host that takes
-      # uploads from self-registered accounts (npm, public forges); the self-hosted forges below are trusted.
-      # Nor a proxy that fetches an origin named in the request (proxy.golang.org): the path carries data out.
-      # Use *. only where every subdomain is operator-run and read-only; it does not match the apex.
-      egress:
-        allow:
-          # GitHub content hosts: source archives, registry and release assets, Actions results, Pages docs.
-          - "*.githubusercontent.com"
-          - redirect.github.com
-          - codeload.github.com
-          - "*.github.io"
-          # GHCR registry endpoint (blobs come from pkg-containers.githubusercontent.com).
-          - ghcr.io
-          # Docker registry/auth and blob CDN hosts.
-          - "*.docker.io"
-          - "*.docker.com"
-          # Agentgateway OCI chart registry.
-          - cr.agentgateway.dev
-          # Other registries this repo pulls from, plus the CDN hosts their blobs redirect to.
-          - quay.io
-          - "*.quay.io"
-          - registry.k8s.io
-          - cdn.registry.k8s.io
-          - "*.pkg.dev"
-          - gcr.io
-          - mirror.gcr.io
-          - nvcr.io
-          - layers.nvcr.io
-          # Never *.blob.core.windows.net (gsoci and Actions log blobs): anyone can register a storage account there.
-          - gsoci.azurecr.io
-          # Self-hosted forges of home-operations community members.
-          - forgejo.ellis.link
-          - git.sable.moe
-          - git.enoent.fr
-          - "*.erwanleboucher.dev"
-          - docker.dragonflydb.io
-          # Our Forgejo resolves to the envoy-internal LB address, which the gateway refuses as private otherwise.
-          - ${ENVOY_INTERNAL_IP}
-          - mcr.microsoft.com
-          - "*.data.mcr.microsoft.com"
-          # Package indexes and downloads.
-          - crates.io
-          - static.crates.io
-          - index.crates.io
-          - get.helm.sh
-          - dl.k8s.io
-          - mise.jdx.dev
-          - nodejs.org
-          - apt.postgresql.org
-          # Historical review documentation and source hosts.
-          - codeberg.org
-          - raw.codeberg.org
-          # fileflows.com/docs/versions is the only changelog for revenz/fileflows (no public repo).
-          - fileflows.com
-          - grafana.com
-          - huggingface.co
-          - "*.cdn.hf.co"
-          - continuwuity.org
-          - modelcontextprotocol.io
-          - k8s-schemas.home-operations.com
-          - cloudnative-pg.io
-          - nginx.org
-          - prowlarr.servarr.com
-          - "*.kernel.org"
-          - doc.rust-lang.org
-          - pypi.org
-          # SQLite documentation, shadcn docs/assets, and Flathub metadata.
-          - www.sqlite.org
-          - shadcn-svelte.com
-          - "*.shadcn-svelte.com"
-          - api.flathub.com
-          # Project docs, schemas, advisories and chart hosts.
-          - docs.github.com
-          - docs.rs
-          - rustsec.org
-          - fluxcd.io
-          - schemas.fluxoperator.dev
-          - kubernetes.io
-          - www.talos.dev
-          - docs.cilium.io
-          - docs.victoriametrics.com
-          - vector.dev
-          - recyclarr.dev
-          - forgejo.org
-          - docs.gitea.com
-          - www.debian.org
-          - security-tracker.debian.org
-          - docs.zizmor.sh
-          - docs.deepsource.com
-          - kritika.home-operations.com
-          - kubesearch.dev
-          - beta.kubesearch.dev
-          - helm.plane.so
-          - artifacts.plane.so
-      # Local admin until GitHub or OIDC is set up.
-      auth:
-        admin:
-          password:
-            env: ADMIN_PASSWORD
