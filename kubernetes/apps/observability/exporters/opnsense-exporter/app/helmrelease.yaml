@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: &app opnsense-exporter
+  name: opnsense-exporter
 spec:
   interval: 30m
   chartRef:
@@ -19,13 +19,16 @@ spec:
           app:
             image:
               repository: ghcr.io/athennamind/opnsense-exporter
-              tag: 0.0.17@sha256:04a28ad984a091ea1e8371cf515da8b38b1d00416f53e6b5c9d68fec39d92ce0
-            args:
-              - --web.listen-address=:8080
+              tag: 0.0.23@sha256:0f799a18fe3d673b7db8f415a4bbc473cf651578dc28856077c50d07524a41f0
             env:
               OPNSENSE_EXPORTER_INSTANCE_LABEL: "gw"
               OPNSENSE_EXPORTER_OPS_INSECURE: true
               OPNSENSE_EXPORTER_OPS_PROTOCOL: https
+              # node_exporter on the router already exports memory, swap, disk and load with more detail.
+              OPNSENSE_EXPORTER_DISABLE_MEMORY: true
+              OPNSENSE_EXPORTER_DISABLE_SWAP: true
+              OPNSENSE_EXPORTER_DISABLE_DISK: true
+              OPNSENSE_EXPORTER_DISABLE_SYSTEM: true
             envFrom:
               - secretRef:
                   name: opnsense-exporter-secret
@@ -37,6 +40,7 @@ spec:
             resources:
               requests:
                 cpu: 10m
+                memory: 32Mi
               limits:
                 cpu: 100m
                 memory: 128Mi
@@ -47,8 +51,7 @@ spec:
                 drop:
                   - ALL
     defaultPodOptions:
-      automountServiceAccountToken: false
-      securityContext:
+      automountServiceAccountToken: false      securityContext:
         runAsNonRoot: true
         runAsUser: 568
         runAsGroup: 568
@@ -59,7 +62,6 @@ spec:
             port: 8080
     serviceMonitor:
       app:
-        serviceName: *app
         endpoints:
           - port: http
             interval: 5m

@@ -11,8 +11,7 @@ spec:
     name: app-template
   values:
     defaultPodOptions:
-      automountServiceAccountToken: false
-      priorityClassName: system-node-critical
+      automountServiceAccountToken: false      priorityClassName: system-node-critical
 
     controllers:
       generic-device-plugin:
@@ -22,60 +21,41 @@ spec:
             amd.com/gpu: "true"
         containers:
           app:
-            image: &devicePluginImage
+            image:
               repository: ghcr.io/squat/generic-device-plugin
-              tag: latest@sha256:dc192e164c69b03f156765793a1be62ca437709ae477b27ca7d8f3dcf5021576
+              tag: latest@sha256:6fd8023741b24c0302a97153605ff77f4d55535a4b5a8b0c8502b208e8310525
             args:
               - --domain=squat.ai
               - --device
               - |
                 name: dri
                 groups:
-                  - count: 4
+                  # radiance, jellyfin, fileflows and drm-exporter hold 4; the 5th is spare
+                  - count: 5
                     paths:
                       - path: /dev/dri
                       - path: /dev/kfd
-            securityContext: &devicePluginSecurityContext
-              privileged: true
-            resources: &devicePluginResources
-              requests:
-                cpu: 10m
-                memory: 16Mi
-              limits:
-                memory: 64Mi
-      # iGPU device plugin: two squat.ai/dri slots so the small llmkube embedding
-      # InferenceService (qwen3-embedding, Vulkan, 4 slots since 2026-09-15 after
-      # absorbing vmcp-embedding's tool search) shares one iGPU with qwen35-2b — the
-      # device is the same /dev/dri either way, count only gates scheduling. dGPU nodes
-      # use count: 4 above.
-      generic-device-plugin-igpu:
-        type: daemonset
-        pod:
-          nodeSelector:
-            amd.com/igpu: "true"
-        containers:
-          app:
-            image: *devicePluginImage
-            args:
-              - --domain=squat.ai
               - --device
               - |
-                name: dri
+                name: kvm
                 groups:
-                  - count: 2
+                  # forgejo-runner Windows test jobs (capacity 3) + the golden image rebuild
+                  - count: 4
                     paths:
-                      - path: /dev/dri
-            securityContext: *devicePluginSecurityContext
-            resources: *devicePluginResources
+                      - path: /dev/kvm
+            securityContext:
+              privileged: true
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 64Mi
 
     persistence:
       dev:
         type: hostPath
         hostPath: /dev
-        globalMounts:
-          - path: /dev
       device-plugin:
         type: hostPath
         hostPath: /var/lib/kubelet/device-plugins
-        globalMounts:
-          - path: /var/lib/kubelet/device-plugins

@@ -17,19 +17,16 @@ spec:
   values:
     controllers:
       qui:
-        annotations:
-          reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
               repository: ghcr.io/autobrr/qui
-              tag: v1.30.0@sha256:1172ca40283330445d61189263a65a31ba703770a230b9e2a913f6e57bc2dd23
+              tag: v1.37.0@sha256:73e662791712a01dd1f7565b21792a406e3478f7257937e9e0bb110614cc4075
             env:
               QUI__AUTH_DISABLED: true
               QUI__I_ACKNOWLEDGE_THIS_IS_A_BAD_IDEA: true
               QUI__AUTH_DISABLED_ALLOWED_CIDRS: ${LAN_CIDR},${POD_CIDR}
               QUI__HOST: 0.0.0.0
-              QUI__PORT: &port 7476
               QUI__METRICS_ENABLED: true
               QUI__METRICS_HOST: 0.0.0.0
               QUI__METRICS_PORT: &metricsPort 8080
@@ -47,7 +44,7 @@ spec:
                 spec:
                   httpGet:
                     path: /health
-                    port: *port
+                    port: &port 7476
                   timeoutSeconds: 5
                   failureThreshold: 5
               startup:
@@ -57,6 +54,7 @@ spec:
             resources:
               requests:
                 cpu: 10m
+                # 7d p95 294Mi.
                 memory: 128Mi
               limits:
                 cpu: 2
@@ -66,8 +64,7 @@ spec:
               readOnlyRootFilesystem: true
               capabilities: { drop: ["ALL"] }
     defaultPodOptions:
-      automountServiceAccountToken: false
-      securityContext:
+      automountServiceAccountToken: false      securityContext:
         runAsNonRoot: true
         runAsUser: 568
         runAsGroup: 568

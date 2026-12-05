@@ -13,6 +13,7 @@ spec:
   values:
     # Started as root, the entrypoint only gosu-drops to PUID 1000; already 1000, it skips the drop.
     defaultPodOptions:
+      automountServiceAccountToken: false
       labels:
         egress.home.arpa/postgres: allow
       securityContext:

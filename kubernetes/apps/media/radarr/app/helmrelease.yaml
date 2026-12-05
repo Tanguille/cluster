@@ -24,33 +24,42 @@ spec:
           app:
             image:
               repository: ghcr.io/home-operations/radarr
-              tag: 6.4.4.10685@sha256:be53998a2d39cfa3c3315b70c7509a6a1f2a10c3aee9337653efc9f4c970430e
+              tag: 7.1.0.10948@sha256:d259bde2be6b1997c1832cf981d50017f919b305ed3dc9ce445c4661956553f3
             env:
-              RADARR__APP__INSTANCENAME: Radarr
               RADARR__APP__THEME: dark
               RADARR__AUTH__METHOD: External
               RADARR__AUTH__REQUIRED: DisabledForLocalAddresses
               RADARR__LOG__DBENABLED: "False"
               RADARR__LOG__LEVEL: info
               RADARR__SERVER__PORT: &port 80
-              RADARR__UPDATE__BRANCH: develop
+              # Every name callers use; loopback and the pod hostname are always allowed.
+              RADARR__SERVER__ALLOWEDHOSTS: radarr.media.svc.cluster.local,radarr.${SECRET_DOMAIN}
               RADARR__AUTH__APIKEY: ${RADARR_API_KEY}
               TZ: ${TIMEZONE}
             envFrom:
               - secretRef:
                   name: radarr-secret
             probes:
-              liveness: &probes
+              liveness:
+                enabled: true
+                spec:
+                  periodSeconds: 30
+                  timeoutSeconds: 10
+                  failureThreshold: 5
+              readiness:
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
                     path: /ping
                     port: *port
+                    # kubelet sends the pod IP as Host, which AllowedHosts rejects.
+                    httpHeaders:
+                      - name: Host
+                        value: localhost
                   periodSeconds: 30
                   timeoutSeconds: 10
                   failureThreshold: 5
-              readiness: *probes
               startup:
                 enabled: true
                 spec:
@@ -63,20 +72,14 @@ spec:
               limits:
                 cpu: 2
                 memory: 1Gi
-            lifecycle:
-              preStop:
-                exec:
-                  command:
-                    - /bin/sh
-                    - -c
-                    - sleep 5
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
               capabilities: { drop: ["ALL"] }
 
     defaultPodOptions:
-      automountServiceAccountToken: false
+      automountServiceAccountToken: false      labels:
+        egress.home.arpa/postgres: allow
       securityContext:
         runAsUser: 568
         runAsGroup: 568
@@ -87,7 +90,6 @@ spec:
 
     service:
       app:
-        controller: *app
         ports:
           http:
             port: *port
