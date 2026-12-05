@@ -70,7 +70,8 @@ spec:
                 memory: 1Gi
 
     defaultPodOptions:
-      automountServiceAccountToken: false      labels:
+      automountServiceAccountToken: false
+      labels:
         egress.home.arpa/postgres: allow
       securityContext:
         runAsNonRoot: true

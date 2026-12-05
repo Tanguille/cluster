@@ -12,7 +12,8 @@ spec:
 
   values:
     defaultPodOptions:
-      automountServiceAccountToken: false      labels:
+      automountServiceAccountToken: false
+      labels:
         egress.home.arpa/postgres: allow
       securityContext:
         runAsUser: 568

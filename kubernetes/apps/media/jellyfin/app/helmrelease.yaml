@@ -13,7 +13,8 @@ spec:
   # and the soft preference let an eviction reschedule this onto control-3 with neither.
   values:
     defaultPodOptions:
-      automountServiceAccountToken: false      nodeSelector:
+      automountServiceAccountToken: false
+      nodeSelector:
         kubernetes.io/hostname: control-1
       priorityClassName: homelab-important
       # jellyfin/jellyfin#17831: default 30s can SIGKILL the shutdown VACUUM+ANALYZE
