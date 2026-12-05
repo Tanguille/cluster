@@ -35,15 +35,10 @@ spec:
           securityContext: *nonroot-context
       image:
         repository: ghcr.io/gabe565/obico/web
-        tag: release@sha256:56e35adcc240eddf7b5a1c7486b65f77f821a57dfc59b215d0831235c31b512b
+        tag: release@sha256:aa38ef4ba144a0f49a1e27632df62d743936ba73c83e78084244a5f1590f7607
       env:
         ACCOUNT_ALLOW_SIGN_UP: "True"
         CSRF_TRUSTED_ORIGINS: '["https://obico.${SECRET_DOMAIN}"]'
-        # Without it the image writes a key file into the root-owned /app, which fails as nonroot.
-        DJANGO_SECRET_KEY:
-          secretKeyRef:
-            name: obico-secret
-            key: DJANGO_SECRET_KEY
         # The map renders sorted, so REDIS_PASSWORD precedes the REDIS_URL that expands it.
         REDIS_PASSWORD:
           secretKeyRef:
@@ -82,7 +77,7 @@ spec:
       securityContext: *nonroot-context
       image:
         repository: ghcr.io/gabe565/obico/ml-api
-        tag: release@sha256:8472ca149ee85959780074baced97778c6aabc4a13204216f89ca1461e98b369
+        tag: release@sha256:b3e9aea14fcbaff45f780eeb63241d4b3d0ac6146d357425c0b4d5caf0e4b692
       env:
         DEBUG: "False"
       resources:
