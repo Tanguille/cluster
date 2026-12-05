@@ -4,7 +4,8 @@
 
 ## Engine and model
 
-- Image: our `ghcr.io/tanguille/radiance:pcs-b63623eb`, upstream `stilldeadcode/radiance` 2.5.0 plus `--prefix-cache-save` (see [Prefix cache across restarts](#prefix-cache-across-restarts-2026-12-03)). Our PR [#613](https://codeberg.org/StillDeadcode/radiance/pulls/613) was closed unmerged on 11-27 and landed unchanged in 2.4.0: the `moe_gather_inv` slot table, packed 8-row verifies, live prefill splits, the compact verify workgroup and keyed WMMA mixed passes. `RADIANCE_REL_VARIANT=2` and spizzerp's `RADIANCE_REL_COMPACT_MIN=1` ([Tangenius/radiance#1](https://codeberg.org/Tangenius/radiance/pulls/1)) are off by default and set in `inkling2-mini.yaml`. Until 2.4.1 we ran our own `attnrel-<sha>` build of 2.3.0 plus #613; the dated sections below measure those builds.
+- Image: our `ghcr.io/tanguille/radiance:pcs-b63623eb`, upstream `stilldeadcode/radiance` 2.5.0 plus `--prefix-cache-save` (see [Prefix cache across restarts](#prefix-cache-across-restarts-2026-12-03)). Our PR [#613](https://codeberg.org/StillDeadcode/radiance/pulls/613) was closed unmerged on 11-27 and landed unchanged in 2.4.0: the `moe_gather_inv` slot table, packed 8-row verifies, live prefill splits, the compact verify workgroup and keyed WMMA mixed passes. `RADIANCE_REL_VARIANT=2` and spizzerp's `RADIANCE_REL_COMPACT_MIN=1` ([Tangenius/radiance#1](https://codeberg.org/Tangenius/radiance/pulls/1)) are off by default and set in `models/radiance.yaml`. Until 2.4.1 we ran our own `attnrel-<sha>` build of 2.3.0 plus #613; the dated sections below measure those builds.
+- After an image bump, from `docs/llm-hosting`: `python3 bench/qualitygate.py needle --model inkling-2-mini --chat-needles` (and `--model qwen-4`), then `bench/prodshape.py --levels 8` with 0 preemptions. The card holds one engine, so a bench means stopping production.
 - Model: upstream's [StillDeadcode/inkling-2-mini-iq4r-v4](https://huggingface.co/StillDeadcode/inkling-2-mini-iq4r-v4), a ready `.rad` (IQR-V4 experts, DFlash2 drafter, vision tower). 2.3.0 refuses the older NVFP4/DSpark containers by name.
 
 ## Config and why
@@ -83,7 +84,7 @@ Live pod, clients blocked; QualityBench quick at the server default effort `high
 | BetterBench aggregate at 8 / 12 | 546 / - | 507 / 630 |
 | prodshape (16-98K prompts) at 8 / 12 | - / - | 340 / 385 tok/s, 0 preemptions |
 
-- The fleet grants a model one `max-model-len` session of KV plus its `flex.kv.min-tokens`; at the default 262K qwen-4 left 6.6 GiB of the card unused. `max-model-len` now sizes the pool. 1M (1,048,576) did not fit: its activation arena grows with the context too.
+- The fleet grants a model one `max-model-len` session of KV, or its `flex.kv.min-tokens` if larger; at the default 262K qwen-4 left 6.6 GiB of the card unused. `max-model-len` now sizes the pool. 1M (1,048,576) did not fit: its activation arena grows with the context too.
 - Needles at 10/50/90% of an 800K-token chat prompt: 3/3, ~120 s prefill each.
 - i6r's single-stream BetterBench (82 tok/s) ran wholly in the card's slow 27 ms band; the prodshape run after it on the same pod decoded at 11.7 ms, as i8 does. Not re-measured in the fast band.
 - i6r costs 7 of 402 items on the quick tier (a tenth of each task, not a paired test); GSM8K (-6) and MBPP+ (-4) carry it.

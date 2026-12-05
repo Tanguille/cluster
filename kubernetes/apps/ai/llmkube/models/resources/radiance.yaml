@@ -1,37 +1,33 @@
-# radiance 2.x fleet config of the radiance pod (models/radiance.yaml), mounted at /etc/radiance/config.yaml. Each models key is a served
-# name: qwen-4, the primary (agentgateway/app/models/qwen-4.yaml, qwen-4-auto), and inkling-2-mini (the ModelRouter
-# backend's displayName).
-# The two swap on the card on demand: docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-the-primary-model.
+# radiance fleet config of the radiance pod (models/radiance.yaml), mounted at /etc/radiance/config.yaml. Each models key is a
+# served name: qwen-4 (the primary) and inkling-2-mini, swapping on the card on demand
+# (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-the-primary-model).
 server:
   kernels: libr4d,libavx # libr4d first; libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk).
 memory:
-  gpu-headroom-mib: 1536 # Leaves 1.5 GiB VRAM free for Jellyfin and FileFlows (DgpuVramLow watches it); the engine sizes the KV pool from the rest.
+  gpu-headroom-mib: 1536 # Leaves 1.5 GiB VRAM free for Jellyfin and FileFlows (DgpuVramLow watches it).
 scheduler:
   warm-up: false # The warm-up would load qwen first and keep inkling waiting behind it.
 defaults:
-  park:
-    ram: never # The leaving model unloads, so the pod pins one model's host memory at a time.
-  max-model-len: 262144
-  kv-cache-dtype: i8 # bf16 cannot hold one 262K inkling sequence beside its experts; i8 passes the needles through the chat template.
-  reasoning-effort: medium # For requests that name no effort; the -auto routes pick per request.
+  park: unload # The leaving model unloads, so the pod pins one model's host memory at a time.
   prefix-cache-ttl: 0 # Never expire: the 3600 s default drops idle sessions.
   prefix-cache-mib: 16384 # Host KV tier, pinned in node RAM; nothing is written to disk while serving.
   vision-tower-placement: ram # Tower read over the link once per image; its VRAM goes to the KV pool.
-  weight-prefetch: off # Leave room for Jellyfin and FileFlows on the shared card.
 models:
   inkling-2-mini:
     model: /models/f047232a7c24db73/inkling-2-mini-iq4r-v4.rad
     # The host tier and snapshots, saved on a graceful stop or unload, loaded once at the next load. One file per
     # model: a load deletes a file another model wrote.
     prefix-cache-save: /prefix-cache/inkling-2-mini.pcs
-    max-num-seqs: 8 # 12 x ~52K sessions overflowed the old container's ~483K pool; not re-measured since.
+    max-model-len: 262144
+    kv-cache-dtype: i8 # bf16 cannot hold one 262K sequence beside its experts; i8 passes the needles through the chat template.
+    reasoning-effort: medium # For requests that name no effort; the -auto routes pick per request.
+    max-num-seqs: 8 # 12 x ~52K sessions overflowed the old container's ~483K pool; not retested on the current one.
     num-speculative-tokens: 7 # The DFlash2 block drafter; adaptive verifies only what pays.
     draft-window: adaptive
     checkpoint-draft-window: true # A prefix hit restores the drafter's 2048-token window from its checkpoint slot instead of refilling it.
     flex:
       kv:
-        # Sizes the KV claim, which the cache never grows past: 839,488 tokens (14.05 GiB) beside 13.2 GiB of weights,
-        # settling 1.2 GiB above the then 2 GiB headroom (alone, the engine took 909,808). Recompute on a .rad or headroom change.
+        # KV claim floor in tokens (14.05 GiB at 2 GiB headroom, inkling2-mini-2026-11.md). Recompute on a .rad or headroom change.
         min-tokens: 884736
   qwen-4:
     aliases:
@@ -39,15 +35,16 @@ models:
     model: /models-qwen/f8da5582d9eb8bd8/qwen4-35b-a3b-iqr-v4.rad
     prefix-cache-save: /prefix-cache/qwen-4.pcs
     # One session up to 896K: 1M did not fit beside the experts. i6r is 9.02 KiB a token against i8's 11.77; QualityBench
-    # quick 342/402 against i8's 349 (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-the-primary-model).
+    # quick 342/402 against i8's 349 (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-kv-and-context-2026-12-04).
     kv-cache-dtype: i6r
     max-model-len: 917504 # The fleet grants one full-length session's KV, so this also sizes the pool (9.34 GiB, 1.9 GiB free).
     max-num-seqs: 12 # 12 sessions: +13% aggregate on prodshape (16-98K prompts), 0 preemptions.
     ngram-placement: disk # 19 GiB PLE table: in VRAM it takes the KV pool, in host RAM it overruns the pod limit.
-    # The Qwen4 template takes only xhigh, high, low and off. The map covers client kwargs, not the fleet default.
+    # The Qwen4 template takes only xhigh, high, low and off. The map covers client kwargs, not the default.
     reasoning-effort: high
     reasoning-effort-map:
       medium: high
     checkpoint-policy: tip-only # One state snapshot per session.
-    checkpoint-slots: 16 # Upstream GUIDE: the auto count (320 slots, 19.8 GiB pinned) made KFD evict the GPU queues.
+    # Not auto: upstream saw KFD evict the GPU queues at 320 auto slots (tp 2, geometric-backoff). tip-only auto would be 24-36, untested.
+    checkpoint-slots: 16
     prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.
