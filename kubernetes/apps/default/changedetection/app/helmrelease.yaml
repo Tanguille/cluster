@@ -3,15 +3,13 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: changedetection
-  annotations:
-    reloader.stakater.com/auto: "true"
+  name: &app changedetection
 spec:
-  interval: 1h
+  interval: 30m
   chartRef:
     kind: OCIRepository
     name: app-template
-    namespace: flux-system
+
   values:
     defaultPodOptions:
       automountServiceAccountToken: false
@@ -19,7 +17,106 @@ spec:
       runtimeClassName: gvisor
       securityContext:
         runAsNonRoot: true
-        runAsUser: 65532
-        runAsGroup: 65532
-        seccompProfile:
-          type: RuntimeDefault
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+
+    controllers:
+      changedetection:
+        containers:
+          app:
+            image:
+              repository: ghcr.io/dgtlmoon/changedetection.io
+              tag: 0.71.1@sha256:abac7e59b7dd891e25b4f9aba264335fc382c4bfd0fea57c33b0aca336784351
+            env:
+              # Needed by {{diff_url}} in notifications.
+              BASE_URL: https://changedetection.${SECRET_DOMAIN}
+              # INFO logs full Apprise URLs, secrets included.
+              LOGGER_LEVEL: WARNING
+              PLAYWRIGHT_DRIVER_URL: ws://localhost:3000
+            resources:
+              requests:
+                cpu: 10m
+                memory: 100Mi
+              limits:
+                cpu: 100m
+                memory: 256Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+
+            probes:
+              liveness:
+                enabled: true
+              readiness:
+                enabled: true
+              startup:
+                enabled: true
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 5
+          browser:
+            image:
+              repository: docker.io/dgtlmoon/sockpuppetbrowser
+              tag: 0.0.5@sha256:71fed9b1de8de865a8f30c61e6d8d129de183bf34f8cc545dc7ae499198ec935
+            # Image has no ENTRYPOINT; args alone would replace its CMD.
+            command:
+              - /usr/local/bin/entrypoint.sh
+            # Unauthenticated CDP; only the app container may reach it.
+            args:
+              - --host
+              - 127.0.0.1
+            env:
+              # DEBUG traces every CDP call.
+              LOG_LEVEL: WARNING
+              MAX_CONCURRENT_CHROME_PROCESSES: "2"
+              # Default true would let watched pages read the app UI on localhost.
+              CHROME_DISABLE_WEB_SECURITY: "false"
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+            securityContext:
+              # Image's chrome user, owns /home/chrome.
+              runAsUser: 1000
+              runAsGroup: 1000
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+    service:
+      app:
+        ports:
+          http:
+            port: 5000
+
+    route:
+      app:
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: Change Detection
+          gethomepage.dev/description: Website change monitor
+          gethomepage.dev/group: Utilities
+          gethomepage.dev/icon: changedetection.png
+          gethomepage.dev/widget.type: changedetectionio
+          gethomepage.dev/widget.url: https://changedetection.${SECRET_DOMAIN}
+          gethomepage.dev/widget.key: "{{`{{HOMEPAGE_VAR_CHANGEDETECTION_API_KEY}}`}}"
+        hostnames:
+          - "{{ .Release.Name }}.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+
+    persistence:
+      datastore:
+        existingClaim: *app
+        # Keep watch data and API key away from the browser.
+        advancedMounts:
+          changedetection:
+            app:
+              - path: /datastore

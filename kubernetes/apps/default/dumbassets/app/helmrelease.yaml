@@ -3,26 +3,76 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: dumbassets
-  annotations:
-    reloader.stakater.com/auto: "true"
+  name: &app dumbassets
 spec:
-  interval: 1h
+  interval: 30m
   chartRef:
     kind: OCIRepository
     name: app-template
-    namespace: flux-system
+
   values:
     defaultPodOptions:
       automountServiceAccountToken: false
     controllers:
       app:
+        annotations:
+          reloader.stakater.com/auto: "true"
         containers:
-          app:
+          main:
             image:
-              repository: ghcr.io/tanguille/dumbassets
-              tag: 0.5.4@sha256:4e3f3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e
+              repository: dumbwareio/dumbassets
+              tag: 1.0.11@sha256:1bbe3a1c4aa404f3cbd9641cbf7ef24dfd3f4f09a92570eecc88d48de31517ab
+
             env:
               NODE_ENV: production
-              DEBUG: false
-              SITE_TITLE: "DumbAssets"
+              BASE_URL: "https://dumbassets.${SECRET_DOMAIN}"
+              CURRENCY_CODE: "EUR"
+              CURRENCY_LOCALE: "nl-BE"
+            envFrom:
+              - secretRef:
+                  name: dumbassets-secret
+
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                cpu: 100m
+                memory: 256Mi
+
+            probes:
+              liveness:
+                enabled: true
+              readiness:
+                enabled: true
+              startup:
+                enabled: true
+                spec:
+                  failureThreshold: 30
+                  periodSeconds: 5
+
+    service:
+      app:
+        ports:
+          http:
+            port: 3000
+
+    route:
+      app:
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: DumbAssets
+          gethomepage.dev/description: Home asset & warranty tracker
+          gethomepage.dev/group: Utilities
+          gethomepage.dev/icon: dumbassets.png
+        hostnames:
+          - "{{ .Release.Name }}.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+
+    persistence:
+      data:
+        existingClaim: *app
+        globalMounts:
+          - path: /app/data
