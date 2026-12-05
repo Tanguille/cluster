@@ -95,7 +95,15 @@ A prefix hit on qwen-4 resumes only from a linear-state snapshot at or below it;
 
 Baseline, production 12-05 09:00-15:00 (779 requests, 0 preemptions, at most 8 running): 535 `no_snapshot` cuts, 2.45M of 34.8M prompt tokens recomputed (7.0%), 62 `store_full` snapshot evictions. The mean cut is 4.6K tokens: evicted session tips (a whole context) mixed with shared heads such as a system prompt, whose snapshot `tip-only` retires once the session that took it moves on. More slots spare only the tips; the default `geometric-backoff` keeps a session's earliest snapshot too, at ~9 slots per 100K session on qwen-3.8 ([radiance-2026-11.md](radiance-2026-11.md#cache)).
 
-2.6.0's `checkpoint-dtype: bf16` stores the f32 state at half width (the live state stays f32; a resume rounds it once), so 32 slots, upstream's suggested count for this model at tp 1, pin ~1.25 GiB (~40 MiB each). Fixed, not auto: upstream saw KFD evict the GPU queues at 320 auto slots. Re-measure on the same weekday window: `sum(increase(radiance:prefix_hit_cut_tokens_total{model_name="qwen-4"}[6h]))` over `vllm:prompt_tokens_total`, and `radiance:prefix_cache_ckpt_evictions_by_reason_total{reason="store_full"}`. Back to f32 and 16 if the needle gate fails or neither drops.
+2.6.0's `checkpoint-dtype: bf16` stores the f32 state at half width (the live state stays f32; a resume rounds it once), so 32 slots, upstream's suggested count for this model at tp 1, pin ~1.25 GiB (~40 MiB each). Fixed, not auto: upstream saw KFD evict the GPU queues at 320 auto slots. Re-measure at 15:00 on a weekday, as instant queries over the same 6 h window:
+
+```promql
+sum(increase(radiance:prefix_hit_cut_tokens_total{model_name="qwen-4"}[6h]))
+  / sum(increase(vllm:prompt_tokens_total{model_name="qwen-4"}[6h]))
+sum(increase(radiance:prefix_cache_ckpt_evictions_by_reason_total{model_name="qwen-4",reason="store_full"}[6h]))
+```
+
+Back to f32 and 16 if the needle gate fails or neither drops.
 
 ### qwen-3.8 against Inkling (2026-11-27, same build, same card)
 
