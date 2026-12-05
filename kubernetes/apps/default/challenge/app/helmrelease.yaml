@@ -24,7 +24,13 @@ spec:
               DB_PATH: /data/data.sqlite3
               # OpenAI-compatible endpoint (via agentgateway); must match /v1/models ids.
               OPENAI_BASE_URL: http://agentgateway.ai.svc.cluster.local:4000/v1
-              OPENAI_API_KEY: ${LLM_API_KEY}
+              # A secretKeyRef keeps the key out of the Deployment spec, which postBuild substitution
+              # would write it into.
+              OPENAI_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: cluster-secrets
+                    key: LLM_API_KEY
               LLM_MODEL: qwen-4
             probes:
               liveness: &probe
