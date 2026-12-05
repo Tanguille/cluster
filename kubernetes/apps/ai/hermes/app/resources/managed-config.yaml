@@ -5,7 +5,7 @@ model:
   provider: custom
   base_url: http://agentgateway.ai.svc.cluster.local:4000/v1
   # qwen-4's max-model-len (radiance fleet config); compaction fires at the default 0.5 of it. Sessions past ~100K
-  # share qwen-4's 906K KV pool, so a few long ones push others' cache to the host tier.
+  # share qwen-4's 768K KV pool, so a few long ones push others' cache to the host tier.
   context_length: 786432
   # Thinking plus answer. Qwen4's card allows far more for agentic work; 32K leaves high effort room to finish
   # without letting a thinking loop hold a slot for long.
