@@ -5,38 +5,154 @@ kind: HelmRelease
 metadata:
   name: flux-instance
 spec:
-  chart:
+  chartRef:
     kind: OCIRepository
-    spec:
-      ref:
-        tag: 0.64.0
-      url: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-instance
+    name: flux-instance
   interval: 1h
   values:
     instance:
       distribution:
-        # Pinned: the chart renders "" as null, which the FluxInstance CRD rejects; its default is :latest.
-        artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.64.0
+        artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.61.0
       cluster:
         networkPolicy: false
       sync:
         url: https://github.com/tanguille/cluster.git
         ref: refs/heads/main
-        path: kubernetes/flux/cluster
+        path: kubernetes/apps
         interval: 1h
       kustomize:
         patches:
-          # Child defaults live in kubernetes/flux/cluster/ks.yaml.
-          - patch: |-
+          - 
+            # Sync Kustomization defaults (replaces the former cluster-apps ks.yaml).
+            # The operator generates only a minimal flux-system Kustomization
+            # (interval 10m, prune true, no decryption/postBuild/timeout/patches);
+            # this strategic-merge patch restores the former cluster-apps settings.
+            # Generated name defaults to the FluxInstance namespace (flux-system)
+            # per the FluxInstance CRD (.spec.sync.name default) and the
+            # flux-instance chart templates/instance.yaml + operator
+            # internal/builder/templates.go syncTmpl.
+            patch: |-
               apiVersion: kustomize.toolkit.fluxcd.io/v1
               kind: Kustomization
               metadata:
                 name: flux-system
               spec:
-                # The operator hardcodes 10m; sync.interval only sets the GitRepository.
+                decryption:
+                  provider: sops
+                  secretRef:
+                    name: sops-age
+                deletionPolicy: Orphan
                 interval: 1h
-                # Owns only cluster-apps; pruning at the switch would delete the children first.
-                prune: false
+                prune: true
+                postBuild:
+                  substituteFrom:
+                    - name: cluster-settings
+                      kind: ConfigMap
+                      optional: true
+                    - name: cluster-secrets
+                      kind: Secret
+                      optional: true
+                timeout: 5m
+                retryInterval: 2m
+            target:
+              group: kustomize.toolkit.fluxcd.io
+              kind: Kustomization
+              name: flux-system
+          - 
+            # Child Kustomization defaults (onedr0p pattern: JSON6902 add of
+            # /spec/patches on the generated sync Kustomization). Both entries
+            # carried over verbatim from the former cluster-apps ks.yaml.
+            patch: |-
+              - op: add
+                path: /spec/patches
+                value:
+                  # Replaces substituteFrom/timeout/retryInterval wholesale — setting them in a child is a no-op.
+                  - patch: |-
+                      apiVersion: kustomize.toolkit.fluxcd.io/v1
+                      kind: Kustomization
+                      metadata:
+                        name: not-used
+                      spec:
+                        decryption:
+                          provider: sops
+                          secretRef:
+                            name: sops-age
+                        postBuild:
+                          substituteFrom:
+                            - name: cluster-settings
+                              kind: ConfigMap
+                              optional: false
+                            - name: cluster-secrets
+                              kind: Secret
+                              optional: false
+                        deletionPolicy: WaitForTermination
+                        timeout: 5m
+                        retryInterval: 2m
+                        patches:
+                          - patch: |-
+                              apiVersion: helm.toolkit.fluxcd.io/v2
+                              kind: HelmRelease
+                              metadata:
+                                name: _
+                              spec:
+                                driftDetection:
+                                  mode: enabled
+                                install:
+                                  crds: CreateReplace
+                                rollback:
+                                  cleanupOnFail: true
+                                upgrade:
+                                  cleanupOnFail: true
+                                  crds: CreateReplace
+                                  strategy:
+                                    name: RemediateOnFailure
+                                  remediation:
+                                    retries: 2
+                            target:
+                              group: helm.toolkit.fluxcd.io
+                              kind: HelmRelease
+                    target:
+                      group: kustomize.toolkit.fluxcd.io
+                      kind: Kustomization
+                  # Kustomization-level patches replace the whole spec.patches list, so a rook-ceph-cluster
+                  # HelmRelease patch can't just add driftDetection.mode: disabled on top of the one above -
+                  # it must replace it wholesale, defaults included. Its dry-run diff can't handle
+                  # CephBlockPool/CephFilesystem, whose live spec.replicated.minSize isn't declared in the
+                  # installed CRD schema, which puts the release into a permanent StateError otherwise.
+                  - patch: |-
+                      apiVersion: kustomize.toolkit.fluxcd.io/v1
+                      kind: Kustomization
+                      metadata:
+                        name: not-used
+                      spec:
+                        patches:
+                          - patch: |-
+                              apiVersion: helm.toolkit.fluxcd.io/v2
+                              kind: HelmRelease
+                              metadata:
+                                name: _
+                              spec:
+                                driftDetection:
+                                  mode: disabled
+                                install:
+                                  crds: CreateReplace
+                                rollback:
+                                  cleanupOnFail: true
+                                upgrade:
+                                  cleanupOnFail: true
+                                  crds: CreateReplace
+                                  strategy:
+                                    name: RemediateOnFailure
+                                  remediation:
+                                    retries: 2
+                            target:
+                              group: helm.toolkit.fluxcd.io
+                              kind: HelmRelease
+                    target:
+                      group: kustomize.toolkit.fluxcd.io
+                      kind: Kustomization
+                      name: rook-ceph-cluster
+                      namespace: rook-ceph
             target:
               group: kustomize.toolkit.fluxcd.io
               kind: Kustomization
@@ -63,8 +179,6 @@ spec:
                     containers:
                       - name: manager
                         resources:
-                          requests:
-                            memory: 64Mi
                           limits:
                             memory: 512Mi
             target:
@@ -124,22 +238,36 @@ spec:
           - patch: |
               - op: add
                 path: /spec/template/spec/containers/0/args/-
+                value: --helm-cache-max-size=10
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --helm-cache-ttl=60m
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --helm-cache-purge-interval=5m
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
                 value: --feature-gates=CacheSecretsAndConfigMaps=true
             target:
               kind: Deployment
               name: source-controller
           - patch: |
-              # DefaultToRetryOnFailure: retry failed installs instead of stalling. Upgrades keep the cluster-apps patch's
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --feature-gates=OOMWatch=true
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --oom-watch-memory-threshold=95
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --oom-watch-interval=500ms
+              # DefaultToRetryOnFailure: retry failed installs instead of stalling. Upgrades keep the cluster ks patch's
               # explicit RemediateOnFailure, which overrides this gate.
               # DisableChartDigestTracking: prevents helm-controller from pinning OCI chart digests in HelmRelease
               # status, which otherwise causes spurious drift when registries reassign digests (e.g. after re-push).
-              # CancelHealthCheckOnNewRevision: any new reconcile request (chart revision, valuesFrom object change,
-              # `flux reconcile hr`) interrupts a pending health check; apply, hooks and tests are not canceled. A cancel
-              # counts as an upgrade failure, so with unchanged chart and values the RemediateOnFailure patch rolls back
-              # and re-upgrades; `flux reconcile hr --reset` clears the count instead.
               - op: add
                 path: /spec/template/spec/containers/0/args/-
-                value: --feature-gates=OOMWatch=true,DefaultToRetryOnFailure=true,DisableChartDigestTracking=true,CancelHealthCheckOnNewRevision=true
+                value: --feature-gates=DefaultToRetryOnFailure=true,DisableChartDigestTracking=true
               - op: add
                 path: /spec/template/spec/containers/0/args/-
                 value: --watch-configs-label-selector=owner!=helm

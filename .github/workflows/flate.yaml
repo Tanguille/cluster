@@ -5,7 +5,7 @@ name: Flate
 on:
   pull_request:
     branches: ["main"]
-    paths: ["kubernetes/**", "flate-supply.yaml"]
+    paths: ["kubernetes/**"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
@@ -19,7 +19,7 @@ jobs:
     name: Flate
     runs-on: ubuntu-latest
     outputs:
-      images: ${{ steps.flate.outputs.images }}
+      images: ${{ steps.images.outputs.images }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,60 +28,95 @@ jobs:
           persist-credentials: false
 
       - name: Install Flate
-        uses: home-operations/flate/action@618e44b5785f81a16f64217f0323f0934d638580 # v0.8.2
+        uses: home-operations/flate/action@631b76b69c4e58c6f4d1cb01e23616fa61aebafa # v0.6.5
 
       # All three diffs share one job: the first render warms flate's on-disk cache,
       # so the other two are near-free. Separate jobs each render from cold.
       - name: Run Flate
         id: flate
         env:
-          FLATE_API_VERSIONS: monitoring.coreos.com/v1,monitoring.coreos.com/v1/ServiceMonitor,grafana.integreatly.org/v1beta1/GrafanaDashboard
           FLATE_OUTPUT: github
-          # No FLATE_PATH: root discovery, like konflate and validate-pr.sh.
-          FLATE_SUPPLY: ./flate-supply.yaml
-        # Diffs go to files, not step outputs: the comment action receives an input as one
-        # environment variable, and Linux caps a single one at 128 KiB ("Argument list too
-        # long" on large PRs). Outputs only flag which comments to post.
+          FLATE_PATH: ./kubernetes/apps
         run: |-
           for kind in helmrelease kustomization; do
-            diff="$(flate diff "$kind")"
-            if [ -n "$diff" ]; then
-              printf '%s\n' '```diff' "$diff" '```' > "${RUNNER_TEMP}/flate-${kind}.md"
-              echo "${kind}=true" >> "$GITHUB_OUTPUT"
-            fi
+            {
+              echo "${kind}<<EOF"
+              flate diff "$kind"
+              echo 'EOF'
+            } >> "$GITHUB_OUTPUT"
           done
+
+      - name: Run Flate (images)
+        id: images
+        env:
+          FLATE_OUTPUT: json
+          FLATE_PATH: ./kubernetes/apps
+        run: |-
           {
             echo 'images<<EOF'
-            FLATE_OUTPUT=json flate diff images
+            flate diff images
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
 
-      - if: >-
-          ${{ github.event.pull_request.head.repo.full_name == github.repository &&
-              (steps.flate.outputs.helmrelease == 'true' || steps.flate.outputs.kustomization == 'true') }}
+      - if: ${{ steps.flate.outputs.helmrelease != '' || steps.flate.outputs.kustomization != '' }}
         name: Generate Token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         id: app-token
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
           permission-pull-requests: write
 
-      - if: ${{ steps.app-token.outcome == 'success' && steps.flate.outputs.helmrelease == 'true' }}
+      - if: ${{ steps.flate.outputs.helmrelease != '' }}
         name: Add Comment (HelmRelease)
         uses: mshick/add-pr-comment@ec328af66588ab8f77cdeb2c264f14aba45bbf59 # v3.12.0
         with:
           repo-token: ${{ steps.app-token.outputs.token }}
           message-id: ${{ github.event.pull_request.number }}/kubernetes/helmrelease
-          message-path: ${{ runner.temp }}/flate-helmrelease.md
+          message: |-
+            ```diff
+            ${{ steps.flate.outputs.helmrelease }}
+            ```
 
-      - if: ${{ steps.app-token.outcome == 'success' && steps.flate.outputs.kustomization == 'true' }}
+      - if: ${{ steps.flate.outputs.kustomization != '' }}
         name: Add Comment (Kustomization)
         uses: mshick/add-pr-comment@ec328af66588ab8f77cdeb2c264f14aba45bbf59 # v3.12.0
         with:
           repo-token: ${{ steps.app-token.outputs.token }}
           message-id: ${{ github.event.pull_request.number }}/kubernetes/kustomization
-          message-path: ${{ runner.temp }}/flate-kustomization.md
+          message: |-
+            ```diff
+            ${{ steps.flate.outputs.kustomization }}
+            ```
+
+  # Bundled pgvector shadows mounted extension images, so the pin must match the image.
+  pgvector-pin:
+    name: pgvector pin matches image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compare pin with the image
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          cluster=kubernetes/apps/database/cloudnative-pg/cluster/cluster.yaml
+          rset=kubernetes/apps/database/cloudnative-pg/databases/resourceset.yaml
+          if git diff --quiet "origin/${BASE_REF}...HEAD" -- "$cluster" "$rset"; then
+            echo "neither file changed, skipping the image pull"
+            exit 0
+          fi
+          img=$(yq -e '.spec.imageName' "$cluster")
+          want=$(docker run --rm --entrypoint sed "$img" -n "s/^default_version = '\(.*\)'/\1/p" \
+            /usr/share/postgresql/18/extension/vector.control)
+          got=$(yq -e '.spec.inputs[].extensions[] | select(.name == "vector") | .version' "$rset" | sort -u)
+          echo "image ${img} ships vector ${want}; ResourceSet pins ${got}"
+          [ "$want" = "$got" ] || { echo "::error::vector pin '${got}' != image default_version '${want}'"; exit 1; }
 
   pull:
     if: >-
@@ -93,26 +128,53 @@ jobs:
     name: Flate - Pull Images
     runs-on: cluster-runner
     steps:
-      # Only the lockfile, for the pinned talosctl.
+      # Only the tuppr upgrade CRs, for the talosctl version below.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: mise.lock
-          sparse-checkout-cone-mode: false
+          sparse-checkout: kubernetes/apps/system-upgrade/tuppr/upgrades
 
-      # The mise.lock linux-x64 entry: release url and sha256, so CI runs the pinned binary.
+      # 96MiB per run, on every container PR. /tool-cache is a shared RWX cache: optional,
+      # and writable by any job, so every binary is sha256-checked against the release.
       - name: Install talosctl
         run: |
           set -euo pipefail
-          entry="$(sed -n '/^\[tools\."aqua:siderolabs\/talos"\."platforms\.linux-x64"\]$/,/^$/p' mise.lock)"
-          url="$(sed -n 's/^url = "\(.*\)"$/\1/p' <<<"${entry}")"
-          sum="$(sed -n 's/^checksum = "sha256:\(.*\)"$/\1/p' <<<"${entry}")"
-          [[ -n "${url}" && -n "${sum}" ]] || { echo "no linux-x64 talos entry in mise.lock" >&2; exit 1; }
+          # yq -e, not yq: a plain yq prints "null" and exits 0 for a missing key.
+          # .spec.talosctl.image.tag, NOT .spec.talos.version: the latter carries the -k<kernel>
+          # suffix, which siderolabs never published a release for, so the download 404s.
+          TALOS_VERSION="$(yq -e '.spec.talosctl.image.tag' \
+            kubernetes/apps/system-upgrade/tuppr/upgrades/talosupgrade.yaml)"
+          echo "talosctl ${TALOS_VERSION} (from talosupgrade.yaml)"
+          base="https://github.com/siderolabs/talos/releases/download/${TALOS_VERSION}"
           bin="$HOME/.local/bin"
+          cache="/tool-cache/talosctl-${TALOS_VERSION}"
           mkdir -p "$bin"
-          curl -fsSL -o "$bin/talosctl" "$url"
-          echo "${sum}  $bin/talosctl" | sha256sum --check --strict
+
+          want=$(curl -fsSL "${base}/sha256sum.txt" | awk '$2 == "talosctl-linux-amd64" { print $1 }')
+          [[ -n "$want" ]] || { echo "no sha256 published for talosctl-linux-amd64"; exit 1; }
+          verify() { [[ -f "$1" ]] && echo "${want}  $1" | sha256sum --check --status; }
+
+          # verify the copy, not the shared entry: check-then-read leaves a swap window
+          if cp "$cache" "$bin/talosctl" 2>/dev/null && verify "$bin/talosctl"; then
+            echo "talosctl ${TALOS_VERSION} served from cache"
+          else
+            curl -fsSL -o "$bin/talosctl" "${base}/talosctl-linux-amd64"
+            verify "$bin/talosctl" || { echo "sha256 mismatch on downloaded talosctl"; exit 1; }
+            if [[ -w /tool-cache ]]; then
+              # mktemp, not $$: PIDs collide across pods sharing the mount
+              tmp=$(mktemp "/tool-cache/.talosctl.XXXXXX")
+              trap 'rm -f -- "$tmp"' EXIT
+              cp "$bin/talosctl" "$tmp"
+              chmod 0644 "$tmp"
+              mv -f "$tmp" "$cache"
+              trap - EXIT
+              # only the pinned version is read; -ignore_readdir_race so a concurrent
+              # pruner removing the same entry is not a failure
+              find /tool-cache -maxdepth 1 -ignore_readdir_race \
+                -name 'talosctl-*' ! -name "talosctl-${TALOS_VERSION}" -delete
+            fi
+          fi
           chmod +x "$bin/talosctl"
           echo "$bin" >> "$GITHUB_PATH"
 
@@ -127,15 +189,8 @@ jobs:
           set -euo pipefail
           images=$(yq -r '.[]' <<< "$IMAGES")
           [ -n "$images" ] || { echo "no images parsed from flate output: $IMAGES"; exit 1; }
-          # talosctl pulls anonymously, so the private rsume image (imagePullSecrets) is skipped;
-          # move to Talos registry auth if a second private image appears.
-          # Also skipped: bare names (no registry, tag or digest). Those are CRD fields like the GPU
-          # operator ClusterPolicy `image:`, whose registry and version are sibling fields, and would
-          # resolve to docker.io/library.
-          images=$(grep -vE '^ghcr\.io/tanguille/rsume[:@]|^[^/:@]+$' <<< "$images" || true)
           rc=0
           while IFS= read -r image; do
-            [ -n "$image" ] || continue # an rsume-only diff leaves nothing to pull
             echo "Pulling ${image}"
             talosctl --nodes "$NODE" image pull "${image}" || rc=1
           done <<< "$images"

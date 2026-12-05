@@ -5,8 +5,6 @@ kind: EnvoyProxy
 metadata:
   name: envoy
 spec:
-  # One worker per host CPU loads the eep wasm 12x per proxy; 7d peak is 0.15 cores.
-  concurrency: 2
   logging:
     level:
       default: info
@@ -18,7 +16,7 @@ spec:
           imageRepository: mirror.gcr.io/envoyproxy/envoy
           resources:
             requests:
-              cpu: 50m
+              cpu: 100m
               memory: 256Mi
             limits:
               memory: 2Gi
@@ -43,28 +41,6 @@ spec:
         compression:
           type: Zstd
 ---
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/envoyproxy_v1alpha1.json
-apiVersion: gateway.envoyproxy.io/v1alpha1
-kind: EnvoyProxy
-metadata:
-  name: crowdsec-wasm
-spec:
-  # Inherit the shared DaemonSet, resources, worker count and probe settings.
-  mergeType: StrategicMerge
-  provider:
-    type: Kubernetes
-    kubernetes:
-      envoyDaemonSet:
-        container:
-          env:
-            - name: CROWDSEC_LAPI_KEY
-              valueFrom: &credential
-                secretKeyRef:
-                  name: crowdsec-wasm
-                  key: api-key
-            - name: CROWDSEC_APPSEC_KEY
-              valueFrom: *credential
----
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/gatewayclass_v1.json
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
@@ -83,8 +59,6 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: envoy-external
-  labels:
-    security.home.arpa/crowdsec: "true"
   annotations:
     external-dns.kubernetes.io/target: &hostname external.${SECRET_DOMAIN}
     gatus.home-operations.com/endpoint: |-
@@ -98,10 +72,6 @@ metadata:
 spec:
   gatewayClassName: envoy
   infrastructure:
-    parametersRef:
-      group: gateway.envoyproxy.io
-      kind: EnvoyProxy
-      name: crowdsec-wasm
     annotations:
       coredns.io/hostname: *hostname
       lbipam.cilium.io/ips: ${ENVOY_EXTERNAL_IP}
@@ -124,11 +94,13 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: envoy-external-probe
+  annotations:
+    external-dns.kubernetes.io/target: &probeHostname gatus-probe.${SECRET_DOMAIN}
 spec:
   gatewayClassName: envoy
   infrastructure:
     annotations:
-      coredns.io/hostname: gatus-probe.${SECRET_DOMAIN}
+      coredns.io/hostname: *probeHostname
       lbipam.cilium.io/ips: ${ENVOY_GATUS_PROBE_IP}
   listeners:
     - name: https
@@ -151,6 +123,7 @@ kind: Gateway
 metadata:
   name: envoy-internal
   annotations:
+    external-dns.kubernetes.io/target: &hostname internal.${SECRET_DOMAIN}
     gatus.home-operations.com/endpoint: |-
       group: internal
       guarded: true
@@ -161,7 +134,7 @@ spec:
   gatewayClassName: envoy
   infrastructure:
     annotations:
-      coredns.io/hostname: internal.${SECRET_DOMAIN}
+      coredns.io/hostname: *hostname
       lbipam.cilium.io/ips: ${ENVOY_INTERNAL_IP}
   listeners:
     - name: https
@@ -182,11 +155,19 @@ apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: envoy-internal-tls
+  annotations:
+    external-dns.kubernetes.io/target: &hostname-tls internal-tls.${SECRET_DOMAIN}
+    gatus.home-operations.com/endpoint: |-
+      group: internal
+      guarded: true
+      ui:
+        hide-hostname: true
+        hide-url: true
 spec:
   gatewayClassName: envoy
   infrastructure:
     annotations:
-      coredns.io/hostname: internal-tls.${SECRET_DOMAIN}
+      coredns.io/hostname: *hostname-tls
       lbipam.cilium.io/ips: ${ENVOY_INTERNAL_TLS_IP}
   listeners:
     - name: tls
@@ -238,17 +219,46 @@ spec:
   targetSelectors:
     - kind: Gateway
   tcpKeepalive: {}
+  tls:
+    alpnProtocols:
+      - h2
+      - http/1.1
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: crowdsec
+spec:
+  targetRefs:
+    # Internet-facing gateway only; internal LAN traffic skips the bouncer
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-external
+  extAuth:
+    # Bouncer/appsec outage must not 403 the whole gateway; crowdsec is defense-in-depth
+    failOpen: true
+    grpc:
+      backendRefs:
+        # name pinned via fullnameOverride in bouncers/envoy/helmrelease.yaml
+        - name: crowdsec-envoy-bouncer
+          namespace: security
+          port: 8080
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/httproute_v1.json
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: https-redirect
+  annotations:
+    external-dns.kubernetes.io/controller: none
 spec:
   parentRefs:
     - name: envoy-external
+      namespace: network
       sectionName: http
     - name: envoy-internal
+      namespace: network
       sectionName: http
   rules:
     - filters:
