@@ -3,6 +3,7 @@
 # headerForward sends the raw PAT as-is; no Copilot entitlement is needed despite the hostname.
 # Use a fine-grained PAT owned by Tanguille (contents, pull requests, issues: write; actions: read),
 # so writes stay on own repos. A classic public_repo PAT silently hides create_or_update_file and delete_file.
+# actions_run_trigger reruns need actions: write, which this set deliberately leaves out.
 ---
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: MCPServerEntry

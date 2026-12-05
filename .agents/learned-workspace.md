@@ -34,8 +34,9 @@ box has no `gh`/`GITHUB_TOKEN`, so there it is the only route.
   fallback it prints.
 - CI triage: `github_actions_list` (`list_workflow_runs`/`list_workflow_jobs`), `github_actions_get`
   (`get_workflow_run`), `github_get_job_logs` (`run_id` + `failed_only` + `return_content`),
-  `github_actions_run_trigger` (`rerun_failed_jobs`); the `actions` toolset comes from the entry's
-  `X-MCP-Toolsets` header. If `find_tool` lacks them, ssh-gh fallbacks (server = fish, NO heredocs; one-liners only):
+  `github_actions_run_trigger` (`rerun_failed_jobs`, needs Actions write; the gateway PAT is meant to
+  have read only, so rerun via `gh` below); the `actions` toolset comes from the entry's
+  `X-MCP-Toolsets` header. For reruns, or if `find_tool` lacks these tools, ssh-gh fallbacks (server = fish, NO heredocs; one-liners only):
   `gh run view <id> --repo Tanguille/cluster --log-failed` · `gh run rerun <id> --repo Tanguille/cluster --failed` · `gh run list --branch main --limit 1`.
 - Last resort (conflict resolution only): worktree commit → `git bundle` → `scp` to server → push
   from `~/cluster` (authed gh).
