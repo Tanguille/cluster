@@ -89,6 +89,20 @@ Live pod, clients blocked; QualityBench quick at the server default effort `high
 - i6r's single-stream BetterBench (82 tok/s) ran wholly in the card's slow 27 ms band; the prodshape run after it on the same pod decoded at 11.7 ms, as i8 does. Not re-measured in the fast band.
 - i6r costs 7 of 402 items on the quick tier (a tenth of each task, not a paired test); GSM8K (-6) and MBPP+ (-4) carry it.
 
+### qwen-4 scheduler trial (2026-12-06)
+
+Three settings from an outside review, each live for 30 minutes under the same load: a full QualityBench MMLU-Pro pass at 16 concurrent plus Hermes, on rkcth IQ4R-v4 at 800K, every arm restarted until the decode step was in the fast band (11.8-12.6 ms). Time to 950 of 1000 MMLU-Pro items and Hermes' median time to first token:
+
+| arm | 950 items | Hermes TTFT p50 (n) | snapshot `store_full` |
+| --- | --- | --- | --- |
+| defaults (`sched-policy: latency`, `busy-prefill-chunk: auto`, 32 slots) | 1679 s | 1.76 s (23) | 0 |
+| `sched-policy: throughput` | 1493 s | 2.62 s (11) | 0 |
+| throughput, 48 slots | 1649 s | 2.96 s (8) | 0 |
+| throughput, `busy-prefill-chunk: 512` | 1705 s | 4.27 s (25) | 0 |
+| all three | 1668 s | 2.98 s (9) | 0 |
+
+Kept the defaults. The two throughput arms that differ only in unused snapshot slots differ by 10%, so no arm is faster beyond noise. `throughput` admits the request with the least prefill left first, so the bench's short prompts went ahead of Hermes' turns, and a 512-token chunk cap slowed Hermes' prefill most. No arm filled 32 snapshot slots.
+
 ### qwen-4 snapshots (2026-12-05)
 
 A prefix hit on qwen-4 resumes only from a linear-state snapshot at or below it; with none, the cached attention blocks are recomputed too (`radiance:prefix_hit_cuts_total{reason="no_snapshot"}`). On 2.5.0 the host tier held ~160 sessions against 16 snapshot slots of 70.08 MiB (1.10 GiB pinned), 60 MiB of each the f32 GDN state.
