@@ -96,6 +96,46 @@ spec:
           labelSelector:
             matchLabels:
               app.kubernetes.io/name: *app
+
+    networkpolicies:
+      searxng-ingress:
+        type: cilium
+        forceRename: searxng-ingress-allowlist
+        description: Ingress only (kubelet probes, envoy-internal, ToolHive, review runners); egress stays open (searxng speaks QUIC/UDP 443 to engines).
+        endpointSelector:
+          matchLabels:
+            app.kubernetes.io/name: searxng
+        ingress:
+          # kubelet probes on :8080.
+          - fromEntities:
+              - host
+          - fromEndpoints:
+              # envoy-gateway stamps proxy pods with both this Gateway API label and
+              # gateway.envoyproxy.io/owning-gateway-name (the one the audit baseline
+              # used); same key as the vmcp-unified policy.
+              - matchLabels:
+                  io.kubernetes.pod.namespace: network
+                  gateway.networking.k8s.io/gateway-name: envoy-internal
+              # ToolHive searxng MCP backend (the proxy never talks to searxng itself).
+              - matchLabels:
+                  io.kubernetes.pod.namespace: ai
+                  app: searxng
+                  toolhive: "true"
+              # agent-pr-review search_url.
+              - matchLabels:
+                  io.kubernetes.pod.namespace: actions-runner-system
+                  app.kubernetes.io/name: review-runner
+                  app.kubernetes.io/component: runner
+            toPorts:
+              - ports:
+                  - port: "8080"
+                    protocol: TCP
+          # Rev-NAT'd DNS replies hit ingress; no toPorts, dest port is
+          # ephemeral not 53.
+          - fromEndpoints:
+              - matchLabels:
+                  io.kubernetes.pod.namespace: kube-system
+                  k8s-app: kube-dns
     service:
       app:
         ports:
