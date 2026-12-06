@@ -64,6 +64,12 @@ spec:
     type: anonymous
   groupRef:
     name: all
+
+  # Each Hermes profile sends its own X-Memini-Namespace; without this allowlist
+  # the vMCP edge strips it and every vMCP-routed memory call lands in memini's
+  # default namespace instead of the caller's (the pin memini.yaml drops).
+  passthroughHeaders:
+    - X-Memini-Namespace
   telemetryConfigRef:
     name: prometheus
   config:
