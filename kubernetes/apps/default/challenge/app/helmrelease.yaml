@@ -77,6 +77,23 @@ spec:
         parentRefs:
           - name: envoy-internal
             namespace: network
+      presentation:
+        hostnames:
+          - "presentation.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+        # The app image carries a one-file slide deck; every path on this host serves it, and slides are
+        # addressed by #fragment, which never reaches the server.
+        rules:
+          - filters:
+              - type: URLRewrite
+                urlRewrite:
+                  path:
+                    type: ReplaceFullPath
+                    replaceFullPath: /presentation.html
+            backendRefs:
+              - identifier: app
     persistence:
       data:
         existingClaim: challenge
