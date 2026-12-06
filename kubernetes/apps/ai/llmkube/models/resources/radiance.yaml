@@ -34,11 +34,11 @@ models:
       - default # The primary model: a request without a model field gets qwen-4.
     model: /models-qwen/e0cf7fb45cab399e/qwen4-35b-a3b-iq4r-v4-df2.rad
     prefix-cache-save: /prefix-cache/qwen-4.pcs
-    # One session up to 748K: the claim (27.90 GiB, measured) still lets qwen-4 reload beside a FileFlows or Jellyfin
-    # transcode; at 896K (29.22 GiB) it could not. i6r is 9.02 KiB a token against i8's 11.77; QualityBench quick
+    # One session up to 800K: the claim (28.31 GiB, measured) leaves ~1.9 GiB for a transcode while qwen-4 reloads;
+    # at 896K (29.22 GiB) a FileFlows transcode blocked the reload. i6r is 9.02 KiB a token against i8's 11.77; QualityBench quick
     # 342/402 against i8's 349 (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-kv-and-context-2026-12-04).
     kv-cache-dtype: i6r
-    max-model-len: 765952 # The fleet grants one full-length session's KV, so this also sizes the pool.
+    max-model-len: 819200 # The fleet grants one full-length session's KV, so this also sizes the pool.
     # Half the default 2048: the activation arena shrinks 0.87 GiB, ~95K more context; prefill at 32-64K ~15% slower.
     max-num-batched-tokens: 1024
     max-num-seqs: 16 # 12 gave +13% aggregate over 8 on prodshape (16-98K prompts), 0 preemptions; 16 untested under load.
