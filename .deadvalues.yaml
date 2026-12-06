@@ -16,5 +16,6 @@ ignore:
 
 flux:
   # cluster-secrets is SOPS-encrypted; charts that parse URLs fail on a literal ${SECRET_DOMAIN}.
+  # Use a placeholder distinct from chart examples such as miru.example.com.
   substitute:
-    SECRET_DOMAIN: example.com
+    SECRET_DOMAIN: cluster.example
