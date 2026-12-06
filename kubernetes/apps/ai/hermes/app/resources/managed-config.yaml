@@ -5,8 +5,8 @@ model:
   provider: custom
   base_url: http://agentgateway.ai.svc.cluster.local:4000/v1
   # qwen-4's max-model-len (radiance fleet config); compaction fires at the default 0.5 of it. Sessions past ~100K
-  # share qwen-4's 748K KV pool, so a few long ones push others' cache to the host tier.
-  context_length: 765952
+  # share qwen-4's 800K KV pool, so a few long ones push others' cache to the host tier.
+  context_length: 819200
   # Thinking plus answer. Qwen4's card allows far more for agentic work; 32K leaves high effort room to finish
   # without letting a thinking loop hold a slot for long.
   max_tokens: 32768
@@ -15,7 +15,7 @@ model:
 model_overrides:
   custom:
     qwen-4-auto:
-      context_window: 765952
+      context_window: 819200
 providers:
   custom:
     stale_timeout_seconds: 600
@@ -46,7 +46,7 @@ compression:
 auxiliary:
   compression:
     # The main model's window, not the 262144 the profiles still carry from Inkling and qwen-3.8.
-    context_length: 765952
+    context_length: 819200
     timeout: 600
   # qwen-4 reads images itself (tested); every profile pinned inkling-2-mini, which swapped the card to Inkling
   # for each image and back.
