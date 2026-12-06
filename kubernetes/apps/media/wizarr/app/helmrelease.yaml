@@ -46,6 +46,7 @@ spec:
                 memory: 500Mi
     # Started as root, the entrypoint only creates PUID 1000 and su-execs to it.
     defaultPodOptions:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000

@@ -12,6 +12,7 @@ spec:
 
   values:
     defaultPodOptions:
+      automountServiceAccountToken: false
       # Host network reaches Talos etcd on localhost:2379.
       hostNetwork: true
       securityContext:

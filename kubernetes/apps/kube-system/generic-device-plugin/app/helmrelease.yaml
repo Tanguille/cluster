@@ -11,6 +11,7 @@ spec:
     name: app-template
   values:
     defaultPodOptions:
+      automountServiceAccountToken: false
       priorityClassName: system-node-critical
 
     controllers:

@@ -58,6 +58,7 @@ spec:
                 cpu: 100m
                 memory: 128Mi
     defaultPodOptions:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534

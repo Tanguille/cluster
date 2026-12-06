@@ -83,6 +83,7 @@ spec:
                 cpu: 500m
                 memory: 1Gi
     defaultPodOptions:
+      automountServiceAccountToken: false
       priorityClassName: homelab-critical
       labels:
         egress.home.arpa/dragonfly: allow

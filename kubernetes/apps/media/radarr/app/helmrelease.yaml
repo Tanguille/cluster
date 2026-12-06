@@ -78,6 +78,7 @@ spec:
               capabilities: { drop: ["ALL"] }
 
     defaultPodOptions:
+      automountServiceAccountToken: false
       labels:
         egress.home.arpa/postgres: allow
       securityContext:

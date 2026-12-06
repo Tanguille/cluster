@@ -79,6 +79,7 @@ spec:
                 memory: 1Gi
 
     defaultPodOptions:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 568

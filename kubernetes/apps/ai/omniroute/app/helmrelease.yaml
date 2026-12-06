@@ -54,6 +54,7 @@ spec:
                 cpu: 2
                 memory: 3Gi
     defaultPodOptions:
+      automountServiceAccountToken: false
       runtimeClassName: gvisor
       priorityClassName: homelab-important
       securityContext:

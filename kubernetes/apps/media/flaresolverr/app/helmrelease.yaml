@@ -11,6 +11,8 @@ spec:
     name: app-template
 
   values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
     controllers:
       flaresolverr:
         strategy: RollingUpdate
