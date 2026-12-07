@@ -14,8 +14,13 @@ spec:
   interval: 30m
   values:
     existingSecret: miru-secret
-    persistence:
-      existingClaim: *app
+    database:
+      engine: postgres
+      postgres:
+        url: jdbc:postgresql://pgbouncer-session.database.svc.cluster.local:5432/miru?sslmode=require
+        user: miru
+    podLabels:
+      egress.home.arpa/postgres: allow
     server:
       trustProxyHeaders: true
     auth:
