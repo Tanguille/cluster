@@ -10,7 +10,7 @@ from prodshape import WORDS, post
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("port", type=int)
 parser.add_argument("words", type=int)
-parser.add_argument("--model", default="qwen-3.8")
+parser.add_argument("--model", default="qwen-4")
 parser.add_argument("--chat-needles", action="store_true")
 args = parser.parse_args()
 base = f"http://127.0.0.1:{args.port}"

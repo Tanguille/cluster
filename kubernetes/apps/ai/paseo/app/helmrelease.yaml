@@ -13,8 +13,6 @@ spec:
     defaultPodOptions:
       priorityClassName: homelab-important
       runtimeClassName: gvisor
-      nodeSelector:
-        kubernetes.io/arch: amd64
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
@@ -31,7 +29,7 @@ spec:
           app:
             image:
               repository: ghcr.io/joryirving/paseo
-              tag: 0.18.1@sha256:2e8a6ca79b7ebb047d8171080a049537b1d9052b8a9f28519161d65be3610ad1
+              tag: 0.20.1@sha256:e1090c09d66fb2c7370fa33899c7b9e0d796d4775510f944be6c9bea0c0e4847
             # Skips the image's paseo-start CMD, which requires LiteLLM and overwrites config.json on every start.
             command:
               - /usr/bin/tini

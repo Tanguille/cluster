@@ -10,7 +10,7 @@ spec:
     spec:
       interval: 1h
       ref:
-        tag: 0.0.127
+        tag: 0.0.132
       url: oci://ghcr.io/home-operations/charts/kritika
   interval: 30m
   values:
@@ -64,6 +64,18 @@ spec:
       egressPorts:
         - 443
         - 4000
+      # Our Forgejo via envoy-internal: socket LB rewrites 443 to the envoy pods' 10443.
+      extraEgress:
+        - to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: network
+              podSelector:
+                matchLabels:
+                  gateway.networking.k8s.io/gateway-name: envoy-internal
+          ports:
+            - port: 10443
+              protocol: TCP
       # Instance pods only, not poolers: the server connects to the primary directly.
       postgres:
         namespace: database
@@ -98,6 +110,16 @@ spec:
           secretKeyRef:
             name: kritika-secret
             key: github-webhook-secret
+      FORGEJO_PRIVATE_KEY:
+        valueFrom:
+          secretKeyRef:
+            name: kritika-secret
+            key: forgejo-private-key
+      FORGEJO_WEBHOOK_SECRET:
+        valueFrom:
+          secretKeyRef:
+            name: kritika-secret
+            key: forgejo-webhook-secret
       ADMIN_PASSWORD:
         valueFrom:
           secretKeyRef:
@@ -116,6 +138,16 @@ spec:
           clientId: Iv23liEpcPGN5z8KRBta
           privateKey: { env: GITHUB_APP_PRIVATE_KEY }
           webhookSecret: { env: GITHUB_APP_WEBHOOK_SECRET }
+      # Bot user `kritika` on our Forgejo; tokens are short-lived JWTs signed with privateKey.
+      forgejo:
+        home:
+          host: forgejo.${SECRET_DOMAIN}
+          accounts: [VIctory]
+          # The bot's authorized integrations (read-only one for runner pods).
+          audience: u:3:f0f7f74a-ff41-4207-b7f0-c41a8460e675
+          runnerAudience: u:3:c76d8544-dd33-4c18-a714-c2424d44e8fc
+          privateKey: { env: FORGEJO_PRIVATE_KEY }
+          webhookSecret: { env: FORGEJO_WEBHOOK_SECRET }
       providers:
         llm: &llm
           type: openai
@@ -149,12 +181,13 @@ spec:
           concurrency: 3
       review:
         model: llm/omniroute
-        # The only inkling fallback: agentgateway's omniroute backend has a single group (ai/agentgateway/app/models/omniroute.yaml).
-        fallback: local/inkling-2-mini-auto
+        # The only local fallback: agentgateway's omniroute backend has a single group (ai/agentgateway/app/models/omniroute.yaml).
+        fallback: local/qwen-4-auto
         # Every finding carries a suggested fix; repositories cannot lift it.
         fixes: true
-        # A clean review approves the head; a later finding withdraws it.
-        approve: true
+        # Approves only a head with no open finding (p2, the default, lets P2s through); a later finding withdraws it.
+        approve:
+          findings: none
       agent:
         parts: 16
         steps: 100
@@ -212,7 +245,7 @@ spec:
             - expr: pr.headRef.startsWith("renovate/") && pr.headRef.endsWith("radiance")
           rule: >-
             radiance engine bump on the gfx1201 card. Production runs our own
-            build (image in kubernetes/apps/ai/llmkube/models/inkling2-mini.yaml),
+            build (image in kubernetes/apps/ai/llmkube/models/radiance.yaml),
             so a Renovate radiance PR moves only the GrafanaDashboard URL: judge
             the release for when that build rebases on it. One process serves
             the fleet in
@@ -266,6 +299,9 @@ spec:
           backup-restore:
             paths: ["**/backup*", "**/restore*", "**/kopia*"]
             load: false
+          kritika-tuning:
+            paths: [".kritika.yaml", "kubernetes/apps/kritika/**"]
+            load: false
       # Benchmark output the default globs miss.
       ignore:
         - "**/*.out"
@@ -287,10 +323,13 @@ spec:
       # Read-only public hosts runners were refused ("egress refused" in VictoriaLogs).
       # github.com and api.github.com are implicit. CONNECT tunnels carry any method, so add no host that takes
       # uploads from self-registered accounts (npm, public forges); the self-hosted forges below are trusted.
+      # Nor a proxy that fetches an origin named in the request (proxy.golang.org): the path carries data out.
+      # Use *. only where every subdomain is operator-run and read-only; it does not match the apex.
       egress:
         allow:
           # GitHub content hosts: source archives, registry and release assets, Actions results, Pages docs.
           - "*.githubusercontent.com"
+          - redirect.github.com
           - codeload.github.com
           - "*.github.io"
           # GHCR registry endpoint (blobs come from pkg-containers.githubusercontent.com).
@@ -309,6 +348,7 @@ spec:
           - gcr.io
           - mirror.gcr.io
           - nvcr.io
+          - layers.nvcr.io
           # Never *.blob.core.windows.net (gsoci and Actions log blobs): anyone can register a storage account there.
           - gsoci.azurecr.io
           # Self-hosted forges of home-operations community members.
@@ -317,6 +357,8 @@ spec:
           - git.enoent.fr
           - "*.erwanleboucher.dev"
           - docker.dragonflydb.io
+          # Our Forgejo resolves to the envoy-internal LB address, which the gateway refuses as private otherwise.
+          - ${ENVOY_INTERNAL_IP}
           - mcr.microsoft.com
           - "*.data.mcr.microsoft.com"
           # Package indexes and downloads.
@@ -324,8 +366,13 @@ spec:
           - static.crates.io
           - index.crates.io
           - get.helm.sh
+          - dl.k8s.io
+          - mise.jdx.dev
+          - nodejs.org
+          - apt.postgresql.org
           # Historical review documentation and source hosts.
           - codeberg.org
+          - raw.codeberg.org
           # fileflows.com/docs/versions is the only changelog for revenz/fileflows (no public repo).
           - fileflows.com
           - grafana.com
@@ -345,6 +392,29 @@ spec:
           - shadcn-svelte.com
           - "*.shadcn-svelte.com"
           - api.flathub.com
+          # Project docs, schemas, advisories and chart hosts.
+          - docs.github.com
+          - docs.rs
+          - rustsec.org
+          - fluxcd.io
+          - schemas.fluxoperator.dev
+          - kubernetes.io
+          - www.talos.dev
+          - docs.cilium.io
+          - docs.victoriametrics.com
+          - vector.dev
+          - recyclarr.dev
+          - forgejo.org
+          - docs.gitea.com
+          - www.debian.org
+          - security-tracker.debian.org
+          - docs.zizmor.sh
+          - docs.deepsource.com
+          - kritika.home-operations.com
+          - kubesearch.dev
+          - beta.kubesearch.dev
+          - helm.plane.so
+          - artifacts.plane.so
       # Local admin until GitHub or OIDC is set up.
       auth:
         admin:

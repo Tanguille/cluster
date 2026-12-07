@@ -30,11 +30,19 @@ spec:
               - |
                 name: dri
                 groups:
-                  # vllm, jellyfin, fileflows and drm-exporter hold 4; the 5th is spare
+                  # radiance, jellyfin, fileflows and drm-exporter hold 4; the 5th is spare
                   - count: 5
                     paths:
                       - path: /dev/dri
                       - path: /dev/kfd
+              - --device
+              - |
+                name: kvm
+                groups:
+                  # forgejo-runner Windows test jobs (capacity 3) + the golden image rebuild
+                  - count: 4
+                    paths:
+                      - path: /dev/kvm
             securityContext:
               privileged: true
             resources:

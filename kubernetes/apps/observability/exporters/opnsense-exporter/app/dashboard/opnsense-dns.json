@@ -34,7 +34,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opnsense_unbound_stat{name=\"total.num.queries_discard_timeout\"}[$__rate_interval])) / sum(rate(opnsense_unbound_stat{name=\"total.num.queries\"}[$__rate_interval]))",
+          "expr": "sum(rate(opnsense_unbound_dns_queries_discard_timeout_total[$__rate_interval])) / sum(rate(opnsense_unbound_dns_queries_total[$__rate_interval]))",
           "legendFormat": "dropped"
         }
       ],
@@ -59,7 +59,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "Recursion time",
-      "description": "Time Unbound waits on the Cloudflare DoT upstream for names not in cache.",
+      "description": "Time Unbound takes to recurse from the root servers for names not in cache.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -77,7 +77,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "opnsense_unbound_stat{name=\"total.recursion.time.avg\"}",
+          "expr": "max(opnsense_unbound_dns_recursion_time_avg_seconds)",
           "legendFormat": "average"
         },
         {
@@ -86,7 +86,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "opnsense_unbound_stat{name=\"total.recursion.time.median\"}",
+          "expr": "max(opnsense_unbound_dns_recursion_time_median_seconds)",
           "legendFormat": "median"
         }
       ],
@@ -129,7 +129,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opnsense_unbound_stat{name=\"total.num.cachehits\"}[$__rate_interval])) / sum(rate(opnsense_unbound_stat{name=\"total.num.queries\"}[$__rate_interval]))",
+          "expr": "sum(rate(opnsense_unbound_dns_cache_hits_total[$__rate_interval])) / sum(rate(opnsense_unbound_dns_queries_total[$__rate_interval]))",
           "legendFormat": "hits"
         },
         {
@@ -138,7 +138,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opnsense_unbound_stat{name=\"num.answer.rcode.SERVFAIL\"}[$__rate_interval])) / sum(rate(opnsense_unbound_stat{name=\"total.num.queries\"}[$__rate_interval]))",
+          "expr": "sum(rate(opnsense_unbound_dns_answer_rcodes_total{rcode=\"SERVFAIL\"}[$__rate_interval])) / sum(rate(opnsense_unbound_dns_queries_total[$__rate_interval]))",
           "legendFormat": "SERVFAIL"
         }
       ],
@@ -181,7 +181,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opnsense_unbound_stat{name=\"total.num.queries\"}[$__rate_interval]))",
+          "expr": "sum(rate(opnsense_unbound_dns_queries_total[$__rate_interval]))",
           "legendFormat": "total"
         },
         {
@@ -190,7 +190,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(opnsense_unbound_stat{name=\"num.query.tcp\"}[$__rate_interval]))",
+          "expr": "sum(rate(opnsense_unbound_dns_queries_tcp_total[$__rate_interval]))",
           "legendFormat": "tcp"
         }
       ],
@@ -233,7 +233,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "opnsense_unbound_stat{name=\"mem.cache.rrset\"}",
+          "expr": "max(opnsense_unbound_dns_memory_caches_bytes{cache=\"rrset\"})",
           "legendFormat": "rrset"
         },
         {
@@ -242,7 +242,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "opnsense_unbound_stat{name=\"mem.cache.message\"}",
+          "expr": "max(opnsense_unbound_dns_memory_caches_bytes{cache=\"message\"})",
           "legendFormat": "message"
         }
       ],

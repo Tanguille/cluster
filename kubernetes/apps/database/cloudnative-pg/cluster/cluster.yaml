@@ -7,7 +7,7 @@ metadata:
   annotations:
     cnpg.io/skipEmptyWalArchiveCheck: enabled
 spec:
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:6f17393bf934a41fec47439306a17e087c5c2f419ddd5bf4b8dc0241da4bceb0
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:1bc76135bc5d85412cac6b921aa18999a65fc95ffb5e7232b4c60046c94f52ff
   instances: 3
   primaryUpdateMethod: switchover
   # Hostpath PVs pin each instance; a preempted one never returns and deadlocks drains.
@@ -96,6 +96,10 @@ spec:
         login: true
         passwordSecret:
           name: mealie-db
+      - name: miru
+        login: true
+        passwordSecret:
+          name: miru-db
       - name: tracearr
         login: true
         passwordSecret:
@@ -147,6 +151,7 @@ spec:
       effective_io_concurrency: "200"
       maintenance_io_concurrency: "200"
       # ~5,400 distinct statements tracked; the 5000 default would evict.
+      # Any pg_stat_statements.* parameter makes CNPG preload the library and create the extension.
       pg_stat_statements.max: "7500"
       # pg_stat_io and pg_stat_wal timings were 0, so IO and fsync stalls were invisible.
       track_io_timing: "on"
@@ -158,7 +163,6 @@ spec:
       max_locks_per_transaction: "256"
     shared_preload_libraries:
       - "vchord.so"
-      - "pg_stat_statements"
       - "timescaledb"
     # pgvector is bundled in the image; a mounted copy would be shadowed ($system leads extension_control_path).
     extensions:
@@ -174,8 +178,7 @@ spec:
       # Community TSL build from docker/timescaledb: the Apache-2.0 edition lacks the continuous aggregates and compression tracearr needs.
       - name: timescaledb
         image:
-          # Move to a PG19 build before merge; Timescale has not published one yet.
-          reference: ghcr.io/tanguille/timescaledb:2.32.1-18-trixie
+          reference: ghcr.io/tanguille/timescaledb:2.32.2-18-trixie
   resources:
     requests:
       cpu: 500m

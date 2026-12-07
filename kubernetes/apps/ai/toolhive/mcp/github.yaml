@@ -1,6 +1,9 @@
 # Hosted server, not the self-run container: its http mode has no server-side token path (#4220)
 # and stdio dies on vMCP's repeated `initialize` health check (#5890, closed upstream, stdio stays off).
 # headerForward sends the raw PAT as-is; no Copilot entitlement is needed despite the hostname.
+# Use a fine-grained PAT owned by Tanguille (contents, pull requests, issues: write; actions: read),
+# so writes stay on own repos. A classic public_repo PAT silently hides create_or_update_file and delete_file.
+# actions_run_trigger reruns need actions: write, which this set deliberately leaves out.
 ---
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: MCPServerEntry
@@ -78,6 +81,7 @@ spec:
     - projects_list
     - pull_request_read
     - pull_request_review_write
+    - push_files
     - repository_ruleset_read
     - search_code
     - search_issues

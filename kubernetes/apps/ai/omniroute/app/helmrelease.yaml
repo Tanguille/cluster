@@ -22,7 +22,7 @@ spec:
           app:
             image:
               repository: diegosouzapw/omniroute
-              tag: 3.8.54@sha256:2c4c755a54f8ce5341bc1856580b71f47a0f16a9afab4a55f84d540810631f68
+              tag: 3.8.55@sha256:b0cd40ffb2e86e392191585ee06674bf9cbe51b92069b273b00395e75c04ab4d
             env:
               TZ: ${TIMEZONE}
               REQUIRE_API_KEY: "false"
@@ -33,6 +33,8 @@ spec:
               STREAM_READINESS_MAX_TIMEOUT_MS: "60000"
               # Default 10000 files of up to 512 KB each can outgrow the 4Gi volume; 4000 tops out at 2 GiB.
               CALL_LOG_MAX_ENTRIES: "4000"
+              # Re-probes a quota lock older than a day with one 16-token request a day, so a falsely locked model (Gemini, HMS) returns early.
+              QUOTA_DAILY_REVALIDATION: "true"
               # envoy-internal terminates TLS at the gateway.
               AUTH_COOKIE_SECURE: "true"
             envFrom:
@@ -51,9 +53,10 @@ spec:
                 cpu: 100m
                 memory: 512Mi
               limits:
-                cpu: 1000m
+                cpu: 2
                 memory: 3Gi
     defaultPodOptions:
+      runtimeClassName: gvisor
       priorityClassName: homelab-important
       securityContext:
         runAsNonRoot: true

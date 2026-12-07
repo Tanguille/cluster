@@ -17,7 +17,7 @@ spec:
           app:
             image:
               repository: ghcr.io/tanguille/rsume
-              tag: 0.1.618@sha256:f3d126788a2c9d142af0c72ace5ac3e55a27df235b5b9a7d51e5704c143b4b5c
+              tag: 0.1.642@sha256:2b3adf5dab1f0252afdd6d4da18d96c21e5e82a6452a2c2dc5db7999f2d83ee6
             env:
               SITE_URL: https://${SECRET_DOMAIN}
               CONTACT_EMAIL: ${SECRET_CONTACT_EMAIL}
@@ -66,7 +66,9 @@ spec:
             headers:
               Host: ${SECRET_DOMAIN}
         hostnames:
-          - "${SECRET_DOMAIN}"
+          # A bare secret renders null wherever cluster-secrets is absent (Konflate has no supply
+          # file); the default only applies there, Flux always has the real value.
+          - "${SECRET_DOMAIN:=example.invalid}"
         parentRefs:
           - name: envoy-internal
             namespace: network

@@ -31,7 +31,7 @@ hard-linked into `.truenas_s3`. The service is
 **Offsite:** TrueNAS cloud sync task `2` pushes `s3data` to `kopiur/` in the R2 bucket
 `volsync` nightly at 02:30. Task `1` still mirrors `VolsyncKopia` to the bucket root and
 carries `exclude: /kopiur/**`; without it, its `SYNC` deletes that folder. The restore from
-R2 is recorded in [Results](#results-2026-11-06).
+R2 is recorded in [Restore verification](#restore-verification-2026-11-06).
 
 Both tasks are `SYNC`, so deletions propagate. The S3 key can delete every object in the
 bucket, so both also carry
@@ -77,37 +77,7 @@ a PVC recreated before then comes up **empty**.
 starts empty keeps reporting 0 and trips `KopiurRepoEmpty` even with data in it. Request a
 scan with the `kopiur.home-operations.com/catalog-scan-requested-at` annotation.
 
-## Results (2026-11-06)
-
-Incrementals, seconds in kopia. NFS is the hourly median (28 or 29 runs per app); S3 is one
-run of all four at the cap. Wall clock is mostly CSI staging and pod start.
-
-| App | NFS | S3 |
-| --- | --- | --- |
-| jellyfin | 7 | 8 |
-| nextcloud | 3 | 2 |
-| hermes | 9 | 9 |
-| omniroute | 3 | 2 |
-
-| Measure | First S3 run, all 25 apps | S3 incremental, four largest |
-| --- | --- | --- |
-| Duration | 265 s at the cap of 4 | 113 s |
-| TrueNAS disk writes (`sda`+`sdb`, both mirror sides) | 29.6 GB | 185 MB |
-| TrueNAS disk reads | 165 MB | 94 MB |
-| Disk busy, average and peak | 49%, 85% | 3%, 6% |
-| TrueNAS CPU | 45% | 24% |
-
-- Repository size: 15.6G on disk for about 29 GB of source data.
-- `s3d`: 69 MiB peak memory, about 40 s of CPU for the first run.
-- Mover peak memory: 856 MiB (jellyfin) and 748 MiB (nextcloud) on the first run, against a
-  1,012 MiB peak for the large NFS movers over the prior three days. S3 incrementals finished
-  too fast to sample.
-- **Not comparable:** the only NFS runs at equal concurrency overlapped the R2 sync, so NFS
-  disk load was not measured cleanly, and no cold NFS initial run exists. The first S3 run
-  was also not fully cold: some apps had already taken a scheduled S3 run.
-
-So incrementals run at the same speed. S3 removes the NFS mounts and the uid 568 repository
-permissions from movers, and adds a key, a LAN egress label and an experimental service.
+## Restore verification (2026-11-06)
 
 Restores into isolated PVCs matched the exact snapshot, compared with `diff -r` against an
 independent `kopia restore`: nextcloud (78,999 files, `33:33`) after full verification, and

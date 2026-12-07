@@ -19,8 +19,8 @@ metadata:
   name: inkling2-mini
 spec:
   # Upstream's prebuilt radiance container (IQR-V4 experts, DFlash2 drafter, vision tower), not a checkpoint:
-  # nothing to convert. radiance 2.3.0 serves Inkling only from this layout. Move the revision and the image
-  # together, then the cache dir in resources/radiance.yaml (sha256 of this source, first 16 hex).
+  # nothing to convert. Our 2.4.1-based radiance build serves Inkling only from this layout. Move the revision
+  # and the image (radiance.yaml) together, then the cache dir in resources/radiance.yaml (sha256 of this source, first 16 hex).
   source: hf://StillDeadcode/inkling-2-mini-iq4r-v4@e1eca628d2c9b855d82e0e402a0f1e2d1c54f49e
   format: custom
   quantization: IQR-V4
@@ -35,101 +35,3 @@ spec:
       vendor: amd
       runtime: rocm
       resourceName: squat.ai/dri
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/inferenceservice_v1alpha1.json
-apiVersion: inference.llmkube.dev/v1alpha1
-kind: InferenceService
-metadata:
-  name: inkling2-mini
-spec:
-  modelRef: inkling2-mini
-  # radiance in the vllm runtime's own-launcher mode (command set): the ModelRouter maps only llamacpp and vllm.
-  runtime: vllm
-  # radiance 2.x takes only --config, so its flags live in resources/radiance.yaml. The ModelRouter still
-  # needs --served-model-name in extraArgs, which the shell ignores.
-  command: [sh]
-  args:
-    - -c
-    - exec radiance --config /etc/radiance/config.yaml
-    - radiance
-  # Upstream 2.3.0 plus our PR #613 until it merges (docs/llm-hosting/inkling2-mini-2026-11.md). After a bump the owner runs
-  # from docs/llm-hosting: python3 bench/qualitygate.py needle --model inkling-2-mini --chat-needles (and qwen-3.8)
-  # and prodshape.py --levels 8 (0 preemptions). The card holds one engine, so a bench means stopping production.
-  image: ghcr.io/tanguille/radiance:attnrel-2c0ca6ea@sha256:7bec50bae24b09e3df677456ed24af09f376ea5a652802ed19d82efea1e34422
-  # Variant 2 of the relative-attention kernel (reads K and V straight from memory). Unset, the build runs the older
-  # kernel: same output, ~12% slower at 8 sessions.
-  # COMPACT_MIN=1 lets one or two sessions' long verifies take the compact band too (default: 4 sessions and up).
-  env:
-    - name: RADIANCE_REL_VARIANT
-      value: "2"
-    - name: RADIANCE_REL_COMPACT_MIN
-      value: "1"
-  # Roll only when vllm:num_requests_running is 0, else after 15 min.
-  rolloutPolicy:
-    waitForIdle: true
-    idleTimeoutSeconds: 900
-  modelCache:
-    claimName: inkling2-mini-model-cache
-  extraArgs:
-    # Must equal the models key in resources/radiance.yaml and the displayName in agentgateway/app/models.yaml:
-    # the router checks only this one, and a drift fails every request at runtime.
-    - --served-model-name=inkling-2-mini
-  extraVolumes:
-    - name: radiance-config
-      configMap:
-        name: radiance-config
-    # qwen-3.8, the fleet's other model: its prefetched .rad (qwen38-27b.yaml) and chat template.
-    - name: qwen38-27b
-      persistentVolumeClaim:
-        claimName: qwen38-27b-model-cache
-        readOnly: true
-    - name: qwen38-sharp-chat-template
-      configMap:
-        name: qwen38-sharp-chat-template
-  extraVolumeMounts:
-    - name: radiance-config
-      mountPath: /etc/radiance/config.yaml
-      subPath: config.yaml
-      readOnly: true
-    - name: qwen38-27b
-      mountPath: /models-qwen
-      readOnly: true
-    - name: qwen38-sharp-chat-template
-      mountPath: /chat-templates/chat_template.jinja
-      subPath: chat_template.jinja
-      readOnly: true
-  nodeSelector:
-    amd.com/gpu: "true"
-  podSecurityContext:
-    runAsUser: 0
-    runAsGroup: 0
-    supplementalGroups: [44, 226]
-    # The engine needs io_uring and NUMA binding.
-    seccompProfile:
-      type: Unconfined
-  resources:
-    cpu: "2"
-    # Engine log pins 16.00 tier + 7.8 checkpoints + 1.03 host pool GiB (25.0 in all); qwen-3.8 pinned 26.4 GiB on 1.17. Only one of
-    # the two is loaded at a time (park ram: never in the radiance config).
-    memory: 26Gi
-    # The engine warns when it pins over 80% of the limit. A ceiling, not a reservation: 64Gi would pass
-    # control-1's 59 GiB allocatable.
-    memoryLimit: 48Gi
-  endpoint:
-    port: 8000
-  probeOverrides:
-    # /health is the process: 200 once it listens, whichever model is loaded. The fleet's stuck-exit (60 s) ends a wedged
-    # one; LLMEngineStalled pages.
-    liveness:
-      httpGet:
-        path: /health
-        port: 8000
-      periodSeconds: 30
-      timeoutSeconds: 10
-      failureThreshold: 10
-    readiness:
-      tcpSocket:
-        port: 8000
-      periodSeconds: 30
-      timeoutSeconds: 5
-      failureThreshold: 6

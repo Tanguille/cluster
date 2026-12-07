@@ -24,7 +24,7 @@ spec:
           app:
             image:
               repository: ghcr.io/sethforprivacy/simple-monerod
-              tag: v0.18.5.4@sha256:1d48b2b2fb22e7dff04f97132495bdc7b83608faffd3b2c213a09d72a4f7f99c
+              tag: v0.18.5.5@sha256:d3df60a619aa627302568305f201fbcc615b624d3493bf7333c461d525383a78
             securityContext:
               allowPrivilegeEscalation: false
               capabilities:
@@ -42,6 +42,8 @@ spec:
               - "--enable-dns-blocklist"
               - "--out-peers=32"
               - "--in-peers=64"
+              - "--add-priority-node=p2pmd.xmrvsbeast.com:18080"
+              - "--add-priority-node=nodes.hashvault.pro:18080"
               - "--prune-blockchain"
               - "--sync-pruned-blocks"
             resources:

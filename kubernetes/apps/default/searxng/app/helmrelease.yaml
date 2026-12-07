@@ -15,6 +15,16 @@ spec:
       app:
         replicas: 2
         strategy: RollingUpdate
+        rollingUpdate:
+          # Recycle in place: scale down one old pod (freeing its 1Gi memory
+          # limit and its topology-spread slot) BEFORE scaling up the
+          # replacement. maxSurge: 0 avoids a transient 3rd pod, which cannot
+          # be placed under DoNotSchedule spread + control-2 memory pressure
+          # (see #5325). This un-stalls the RetriesExceeded upgrade that wiped
+          # searxng on 2026-09-30. PDB minAvailable:1 is respected (we never
+          # drop below 1 ready pod).
+          maxSurge: 0
+          maxUnavailable: 1
         podDisruptionBudget:
           minAvailable: 1
         annotations:
@@ -23,7 +33,7 @@ spec:
           app:
             image:
               repository: ghcr.io/searxng/searxng
-              tag: 2026.11.28-b98615a25@sha256:d0edba384795ee51c3a11dec32561ae42efbff62c7a05713184931f5a161e71c
+              tag: 2026.12.6-fb4f59582@sha256:64f0f6704d451030105159e37ed0fc68facbdddfd94bed09efefaf63ea99353a
             env:
               SEARXNG_BASE_URL: https://search.${SECRET_DOMAIN}
               DRAGONFLY_PASSWORD:

@@ -1,0 +1,185 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forgejo-runner
+spec:
+  chart:
+    kind: OCIRepository
+    spec:
+      url: oci://git.erwanleboucher.dev/eleboucher/charts/forgejo-runner
+      ref:
+        tag: 13.3.1
+  interval: 1h
+  values:
+    forgejo:
+      url: http://forgejo.default.svc.cluster.local:3000
+      existingSecret: forgejo-runner-secret
+    image:
+      repository: data.forgejo.org/forgejo/runner
+      tag: 13.3.0@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015
+    plugin:
+      image:
+        repository: git.erwanleboucher.dev/eleboucher/runner-k8s-plugin
+        # Moves with the chart version.
+        tag: 13.3.1@sha256:efb3dedcdd60ce99243dd3d560bf1fad2a06bb1f27a689feb9a220b84e3497e2
+      # The chart default of 128Mi OOMKills the sidecar at capacity 3.
+      resources:
+        requests:
+          memory: 64Mi
+        limits:
+          memory: 512Mi
+    podLabels:
+      # The plugin creates job pods through the API server.
+      egress.home.arpa/kube-apiserver: allow
+    runnerConfig: |
+      cache:
+        enabled: true
+        external_server: http://forgejo-cache.forgejo-runner.svc.cluster.local:4000/
+        secret_url: file:/etc/forgejo-runner-secret/cache-secret
+        proxy_port: 8089
+      container:
+        docker_host: "-"
+        workdir_parent: shared/workdir
+      host:
+        workdir_parent: /data/act
+      log:
+        level: info
+      plugins:
+        k8s:
+          address: "unix:///plugin/forgejo-runner-k8s.sock"
+          options:
+            namespace: forgejo-runner
+            # Jobs that don't fit a node wait Pending instead of failing.
+            poll_timeout: 1h
+            # Service containers carry no resources of their own.
+            resources: |
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+      runner:
+        capacity: 3
+        labels:
+          - ubuntu-latest:k8s:///config/podspec-default.yaml
+          - default:k8s:///config/podspec-default.yaml
+          - rust:k8s:///config/podspec-rust.yaml
+          - victory-windows:k8s:///config/podspec-windows.yaml
+        timeout: 3h
+        shutdown_timeout: 3m
+    podSpecs:
+      podspec-default.yaml: |
+        # Root in a job is nobody on the node.
+        hostUsers: false
+        automountServiceAccountToken: false
+        priorityClassName: homelab-optional
+        containers:
+          - name: main
+            image: ghcr.io/bjw-s-labs/forgejo-runner:ubuntu-26.04@sha256:3599d29c03cc2e3e2eecba11534d7f173b70c102a7786ad8002ade8fb3b6eed7
+            imagePullPolicy: IfNotPresent
+            env:
+              - name: DEBIAN_FRONTEND
+                value: noninteractive
+              # tar as root restores owners, and ids above 65535 do not exist in the pod.
+              - name: TAR_OPTIONS
+                value: --no-same-owner
+            resources:
+              requests:
+                cpu: 500m
+                memory: 512Mi
+              limits:
+                memory: 4Gi
+        restartPolicy: Never
+      podspec-rust.yaml: |
+        hostUsers: false
+        automountServiceAccountToken: false
+        priorityClassName: homelab-optional
+        # 3 jobs request 12Gi; only control-1 has that free, and a burst to 8Gi
+        # would push control-2 or control-3 into OOM.
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values: [control-1]
+        containers:
+          - name: main
+            image: ghcr.io/bjw-s-labs/forgejo-runner:ubuntu-26.04@sha256:3599d29c03cc2e3e2eecba11534d7f173b70c102a7786ad8002ade8fb3b6eed7
+            imagePullPolicy: IfNotPresent
+            env:
+              - name: DEBIAN_FRONTEND
+                value: noninteractive
+              - name: TAR_OPTIONS
+                value: --no-same-owner
+              # Bounds rustc/linker parallelism, and with it the memory peak.
+              - name: CARGO_BUILD_JOBS
+                value: "4"
+              # Incremental artifacts bloat the cache, and CI builds from clean.
+              - name: CARGO_INCREMENTAL
+                value: "0"
+            resources:
+              requests:
+                cpu: "2"
+                memory: 4Gi
+                ephemeral-storage: 20Gi
+              limits:
+                memory: 8Gi
+        # Replaces the plugin's 10Gi shared volume: checkout plus target/ live here.
+        volumes:
+          - name: shared
+            emptyDir:
+              sizeLimit: 30Gi
+        restartPolicy: Never
+      podspec-windows.yaml: |
+        # Windows-only Rust tests: cross-compile with cargo xwin, then `win-test` boots a throwaway
+        # Windows Server Core VM from the golden image (docs/forgejo.md, Windows tests).
+        hostUsers: false
+        automountServiceAccountToken: false
+        priorityClassName: homelab-optional
+        # KVM and the golden PVC (RWO) are only on control-1.
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values: [control-1]
+        containers:
+          - name: main
+            image: ghcr.io/tanguille/forgejo-windows-ci:0.24.2@sha256:7bb3ec0fdaf95423e0ef6d369643af5c98516d90852db31d76276cc4995cc4e5
+            imagePullPolicy: IfNotPresent
+            env:
+              - name: TAR_OPTIONS
+                value: --no-same-owner
+              - name: CARGO_BUILD_JOBS
+                value: "4"
+              - name: CARGO_INCREMENTAL
+                value: "0"
+            # Same budget as rust: the build peaks first, then the 1 GiB VM runs alone.
+            resources:
+              requests:
+                cpu: "2"
+                memory: 4Gi
+                ephemeral-storage: 20Gi
+              limits:
+                memory: 8Gi
+                squat.ai/kvm: 1
+            volumeMounts:
+              - name: golden
+                mountPath: /golden
+                readOnly: true
+        volumes:
+          # Checkout, target/ and the VM's -snapshot overlay.
+          - name: shared
+            emptyDir:
+              sizeLimit: 30Gi
+          - name: golden
+            persistentVolumeClaim:
+              claimName: forgejo-windows-golden
+              readOnly: true
+        restartPolicy: Never

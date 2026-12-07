@@ -1,0 +1,113 @@
+---
+# The radiance pod: serves the fleet in resources/radiance.yaml. modelRef is the Model whose cache llmkube mounts at
+# /models (inkling2-mini.yaml).
+# hostpath: size unenforced. The fleet's prefix-cache-save files; a full tier plus its snapshots is ~25 GiB.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: radiance-prefix-cache
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: openebs-hostpath
+  resources:
+    requests:
+      storage: 64Gi
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/inferenceservice_v1alpha1.json
+apiVersion: inference.llmkube.dev/v1alpha1
+kind: InferenceService
+metadata:
+  name: radiance
+spec:
+  modelRef: inkling2-mini
+  # radiance in the vllm runtime's own-launcher mode (command set): the ModelRouter maps only llamacpp and vllm.
+  runtime: vllm
+  # radiance 2.x takes only --config; its flags live in resources/radiance.yaml.
+  command: [sh]
+  args:
+    - -c
+    - exec radiance --config /etc/radiance/config.yaml
+    - radiance
+  # Bench gates after a bump: docs/llm-hosting/inkling2-mini-2026-11.md.
+  image: docker.io/stilldeadcode/radiance:2.6.0@sha256:b613c28243102b0f748582cd52a9bdac086789f50e0d5ff370016fd152a39c4e
+  # Inkling's relative attention only. Variant 2 reads K and V straight from memory (~12% faster at 8 sessions);
+  # COMPACT_MIN=1 lets one or two sessions' long verifies take the compact band too (default: 4 sessions and up).
+  env:
+    - name: RADIANCE_REL_VARIANT
+      value: "2"
+    - name: RADIANCE_REL_COMPACT_MIN
+      value: "1"
+  # Roll only when vllm:num_requests_running is 0, else after 15 min.
+  rolloutPolicy:
+    waitForIdle: true
+    idleTimeoutSeconds: 900
+  modelCache:
+    claimName: inkling2-mini-model-cache
+  extraArgs:
+    # The shell ignores it; the ModelRouter reads it. Must equal the models key in resources/radiance.yaml and the
+    # displayName in agentgateway/app/models.yaml: a drift fails every request at runtime.
+    - --served-model-name=inkling-2-mini
+  extraVolumes:
+    - name: radiance-config
+      configMap:
+        name: radiance-config
+    # qwen-4, the fleet's other model: its prefetched .rad (qwen4-35b.yaml).
+    - name: qwen4-35b
+      persistentVolumeClaim:
+        claimName: qwen4-35b-model-cache
+        readOnly: true
+    - name: prefix-cache
+      persistentVolumeClaim:
+        claimName: radiance-prefix-cache
+  extraVolumeMounts:
+    - name: radiance-config
+      mountPath: /etc/radiance/config.yaml
+      subPath: config.yaml
+      readOnly: true
+    - name: qwen4-35b
+      mountPath: /models-qwen
+      readOnly: true
+    - name: prefix-cache
+      mountPath: /prefix-cache
+  nodeSelector:
+    amd.com/gpu: "true"
+  podSecurityContext:
+    runAsUser: 0
+    runAsGroup: 0
+    supplementalGroups: [44, 226]
+    # The engine needs io_uring and NUMA binding.
+    seccompProfile:
+      type: Unconfined
+  # llmkube's defaults restated beside IPC_LOCK, which lets the engine mlock its pinned host memory past the 8 MiB
+  # RLIMIT_MEMLOCK. Talos has no swap, so this only clears the warning.
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+      add: [IPC_LOCK]
+  resources:
+    cpu: "2"
+    # Inkling pinned 25.0 GiB on 2.3.0 (16 tier + 7.8 checkpoints + 1.03 host pool); qwen-4 21.3 GiB on 2.5.0.
+    # One model's pins at a time (park: unload).
+    memory: 26Gi
+    # The engine warns when it pins over 80% of the limit. A ceiling, not a reservation: 64Gi would pass
+    # control-1's 59 GiB allocatable.
+    memoryLimit: 48Gi
+  endpoint:
+    port: 8000
+  probeOverrides:
+    # /health is the process: 200 once it listens, whichever model is loaded. The fleet's stuck-exit (60 s) ends a wedged
+    # one; LLMEngineStalled pages.
+    liveness:
+      httpGet:
+        path: /health
+        port: 8000
+      periodSeconds: 30
+      timeoutSeconds: 10
+      failureThreshold: 10
+    readiness:
+      tcpSocket:
+        port: 8000
+      periodSeconds: 30
+      timeoutSeconds: 5
+      failureThreshold: 6

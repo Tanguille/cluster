@@ -147,7 +147,6 @@ spec:
                     )
                   )
                   # UPS stage 1: xmrig stops at 80 % tech cave UPS load (5m max), before pearl-miner's 85 % stop, so xmrig sheds first.
-                  # llmkube/models/ups-load-shed.yaml is the last resort.
                   unless on() max_over_time(network_ups_tools_ups_load[5m]) >= 80
                 ) or vector(0)
               threshold: "50" # 50W per replica (each miner consumes ~50W)

@@ -41,6 +41,7 @@ spec:
         # Keep vchord and vector paired; Memini's live vchordrq indexes require both.
         - *vchord
         - *vector
+    - name: miru
     - name: nextcloud
     - name: prowlarr
     - name: radarr
@@ -50,7 +51,7 @@ spec:
       extensions:
         # Version must match the timescaledb image tag in cluster.yaml.
         - name: timescaledb
-          version: "2.32.1"
+          version: "2.32.2"
   resources:
     - apiVersion: postgresql.cnpg.io/v1
       kind: Database

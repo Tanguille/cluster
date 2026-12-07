@@ -60,8 +60,7 @@ spec:
                 while True:
                     page = call("GET", f"/request?filter=pending&sort=added&sortDirection=asc&take=100&skip={skip}")
                     for req in page["results"]:
-                        # filter=pending already returns only status 1 (pending approval); the check guards the delete.
-                        if req["status"] == 1 and datetime.datetime.fromisoformat(req["createdAt"]) < cutoff:
+                        if datetime.datetime.fromisoformat(req["createdAt"]) < cutoff:
                             stale.append(req)
                     skip += len(page["results"])
                     if not page["results"] or skip >= page["pageInfo"]["results"]:
@@ -86,6 +85,11 @@ spec:
                         print(f"deleted {label}", flush=True)
                         deleted += 1
                     except urllib.error.HTTPError as err:
+                        # Another client may have removed the request since listing.
+                        if err.code == 404:
+                            print(f"skip {label}: already absent", flush=True)
+                            skipped += 1
+                            continue
                         print(f"failed {label}: HTTP {err.code}", flush=True)
                         failed += 1
                 summary = "(dry run)" if dry else f"deleted {deleted}, skipped {skipped}, failed {failed}"

@@ -149,6 +149,8 @@ plugin request took 312 ms.
 
 ### Original D3-nano deployment
 
+Flash replaced d3-nano on 2026-11-24 (#7255); its rollback Model was removed on 2026-12-03.
+
 Per-process measurements after the CUDA 13 migration (`nvidia-smi --query-compute-apps` in each pod) and in the first CUDA 12.8 pods:
 
 | Service | Flags | VRAM MiB, CUDA 13 | CUDA 12.8 |
@@ -186,7 +188,7 @@ Against the iGPU services (same inputs): embeddings cosine >= 0.9998, bge scores
 logit, d3-nano identical on the 8-ball bench (27 wrong of 1119) and the effort prompts. Latency:
 194 x 400-char embeddings 0.9 s (7.4 s on the iGPU), rerank of 15 x 1024-char docs p95 0.39 s
 idle and 0.97 s beside embedder load, d3 effort decisions p50 0.05 s idle, 0.12 s under load.
-Board power reached 165 W under the combined load; the UPS shed query does not see the 2070.
+Board power reached 165 W under the combined load.
 
 The embedder switched in place: `embeddinggemma-2` is the CUDA service with the same name,
 Service and GGUF, so the stored vectors and every consumer stayed valid.
@@ -202,8 +204,47 @@ vectorless writes later, qwen-3.8-auto to plain qwen-3.8 (also on control-1).
 `web3/pearl-miner` is an optional workload: a Deployment at 0 replicas that KEDA raises to 1 on
 solar surplus ([gate and thresholds](pearl-solar-mining.md)). It needs about 1.6 GiB of VRAM beside
 the three services, starts with at least 1776 MiB free, stops below 96 MiB, and has no toleration
-(control-1 has no taint). The UPS shed query does not see the 2070's draw, so the gate reads the UPS
+(control-1 has no taint). Its gate reads the UPS load
 itself. Metrics come from `nvidia_smi_*`; DCGM is disabled.
+
+## Weekly recognize window
+
+Nextcloud's `recognize_backend` ExApp (deployed by HaRP into `nextcloud-exapps`, not by Flux) never
+unloads its models, so it only runs on Sunday 01:00-07:00 local. `ai/gpu-window-open` scales `decision`
+to 0 at 01:00, the nextcloud cron (`scripts/cron.sh`, every 5 min) enables the ExApp while decision's
+`/health` refuses connections, and disables it from 06:30 (waiting for a running task until 06:45).
+`ai/gpu-window-close` scales decision back at 07:00. A missed close leaves decision off: check that
+`php occ app_api:app:list` shows `recognize_backend` disabled (disable it if not), then run
+`kubectl create job -n ai --from=cronjob/gpu-window-close gpu-window-close-manual`.
+
+Measured on 2026-12-02: image tags (convnextv2-large, batch 19) plus faces (buffalo_l, batch 16) held
+4.6 GiB and peaked at 5.8 GiB (35 MiB free), 55-90 s per 256-file task. The batch size is a share of
+the VRAM free at model load, so the ExApp now runs with `RECOGNIZE_VRAM_BUDGET=0.25` (default 0.5):
+image batch 7, faces 14, same task time. Video tagging is off
+(`recognize movinet.enabled=false`, task type `recognize:video:classification` disabled): videomae
+hangs on HEVC files in PyAV's threaded decoder and blocks the whole ExApp. Audio tagging is off too
+(`recognize musicnn.enabled=false`, task type `recognize:audio:classification` disabled): unused. Per-file errors on tiny or
+over-178-MP images are upstream and skip only that file.
+
+Deploy options live in Nextcloud's database, not in Git, and AppAPI only passes `--env` for variables
+the app's `info.xml` declares; 1.1.0 declares neither of ours. Re-register (also after an app update)
+inside a window, so the models never load beside decision, with the upstream
+`appinfo/info.xml` of the release plus `<variable>` entries for `RECOGNIZE_VRAM_BUDGET` and
+`PYTORCH_CUDA_ALLOC_CONF`, copied into the nextcloud pod:
+
+```sh
+php occ app_api:app:unregister recognize_backend   # keeps the model volume
+php occ app_api:app:register recognize_backend k8s_harp --wait-finish --info-xml /tmp/rb-info.xml \
+  --env RECOGNIZE_VRAM_BUDGET=0.25 --env PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+```
+
+Manual window: `flux suspend hr nextcloud -n default` first (its drift fix reverts a cron suspend),
+`kubectl patch cronjob -n default nextcloud-cron -p '{"spec":{"suspend":true}}'`, run
+`gpu-window-open` as a Job and wait for it (`kubectl wait --for=condition=complete`, then
+`--for=delete pod -l app=decision`), then `php occ app_api:app:enable recognize_backend`. To close:
+`php occ app_api:app:disable recognize_backend`, run `gpu-window-close` as a Job, wait until decision
+is Ready, then `flux resume hr nextcloud -n default` (restores the cron; earlier, it could re-enable
+the ExApp while decision is still down).
 
 ## Undervolt (`kube-system/nvidia-undervolt`)
 

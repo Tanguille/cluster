@@ -136,12 +136,11 @@ Full context 2026-11-09, same engine and flags: five tasks at 261,888 tokens (th
 
 ## Operations
 
-- Alerts: `LLMDecodeStepLatched` is the only slow-band guard (no liveness band probe); `LLMPrefixCacheHitRateLow` read
-  `radiance:linear_cached_tokens_total` for qwen (attention hits without a state snapshot still re-prefill) and now reads
-  attention hits for inkling-2-mini only; its 0.4 threshold is provisional.
-- Dashboard: upstream's `deploy/grafana/radiance.json`, pinned to the tag our build is based on. No workload runs upstream's
-  image any more, so Renovate's `radiance` PR moves the dashboard alone; merging stays manual.
-- Roll: llmkube's vllm runtime in own-launcher mode (`command: [radiance]`, flags in `extraArgs`; radiance 2.x takes only `--config`, see `inkling2-mini.yaml`) gives idle-gated rollouts
+- Alerts: `LLMDecodeStepLatched` is the only slow-band guard (no liveness band probe). `LLMPrefixCacheHitRateLow` was
+  removed on 2026-12-04 when qwen-4 became the primary model: inkling-2-mini, which it watched, is now on demand.
+- Dashboard: upstream's `deploy/grafana/radiance.json`, pinned to the image's tag. Renovate's `radiance` group moves the
+  image and the dashboard together; merging stays manual.
+- Roll: llmkube's vllm runtime in own-launcher mode (`command: [radiance]`, flags in `extraArgs`; radiance 2.x takes only `--config`, see `models/radiance.yaml`) gives idle-gated rollouts
   (`vllm:num_requests_running`, 15 min cap) and keeps the ModelRouter working; `runtime: generic` makes the router refuse
   (`UnsupportedRuntimeInModelRouting`). A restart empties the host tier.
 - Engine or checkpoint bump (1.x): the Job `qwen38-27b-rad-convert` reconverted the `.rad` when the image or the Model

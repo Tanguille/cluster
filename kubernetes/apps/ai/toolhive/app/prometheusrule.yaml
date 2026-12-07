@@ -21,7 +21,7 @@ spec:
           labels:
             severity: warning
 
-        # vmcp leaks (#5860, vmcp-restart.yaml); alert on the approach, since each OOM kill costs a full optimizer re-embed and Gatus probes every 15m miss it.
+        # Alert on the approach: a vmcp OOM kill costs a full optimizer re-embed and Gatus probes every 15m miss it.
         - alert: AiContainerMemoryNearLimit
           expr: |-
             container_memory_working_set_bytes{namespace="ai", container!=""}
@@ -34,8 +34,7 @@ spec:
               ai/{{ $labels.pod }} container {{ $labels.container }} is at
               {{ $value | humanizePercentage }} of its memory limit
             description: >-
-              vmcp (pod unified-*): the known #5860 leak; firing before the vmcp-restart
-              CronJob runs means the leak grew. Restart it at a quiet moment with
+              vmcp (pod unified-*): restart it at a quiet moment with
               `kubectl rollout restart deploy/unified -n ai` (drains cleanly, an OOM kill
               does not); raising the limit only moves the OOM.
               Any other container: plot the working set between restarts; a rising slope
@@ -57,8 +56,7 @@ spec:
             description: >-
               Already restarting; confirm it came back ready, then find why
               AiContainerMemoryNearLimit missed it (growth outran its 15m `for:`, or a
-              sudden jump). vmcp OOMing between vmcp-restart runs means the leak
-              accelerated: report it on stacklok/toolhive#5860 with the growth series.
+              sudden jump).
           labels:
             severity: warning
 

@@ -1,46 +1,63 @@
-# radiance 2.x fleet config of the inkling2-mini pod, mounted at /etc/radiance/config.yaml. Each models key is a served
-# name: inkling-2-mini (the ModelRouter backend's displayName) and qwen-3.8 (agentgateway/app/models/qwen-3.8.yaml).
-# The two swap on the card on demand: docs/llm-hosting/inkling2-mini-2026-11.md#qwen-38-on-demand.
+# radiance fleet config of the radiance pod (models/radiance.yaml), mounted at /etc/radiance/config.yaml. Each models key is a
+# served name: qwen-4 (the primary) and inkling-2-mini, swapping on the card on demand
+# (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-the-primary-model).
 server:
-  kernels: libr4d # Holds both models' kernels; a gap fails only that model's load.
+  kernels: libr4d,libavx # libr4d first; libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk).
 memory:
-  gpu-headroom-mib: 2048 # Leaves 2 GiB VRAM free for Jellyfin and FileFlows (DgpuVramLow watches it); the engine sizes the KV pool from the rest.
+  gpu-headroom-mib: 1536 # Leaves 1.5 GiB VRAM free for Jellyfin and FileFlows (DgpuVramLow watches it).
 scheduler:
   warm-up: false # The warm-up would load qwen first and keep inkling waiting behind it.
 defaults:
-  park:
-    ram: never # The leaving model unloads, so the pod pins one model's host memory at a time.
-  max-model-len: 262144
-  kv-cache-dtype: i8 # bf16 cannot hold one 262K inkling sequence beside its experts; i8 passes the needles through the chat template.
-  reasoning-effort: medium # For requests that name no effort (the engine defaults Qwen3.8 to xhigh); inkling-2-mini-auto picks per request.
+  park: unload # The leaving model unloads, so the pod pins one model's host memory at a time.
   prefix-cache-ttl: 0 # Never expire: the 3600 s default drops idle sessions.
-  prefix-cache-mib: 16384 # Host KV tier, pinned in node RAM; there is no disk tier.
+  prefix-cache-mib: 16384 # Host KV tier, pinned in node RAM; nothing is written to disk while serving.
   vision-tower-placement: ram # Tower read over the link once per image; its VRAM goes to the KV pool.
-  weight-prefetch: off # Leave room for Jellyfin and FileFlows on the shared card.
 models:
   inkling-2-mini:
-    aliases:
-      - default # A request without a model field still gets inkling.
     model: /models/f047232a7c24db73/inkling-2-mini-iq4r-v4.rad
-    max-num-seqs: 8 # 12 x ~52K sessions overflowed the old container's ~483K pool; not re-measured since.
+    # The host tier and snapshots, saved on a graceful stop or unload, loaded once at the next load. One file per
+    # model: a load deletes a file another model wrote.
+    prefix-cache-save: /prefix-cache/inkling-2-mini.pcs
+    max-model-len: 262144
+    kv-cache-dtype: i8 # bf16 cannot hold one 262K sequence beside its experts; i8 passes the needles through the chat template.
+    reasoning-effort: medium # For requests that name no effort; the -auto routes pick per request.
+    max-num-seqs: 8 # 12 x ~52K sessions overflowed the old container's ~483K pool; not retested on the current one.
     num-speculative-tokens: 7 # The DFlash2 block drafter; adaptive verifies only what pays.
     draft-window: adaptive
     checkpoint-draft-window: true # A prefix hit restores the drafter's 2048-token window from its checkpoint slot instead of refilling it.
     flex:
       kv:
-        # Sizes the KV claim, which the cache never grows past: 839,488 tokens (14.05 GiB) beside 13.2 GiB of weights,
-        # settling 1.2 GiB above the 2 GiB headroom (alone, the engine took 909,808). Recompute on a .rad or headroom change.
+        # KV claim floor in tokens (14.05 GiB at 2 GiB headroom, inkling2-mini-2026-11.md). Recompute on a .rad or headroom change.
         min-tokens: 884736
-  qwen-3.8:
-    model: /models-qwen/914951ec7d617dec/qwen3.8-27b-iq4r-s-v4.rad
-    max-num-seqs: 6 # i8 costs ~47% more per token than 1.17's k6_v4 (gone in 2.x): 8 slots re-prefilled at 8 sessions on 2.0 and 2.2, 6 held on 2.0.
-    override-chat-template: /chat-templates/chat_template.jinja # Sharp over the container's.
-    chat-template-kwargs:
-      preserve_thinking: true # Keep prior-turn reasoning in context.
+  qwen-4:
+    aliases:
+      - default # The primary model: a request without a model field gets qwen-4.
+    model: /models-qwen/2532fb433df8a10a/qwen4-35b-a3b-iq4r-v4-df2.rad
+    prefix-cache-save: /prefix-cache/qwen-4.pcs
+    # One session up to 800K: the claim (28.36 GiB, measured) leaves ~1.9 GiB for a transcode while qwen-4 reloads;
+    # at 896K (29.22 GiB) a FileFlows transcode blocked the reload. i6r is 9.02 KiB a token against i8's 11.77; QualityBench quick
+    # 342/402 against i8's 349 (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-kv-and-context-2026-12-04).
+    kv-cache-dtype: i6r
+    max-model-len: 819200 # The fleet grants one full-length session's KV, so this also sizes the pool.
+    # Half the default 2048: the activation arena shrinks 0.87 GiB, ~95K more context; prefill at 32-64K ~15% slower.
+    max-num-batched-tokens: 1024
+    max-num-seqs: 16 # 12 gave +13% aggregate over 8 on prodshape (16-98K prompts), 0 preemptions; 16 untested under load.
+    # Experts' host room, on top of the embedding and towers (default 0): a full-length session pushes ~50 MiB of
+    # experts off the card, which need a tier.
+    host-pool-mib: 128
+    ngram-placement: disk # 19 GiB PLE table: in host RAM no faster on a quiet card (2026-12-05) and +7.2 GiB pod memory.
+    # The template takes xhigh, high (its default) and low; its own "off" conflicts with the engine's enable_thinking, so
+    # off and none (qwen-4-auto's no-thinking pick) map to the engine's none, which turns thinking off. Also for kwargs.
+    reasoning-effort-map:
+      medium: high
+      none: none
+      off: none
+    num-speculative-tokens: 7 # The DFlash2 block drafter (no MTP head in the container); adaptive verifies only what pays.
+    draft-window: adaptive
+    checkpoint-draft-window: true
     checkpoint-policy: tip-only # One state snapshot per session.
-    checkpoint-slots: 48 # 16 and 32 overflowed (store_full) under 8 agent sessions on 1.17.
+    # bf16 halves a snapshot's f32 state (a resume rounds it once): 32 slots pin ~1.25 GiB, 16 f32 ones 1.10. Not auto
+    # (KFD evictions at 320): inkling2-mini-2026-11.md#qwen-4-snapshots-2026-12-05.
+    checkpoint-dtype: bf16
+    checkpoint-slots: 32
     prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.
-    flex:
-      kv:
-        # Sizes the KV claim; the default, one 262K sequence, left 4.3 GiB of the card unused. ~34 KiB a token.
-        min-tokens: 360448

@@ -1,0 +1,126 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/core/serviceaccount_v1.json
+# Weekly GPU window: decision is scaled to 0 on Sunday so recognize_backend can use the 2070,
+# then back to 1. Recognize never unloads models, so scaling decision down is the only way to free VRAM.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gpu-window
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/rbac.authorization.k8s.io/role_v1.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gpu-window
+rules:
+  # `kubectl scale` reads the object and patches the scale subresource; scoped to decision only.
+  - apiGroups: ["inference.llmkube.dev"]
+    resources: ["inferenceservices"]
+    resourceNames: ["decision"]
+    verbs: ["get"]
+  - apiGroups: ["inference.llmkube.dev"]
+    resources: ["inferenceservices/scale"]
+    resourceNames: ["decision"]
+    verbs: ["get", "patch"]
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/rbac.authorization.k8s.io/rolebinding_v1.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gpu-window
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gpu-window
+subjects:
+  - kind: ServiceAccount
+    name: gpu-window
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/batch/cronjob_v1.json
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: gpu-window-open
+spec:
+  # nextcloud's cron.sh DOW/HM checks must match this schedule.
+  schedule: "0 1 * * 0"
+  timeZone: ${TIMEZONE}
+  # Skip a run missed by more than an hour.
+  startingDeadlineSeconds: 3600
+  # Allow, not Forbid: a stuck-Pending run would skip the next tick, and an overlapping `scale` is idempotent.
+  concurrencyPolicy: Allow
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          serviceAccountName: gpu-window
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: kubectl
+              # Skew-matched to the 1.37 server; Renovate bumps it.
+              image: registry.k8s.io/kubectl:v1.37.3@sha256:82f06779a0dcd86225ffdb96c005418b9716093a39907a5ecf686d7a22e6b788
+              args:
+                - scale
+                - inferenceservice/decision
+                - --replicas=0
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/batch/cronjob_v1.json
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: gpu-window-close
+spec:
+  # A missed close leaves decision off; CronJobNotScheduled and KubeJobFailed alert on that.
+  schedule: "0 7 * * 0"
+  timeZone: ${TIMEZONE}
+  startingDeadlineSeconds: 3600
+  concurrencyPolicy: Allow
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          serviceAccountName: gpu-window
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: kubectl
+              image: registry.k8s.io/kubectl:v1.37.3@sha256:82f06779a0dcd86225ffdb96c005418b9716093a39907a5ecf686d7a22e6b788
+              args:
+                - scale
+                - inferenceservice/decision
+                - --replicas=1
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi

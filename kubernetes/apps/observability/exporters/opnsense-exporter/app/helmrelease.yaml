@@ -19,11 +19,16 @@ spec:
           app:
             image:
               repository: ghcr.io/athennamind/opnsense-exporter
-              tag: 0.0.20@sha256:4e2b8ba8be111455090664e161c5dc68ab7706e3eb4dcfae40609e5fc33e959c
+              tag: 0.0.23@sha256:0f799a18fe3d673b7db8f415a4bbc473cf651578dc28856077c50d07524a41f0
             env:
               OPNSENSE_EXPORTER_INSTANCE_LABEL: "gw"
               OPNSENSE_EXPORTER_OPS_INSECURE: true
               OPNSENSE_EXPORTER_OPS_PROTOCOL: https
+              # node_exporter on the router already exports memory, swap, disk and load with more detail.
+              OPNSENSE_EXPORTER_DISABLE_MEMORY: true
+              OPNSENSE_EXPORTER_DISABLE_SWAP: true
+              OPNSENSE_EXPORTER_DISABLE_DISK: true
+              OPNSENSE_EXPORTER_DISABLE_SYSTEM: true
             envFrom:
               - secretRef:
                   name: opnsense-exporter-secret

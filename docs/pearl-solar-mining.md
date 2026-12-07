@@ -16,7 +16,7 @@ keep levels differ. A missing series gives 0, and a scaler error falls back to 0
 | factor | start | keep |
 | --- | --- | --- |
 | surplus (15 m net export, miner and xmrig draw added back), or | 200 W | 100 W |
-| tech cave temperature, 15 m average | under 18 C | under 18 C |
+| tech cave temperature, 15 m average | under 20 C | under 20 C |
 | UPS load max, 5 m | under 65 % (85 % stop minus its ~15 point step and a margin) | under 85 % |
 | 2070 free VRAM | 1776 MiB | 96 MiB |
 | 2070 temperature | under 80 C | under 80 C |
@@ -30,8 +30,9 @@ That leaves an estimated 119 MiB while mining, only 23 MiB above the keep thresh
 
 DCGM is disabled in the cluster, so the gate uses `nvidia_smi_*`. A cold room replaces only the
 surplus test (the heat is wanted, so grid power is fine); every other factor still applies, and a
-missing room sensor counts as warm. The room was under 18 C 21 % of the time over the 30 days to
-2026-11-19 (range 9.7 to 23.4 C).
+missing room sensor counts as warm. The threshold follows the tech cave heater setpoint in Home Assistant
+(20 C since 2026-12-01, was 18 C). The room was under 20 C 81 % of the time over the 30 days to
+2026-12-01 (36 % under 18 C).
 
 ## Expected behaviour
 
@@ -41,8 +42,8 @@ Mining raised the former D3-nano model’s latency from about 75 ms to 175 ms. S
 surplus-only gate (2026-11-05 to 2026-11-18, 30 s steps) opens about 0.33 h/day with 19 starts and 7
 cycles in one window, so it can flap. The replay predates Pearl-first priority (it still reserved
 xmrig slots) and the cold-room path, which adds up to the
-21 % of the time the room is under 18 C (still capped by the UPS start rule); its 15 m average
-crossed 18 C 35 times in those 30 days. Power alone allows about 1.4 h/day; the UPS start rule is the binding
+81 % of the time the room is under 20 C (still capped by the UPS start rule); its 15 m average
+crossed 20 C 45 times in those 30 days. Power alone allows about 1.4 h/day; the UPS start rule is the binding
 constraint. Add a minimum off time if the trial shows flapping. The UPS rating (750 W) is an
 assumption. xmrig gives way whenever the miner runs, and the R9700 balanced profile
 (`amdgpu-undervolt`) loses time while the miner runs. Revenue is unmeasured.

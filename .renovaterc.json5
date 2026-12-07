@@ -159,6 +159,7 @@
         "/cilium/",
         "/coredns/",
         "/envoy/",
+        "/crowdsec-wasm-bouncer/",
         "/k8s-gateway/",
         "/external-dns/",
         "/cert-manager/",
@@ -185,7 +186,7 @@
       matchDatasources: ["git-refs"],
       matchFileNames: [
         "kubernetes/apps/ai/llmkube/models/inkling2-mini.yaml",
-        "kubernetes/apps/ai/llmkube/models/qwen38-27b.yaml"
+        "kubernetes/apps/ai/llmkube/models/qwen4-35b.yaml"
       ],
       automerge: false
     },
@@ -216,6 +217,16 @@
       groupName: "actions-runner-controller",
       matchDatasources: ["docker"],
       matchPackageNames: ["/gha-runner-scale-set/"],
+      minimumGroupSize: 2
+    },
+    {
+      description: "Forgejo runner k8s plugin Group",
+      groupName: "forgejo-runner-k8s-plugin",
+      matchDatasources: ["docker"],
+      matchPackageNames: [
+        "/eleboucher/charts/forgejo-runner/",
+        "/eleboucher/runner-k8s-plugin/"
+      ],
       minimumGroupSize: 2
     },
     {

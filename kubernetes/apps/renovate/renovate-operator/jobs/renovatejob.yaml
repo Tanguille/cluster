@@ -18,16 +18,17 @@ spec:
     installationIdSecretKey: github_app_installation_id
     pemSecretKey: github_app_private_key
   # mise lock resolves release assets via mise-versions.jdx.dev, which 404s fresh releases and leaves URL-less entries CI can't install; query GitHub (Renovate passes its token).
+  # mise skips releases younger than 24h by default, so a fresh bump fails `mise lock` (renovate/artifacts) and never retries; Renovate's own minimumReleaseAge gates the merge.
   extraEnv:
     - name: RENOVATE_CUSTOM_ENV_VARIABLES
-      value: '{"MISE_USE_VERSIONS_HOST":"false"}'
+      value: '{"MISE_USE_VERSIONS_HOST":"false","MISE_MINIMUM_RELEASE_AGE":"0s"}'
     # Private ghcr.io/tanguille/rsume: same read:packages PAT as default/rsume-ghcr (rotate both).
     - name: RENOVATE_HOST_RULES
       valueFrom:
         secretKeyRef:
           name: renovate-github-app
           key: ghcr_host_rules
-  image: ghcr.io/renovatebot/renovate:45.3.2@sha256:d0358088501c7665688673c8932474b02517941703a16e970e8b4fcf235299cb
+  image: ghcr.io/renovatebot/renovate:45.20.1@sha256:8c90c1ab6e1026a6f5565c0f06dc802c956315e336ae79b2a8fc286a553fac64
   parallelism: 1
   provider:
     name: github

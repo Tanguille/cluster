@@ -1,0 +1,71 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forgejo-cache
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  values:
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      forgejo-cache:
+        # The cache index is bbolt (single writer); the chart default Recreate strategy keeps that.
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: data.forgejo.org/forgejo/runner
+              tag: 13.3.0@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015
+            # An empty secret makes cache-server exit 0, so a missing key shows as restarts.
+            command:
+              - forgejo-runner
+              - cache-server
+              - --dir
+              - /data
+              - --port
+              - "4000"
+              - --secret
+              - $(CACHE_SECRET)
+            env:
+              CACHE_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: forgejo-runner-secret
+                    key: cache-secret
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket: { port: 4000 }
+              readiness: *probe
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+    service:
+      app:
+        ports:
+          http:
+            port: 4000
+    persistence:
+      data:
+        existingClaim: forgejo-cache

@@ -1,6 +1,6 @@
 # Learned Workspace Facts
 
-**When to use:** HTTPRoute, ToolHive, MCPServer, Flux substituteFrom, cluster-secrets, app-template, kopiur, openebs-hostpath, Talos, Reloader, in-cluster URL, CNPG, Rook, or continual learning.
+**When to use:** HTTPRoute, ToolHive, MCPServer, Flux substituteFrom, cluster-secrets, app-template, kopiur, openebs-hostpath, Talos, Cilium, NFS, Reloader, in-cluster URL, CNPG, Rook, or continual learning.
 
 Stable, non-sensitive facts about this cluster and tooling.
 
@@ -21,20 +21,22 @@ box has no `gh`/`GITHUB_TOKEN`, so there it is the only route.
 
 | Job | Tool |
 |---|---|
-| Commit one file to a branch (FULL contents, 1 commit/call) | `github_create_or_update_file` — `path`, `content`, `message`, blob `sha` when updating |
+| Commit several files to a branch (FULL contents, 1 commit/call) | `github_push_files` — `branch`, `files: [{path, content}]`, `message` |
+| Commit one file to a branch (FULL contents) | `github_create_or_update_file` — `path`, `content`, `message`, blob `sha` when updating |
 | Delete a file | `github_delete_file` |
 | New branch | `github_create_branch` |
 
 - Read current contents before pushing (worktree, or `get_diff`/`get_files`, or raw.githubusercontent.com).
-- `create_or_update_file` bypasses local hooks; for code changes verify in a worktree first.
+- `push_files` and `create_or_update_file` bypass local hooks; for code changes verify in a worktree first.
 - Degraded envelope: check `agent.log` first ("unknown argument" = cron model-routing bug, not
   outage), then `~/.hermes/scripts/toolhive_retry.py call <tool> <json>` — flags BEFORE positionals;
   its SDK client crashes on large payloads even when the server succeeds, trust the raw HTTP
   fallback it prints.
 - CI triage: `github_actions_list` (`list_workflow_runs`/`list_workflow_jobs`), `github_actions_get`
   (`get_workflow_run`), `github_get_job_logs` (`run_id` + `failed_only` + `return_content`),
-  `github_actions_run_trigger` (`rerun_failed_jobs`); the `actions` toolset comes from the entry's
-  `X-MCP-Toolsets` header. If `find_tool` lacks them, ssh-gh fallbacks (server = fish, NO heredocs; one-liners only):
+  `github_actions_run_trigger` (`rerun_failed_jobs`, needs Actions write; the gateway PAT is meant to
+  have read only, so rerun via `gh` below); the `actions` toolset comes from the entry's
+  `X-MCP-Toolsets` header. For reruns, or if `find_tool` lacks these tools, ssh-gh fallbacks (server = fish, NO heredocs; one-liners only):
   `gh run view <id> --repo Tanguille/cluster --log-failed` · `gh run rerun <id> --repo Tanguille/cluster --failed` · `gh run list --branch main --limit 1`.
 - Last resort (conflict resolution only): worktree commit → `git bundle` → `scp` to server → push
   from `~/cluster` (authed gh).
@@ -52,6 +54,11 @@ box has no `gh`/`GITHUB_TOKEN`, so there it is the only route.
 - The shared kopiur SnapshotPolicy's `sourcePathOverride: /data` is the path recorded in the snapshot identity, not the app's mount path: the mover mounts the PVC itself, so apps mounting it elsewhere (`/app/data`, `/config`) are backed up.
 - CSI `readAffinity` is on: never run a node below Linux 7.3.4 (libceph `d6c7a5fcd088`; reason in the rook-ceph cluster HelmRelease), including a node held back by the tuppr nodeSelector.
 
+## Networking
+
+- Cilium runs without its L7 DNS proxy, so `toFQDNs` egress is unavailable; downloads from CDN hosts take `world` egress on 80/443.
+- An `nfs:` pod volume is mounted by the kubelet in the node's network namespace, so pod network policies (`deny-lan-egress` included) do not apply to it.
+
 ## Flux
 
 - Flux `postBuild.substituteFrom` replaces `${...}` in rendered manifests. Escape literals with Flux/Kustomize `$$` patterns, or Flux may empty unintended matches.
@@ -62,6 +69,8 @@ box has no `gh`/`GITHUB_TOKEN`, so there it is the only route.
 - A workload is named after the release alone when it has one controller (`opencode`, not `opencode-app`); the controller name is appended only with several controllers.
 - `automountServiceAccountToken` defaults to `false`; an app that omits it mounts no token.
 - A route without `rules` gets its backend from the service matching the route identifier.
+- A `persistence` entry without `globalMounts` or `advancedMounts` mounts at `/<key>` in every container (`configMap` and `secret` volumes read-only).
+- A `chartRef` to `app-template` needs no `namespace`: the OCIRepository exists in every app namespace.
 - Chart-made `configMaps` roll the pod through a `checksum/configMaps` annotation over their `data` (not `binaryData`); Reloader is only for ConfigMaps and Secrets made outside the chart.
 - Images are pinned as `tag: <version>@sha256:<digest>` in every chart, also where the chart has a `digest` field, so Renovate bumps both in one value.
 

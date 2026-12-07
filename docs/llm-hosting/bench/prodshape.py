@@ -326,7 +326,7 @@ def print_summary(results):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port", type=int, default=18000)
-    ap.add_argument("--model", default="qwen-3.8")
+    ap.add_argument("--model", default="qwen-4")
     ap.add_argument("--levels", default="1,2,4,5,8", help="concurrent sessions per level")
     ap.add_argument("--prefixes", default="40k,16k,64k,40k,98k",
                     help="session prefix tokens, cycled; default mean ~52K, p50 40K")

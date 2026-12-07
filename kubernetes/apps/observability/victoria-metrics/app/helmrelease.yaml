@@ -9,7 +9,7 @@ spec:
     kind: OCIRepository
     spec:
       ref:
-        tag: 0.99.1
+        tag: 0.100.0
       url: oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-k8s-stack
   interval: 1h
   values:
@@ -40,44 +40,14 @@ spec:
             matchLabels:
               grafana.internal/instance: grafana
           allowCrossNamespaceImport: true
-      # Bundle dashboards that stay empty here: no AIX/Darwin/Windows nodes,
-      # no Prometheus, no instance:node_* recording rules, one cluster.
+      # 0.100.0 disables the empty and overlapping kube-prometheus dashboards itself.
       dashboards:
-        nodes-aix:
-          enabled: false
-        nodes-darwin:
-          enabled: false
-        k8s-resources-windows-cluster:
-          enabled: false
-        k8s-resources-windows-namespace:
-          enabled: false
-        k8s-resources-windows-pod:
-          enabled: false
-        k8s-windows-cluster-rsrc-use:
-          enabled: false
-        k8s-windows-node-rsrc-use:
-          enabled: false
-        prometheus:
-          enabled: false
-        prometheus-remote-write:
-          enabled: false
-        node-rsrc-use:
-          enabled: false
-        node-cluster-rsrc-use:
-          enabled: false
-        k8s-resources-multicluster:
-          enabled: false
-        # Covered by kubernetes-views-* plus k8s-resources-cluster/node (requests vs allocatable).
-        k8s-resources-namespace:
-          enabled: false
-        k8s-resources-nodes-overview:
-          enabled: false
-        k8s-resources-pod:
-          enabled: false
-        k8s-resources-workload:
-          enabled: false
-        k8s-resources-workloads-namespace:
-          enabled: false
+        # 0.100.0 disables these; kept on for requests vs allocatable.
+        k8s-resources-cluster:
+          enabled: true
+        k8s-resources-node:
+          enabled: true
+        # Still enabled by 0.100.0 via the kube-prometheus source, so pinned off here.
         cluster-total:
           enabled: false
         namespace-by-pod:
@@ -87,12 +57,6 @@ spec:
         pod-total:
           enabled: false
         workload-total:
-          enabled: false
-        # Covered by node-exporter-full.
-        nodes:
-          enabled: false
-        # Covered by kubernetes-system-api-server.
-        apiserver:
           enabled: false
 
     defaultDatasources:
@@ -255,12 +219,12 @@ spec:
               - alertname =~ "KopiurRepositoryNotReady|KopiurRepositoryBreakerOpen"
             target_matchers:
               - alertname =~ "KopiurSnapshotFailed|KopiurLastBackupFailed|KopiurBackupConsecutiveFailures|KopiurBackupStale"
-          # A dead TrueNAS host also fails the NFS probe (192.168.0.27:2049): one page, not two.
+          # A dead TrueNAS host also fails the NFS probe (${TRUENAS_IP}:2049): one page, not two.
           - source_matchers:
               - alertname = "TrueNASHostDown"
             target_matchers:
               - alertname = "LanProbeFailed"
-              - instance =~ "192\\.168\\.0\\.27(:.*)?"
+              - instance =~ "${TRUENAS_IP}(:.*)?"
           # Permanent mutes kept in git: Watchdog always fires, so these stay suppressed and off kromgo's active count.
           # KEDA's HPAs are min 1 max 1, so every active scaler reads as maxed out.
           - source_matchers: &alwaysFiring
@@ -357,7 +321,6 @@ spec:
         storage:
           volumeClaimTemplate:
             spec:
-              storageClassName: &blockStorageClass ceph-block
               resources:
                 requests:
                   storage: 1Gi
@@ -411,33 +374,42 @@ spec:
             cpu: 1
             memory: 1Gi
 
-    vmauth:
-      enabled: true
-      spec:
-        securityContext: *vm-security-context
-        priorityClassName: homelab-critical # Grafana's query path
-        # 28Mi cgroup peak over 30d against the chart's 100Mi default. config-reloader keeps its
-        # 25Mi default, which its 39Mi peak already exceeds.
-        resources:
-          requests:
-            cpu: 50m
-            memory: 64Mi
-          limits:
-            memory: 256Mi
-        extraArgs:
-          requestBufferSize: "65536"
-        unauthorizedUserAccessSpec:
-          url_map:
-            - src_paths:
-                - /api/v1/query.*
-                - /api/v1/labels.*
-                - /api/v1/series.*
-                - /api/v1/metadata.*
-                - /api/v1/label/.*
-              url_prefix: http://vmsingle-victoria-metrics.observability.svc.cluster.local:8428
-            - src_paths:
-                - /select/logsql/.*
-              url_prefix: http://victoria-logs.observability.svc.cluster.local:9428
+    # The chart's internal VMAuth (vmalert's datasource once vlsingle is on) is the only one; it also serves Grafana
+    # and monero-guard.
+    internal:
+      vmauth:
+        spec:
+          securityContext: *vm-security-context
+          priorityClassName: homelab-critical # Grafana's and vmalert's query path
+          # 28Mi cgroup peak over 30d against the chart's 100Mi default. config-reloader keeps its
+          # 25Mi default, which its 39Mi peak already exceeds.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          extraArgs:
+            requestBufferSize: "65536"
+          # Read-only paths; the chart default would proxy every vmsingle path, writes included.
+          unauthorizedUserAccessSpec:
+            targetRefs:
+              - crd:
+                  kind: VMSingle
+                  name: victoria-metrics
+                  namespace: observability
+                paths:
+                  - /api/v1/query.*
+                  - /api/v1/labels.*
+                  - /api/v1/series.*
+                  - /api/v1/metadata.*
+                  - /api/v1/label/.*
+              - crd:
+                  kind: VLSingle
+                  name: victoria-metrics
+                  namespace: observability
+                paths:
+                  - /select/logsql/.*
 
     vmsingle:
       route:
@@ -453,7 +425,7 @@ spec:
         # merge it with the matching chart appVersion bump.
         image:
           repository: quay.io/victoriametrics/victoria-metrics
-          tag: v1.157.0-enterprise
+          tag: v1.158.0-enterprise
         # 365d fits the 200Gi PVC only because downsampling shrinks the long tail:
         # ~23GB raw (0-30d) + ~10GB at 5m (30-180d) + ~2GB at 1h (180-365d) from the
         # current ~140GB/180d, before IndexDB overhead.
@@ -482,7 +454,68 @@ spec:
           resources:
             requests:
               storage: 200Gi
-          storageClassName: *blockStorageClass
+
+    vlsingle:
+      enabled: true
+      route:
+        enabled: true
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: VictoriaLogs
+          gethomepage.dev/description: Log aggregation & query
+          gethomepage.dev/group: Logs
+          gethomepage.dev/icon: mdi-file-document-outline-#ffffff
+          gethomepage.dev/pod-selector: app.kubernetes.io/name=vlsingle
+        hostnames:
+          - logs.${SECRET_DOMAIN}
+        parentRefs: *internalParentRefs
+        # The bare host opens the query UI instead of the landing page.
+        extraRules:
+          - matches:
+              - path:
+                  type: Exact
+                  value: /
+            filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  path:
+                    type: ReplaceFullPath
+                    replaceFullPath: /select/vmui/
+                  statusCode: 302
+      spec:
+        securityContext: *vm-security-context
+        retentionPeriod: 14d
+        resources:
+          requests:
+            cpu: 50m
+            # 14d peak 747Mi.
+            memory: 320Mi
+          limits:
+            cpu: 1
+            memory: 2Gi
+
+    vlagent:
+      enabled: true
+      spec:
+        priorityClassName: homelab-critical
+        k8sCollector:
+          decolorizeFields:
+            - _msg
+          streamFields:
+            - kubernetes.pod_name
+            - kubernetes.pod_namespace
+            - kubernetes.container_name
+            - kubernetes.pod_labels.app.kubernetes.io/name
+        remoteWriteSettings:
+          maxDiskUsagePerURL: 10GB
+        resources:
+          requests:
+            cpu: 25m
+            # 30d peak 73Mi.
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
 
     extraRules:
       oom-rules:
