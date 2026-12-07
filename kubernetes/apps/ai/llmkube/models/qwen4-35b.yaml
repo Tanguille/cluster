@@ -20,9 +20,9 @@ metadata:
 spec:
   # qwen-4 of the radiance fleet (docs/llm-hosting/inkling2-mini-2026-11.md). Its .rad path in
   # resources/radiance.yaml names the cache dir, sha256 of this source (first 16 hex): bump both together.
-  # Stock Qwen4-35B-A3B in IQ4R-V4 (mean KL 0.026 vs BF16) with BF16 vision tower and RadixArk's DFlash2 drafter
-  # (file sha256 49b3919d...).
-  source: hf://rkcth/Qwen4-35B-A3B-Radiance-IQ4R-v4@06609aefa644dce1b3dfeb87b3e08f3f7c23bf4b
+  # StillDeadcode's IQ4R-V4 (radiance's author): GPTQ on 12.3M tokens incl. ~1M-token agentic traces, mean KL
+  # 0.0216 vs BF16, BF16 vision tower, DFlash2 drafter (file sha256 22a77600...).
+  source: hf://StillDeadcode/qwen4-35b-a3b-iqr-v4@f6492ec9713fd31cee438ebf6a2fbee16b0cda38
   format: custom
   quantization: IQR-V4
   files:
