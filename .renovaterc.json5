@@ -91,13 +91,13 @@
       datasourceTemplate: "github-tags"
     },
     {
-      description: "CNPG Database timescaledb version pin; moves with the extension image so ALTER EXTENSION UPDATE runs",
+      description: "CNPG Database vchord version pin; moves with the extension image so ALTER EXTENSION UPDATE runs",
       customType: "regex",
       managerFilePatterns: ["/cloudnative-pg/databases/resourceset\\.yaml$/"],
       matchStrings: [
-        'name: timescaledb\\n\\s+version: "(?<currentValue>\\d+\\.\\d+\\.\\d+)"'
+        'name: vchord\\n\\s+version: "(?<currentValue>\\d+\\.\\d+\\.\\d+)"'
       ],
-      depNameTemplate: "ghcr.io/tanguille/timescaledb",
+      depNameTemplate: "ghcr.io/tanguille/vchord",
       datasourceTemplate: "docker",
       extractVersionTemplate: "^(?<version>\\d+\\.\\d+\\.\\d+)-\\d+-trixie$"
     },
@@ -192,10 +192,7 @@
     },
     {
       description: "extension image build bases are the rolling tag of the PG_MAJOR build arg",
-      matchFileNames: [
-        "docker/timescaledb/Dockerfile",
-        "docker/vchord/Dockerfile"
-      ],
+      matchFileNames: ["docker/vchord/Dockerfile"],
       matchDatasources: ["docker"],
       enabled: false
     },
@@ -271,7 +268,7 @@
     {
       description: "VectorChord CNPG images and Memini database version",
       groupName: "vectorchord",
-      matchPackageNames: ["ghcr.io/tensorchord/vchord-scratch"]
+      matchPackageNames: ["ghcr.io/tanguille/vchord"]
     },
     {
       description: "obico web and ml-api images move together",
