@@ -7,9 +7,9 @@ metadata:
 spec:
   ai:
     groups:
-      # smart-free is a persisted omniroute combo (Logfare DeepSeek V4.1 Flash 1017; Gemini 3.8 Flash;
-      # Antigravity Gemini 3.8 Flash High; Logfare GLM 5.3, then Qwen 3.8 27B last). A model joins only if on par
-      # with qwen3.8-27b on the AA index and no successor at similar price exists, or it is another quota tier.
+      # smart-free is a combo persisted in omniroute's database; its steps and weights are not in git. A model joins
+      # only if it scores above the local Qwen4-35B-A3B (25) on the Artificial Analysis v5 index. Exception while
+      # supply is short: the DeepSeek V4.1 Flash base routes, which have no v5 score (the 1017 release has 32).
       - providers:
           - name: omniroute
             # Through pasteguard, which masks secrets before they reach the free providers.

@@ -32,24 +32,32 @@ models:
   qwen-4:
     aliases:
       - default # The primary model: a request without a model field gets qwen-4.
-    model: /models-qwen/35f3c90602053f4e/qwen4-35b-a3b-uncensored-iq4r-v4-df2.rad
+    model: /models-qwen/2532fb433df8a10a/qwen4-35b-a3b-iq4r-v4-df2.rad
     prefix-cache-save: /prefix-cache/qwen-4.pcs
-    # One session up to 896K: 1M did not fit beside the experts. i6r is 9.02 KiB a token against i8's 11.77; QualityBench
-    # quick 342/402 against i8's 349 (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-kv-and-context-2026-12-04).
+    # One session up to 800K: the claim (28.36 GiB, measured) leaves ~1.9 GiB for a transcode while qwen-4 reloads;
+    # at 896K (29.22 GiB) a FileFlows transcode blocked the reload. i6r is 9.02 KiB a token against i8's 11.77; QualityBench quick
+    # 342/402 against i8's 349 (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-kv-and-context-2026-12-04).
     kv-cache-dtype: i6r
-    max-model-len: 917504 # The fleet grants one full-length session's KV, so this also sizes the pool (9.34 GiB, 1.9 GiB free).
-    max-num-seqs: 12 # 12 sessions: +13% aggregate on prodshape (16-98K prompts), 0 preemptions.
-    ngram-placement: disk # 19 GiB PLE table: in VRAM it takes the KV pool, in host RAM it overruns the pod limit.
+    max-model-len: 819200 # The fleet grants one full-length session's KV, so this also sizes the pool.
+    # Half the default 2048: the activation arena shrinks 0.87 GiB, ~95K more context; prefill at 32-64K ~15% slower.
+    max-num-batched-tokens: 1024
+    max-num-seqs: 16 # 12 gave +13% aggregate over 8 on prodshape (16-98K prompts), 0 preemptions; 16 untested under load.
+    # Experts' host room, on top of the embedding and towers (default 0): a full-length session pushes ~50 MiB of
+    # experts off the card, which need a tier.
+    host-pool-mib: 128
+    ngram-placement: disk # 19 GiB PLE table: in host RAM no faster on a quiet card (2026-12-05) and +7.2 GiB pod memory.
     # The template takes xhigh, high (its default) and low; its own "off" conflicts with the engine's enable_thinking, so
     # off and none (qwen-4-auto's no-thinking pick) map to the engine's none, which turns thinking off. Also for kwargs.
     reasoning-effort-map:
       medium: high
       none: none
       off: none
-    num-speculative-tokens: 7 # The DFlash2 block drafter (the container has no MTP head); adaptive verifies only what pays.
+    num-speculative-tokens: 7 # The DFlash2 block drafter (no MTP head in the container); adaptive verifies only what pays.
     draft-window: adaptive
     checkpoint-draft-window: true
     checkpoint-policy: tip-only # One state snapshot per session.
-    # Not auto: upstream saw KFD evict the GPU queues at 320 auto slots (tp 2, geometric-backoff). tip-only auto would be 24-36, untested.
-    checkpoint-slots: 16
+    # bf16 halves a snapshot's f32 state (a resume rounds it once): 32 slots pin ~1.25 GiB, 16 f32 ones 1.10. Not auto
+    # (KFD evictions at 320): inkling2-mini-2026-11.md#qwen-4-snapshots-2026-12-05.
+    checkpoint-dtype: bf16
+    checkpoint-slots: 32
     prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.
