@@ -40,10 +40,14 @@ spec:
             matchLabels:
               grafana.internal/instance: grafana
           allowCrossNamespaceImport: true
-      # Chart 0.100.0 disables the empty-by-design dashboards by default now
-      # (AIX/Darwin/Windows, Prometheus, duplicate node/k8s-resources); only
-      # these five stay enabled there, and they remain disabled here.
+      # 0.100.0 disables the empty and overlapping kube-prometheus dashboards itself.
       dashboards:
+        # 0.100.0 disables these; kept on for requests vs allocatable.
+        k8s-resources-cluster:
+          enabled: true
+        k8s-resources-node:
+          enabled: true
+        # Still enabled by 0.100.0 via the kube-prometheus source, so pinned off here.
         cluster-total:
           enabled: false
         namespace-by-pod:
