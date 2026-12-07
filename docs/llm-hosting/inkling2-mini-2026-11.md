@@ -91,9 +91,9 @@ Live pod, clients blocked; QualityBench quick at the server default effort `high
 
 ### qwen-4 scheduler trial (2026-12-06)
 
-Three settings from an outside review, each live for 30 minutes under the same load: a full QualityBench MMLU-Pro pass at 16 concurrent plus Hermes, on rkcth IQ4R-v4 at 800K, every arm restarted until the decode step was in the fast band (11.8-12.6 ms). Time to 950 of 1000 MMLU-Pro items and Hermes' median time to first token:
+Three settings from an outside review, each live for 30 minutes under the same load: a full QualityBench MMLU-Pro pass at 16 concurrent plus Hermes, on rkcth IQ4R-v4 at 800K, every arm restarted until the decode step was in the fast band (11.8-12.6 ms). Time to 950 of 1000 MMLU-Pro items, Hermes' median time to first token, and `store_full` snapshot evictions over each arm's 30 minutes (one run an arm):
 
-| arm | 950 items | Hermes TTFT p50 (n) | snapshot `store_full` |
+| arm | 950 items | Hermes TTFT p50 (n) | `store_full` evictions |
 | --- | --- | --- | --- |
 | defaults (`sched-policy: latency`, `busy-prefill-chunk: auto`, 32 slots) | 1679 s | 1.76 s (23) | 0 |
 | `sched-policy: throughput` | 1493 s | 2.62 s (11) | 0 |
@@ -101,7 +101,7 @@ Three settings from an outside review, each live for 30 minutes under the same l
 | throughput, `busy-prefill-chunk: 512` | 1705 s | 4.27 s (25) | 0 |
 | all three | 1668 s | 2.98 s (9) | 0 |
 
-Kept the defaults. The two throughput arms that differ only in unused snapshot slots differ by 10%, so no arm is faster beyond noise. `throughput` admits the request with the least prefill left first, so the bench's short prompts went ahead of Hermes' turns, and a 512-token chunk cap slowed Hermes' prefill most. No arm filled 32 snapshot slots.
+Kept the defaults. `throughput` reached 950 items 11% sooner, but that is one run, and the two throughput arms that differ only in snapshot slots already differ by 10%, so the gain is unconfirmed; it also raised Hermes' median time to first token from 1.76 s to 2.62 s. `throughput` admits the request with the least prefill left first, which would put the bench's short prompts ahead of Hermes' turns (admission order was not measured here). The 512-token chunk cap gave Hermes the slowest first token. No arm evicted a snapshot for a full store, so the 16 extra slots were never needed.
 
 ### qwen-4 snapshots (2026-12-05)
 
