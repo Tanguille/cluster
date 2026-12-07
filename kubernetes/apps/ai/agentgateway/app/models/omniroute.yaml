@@ -8,8 +8,8 @@ spec:
   ai:
     groups:
       # smart-free is a combo persisted in omniroute's database; its steps and weights are not in git. A model joins
-      # only if it scores above the local Qwen4-35B-A3B (25) on the Artificial Analysis v5 index. Exception until
-      # benched against qwen-4: the DeepSeek V4.1 Flash base routes, which have no v5 score (the 1017 release has 32).
+      # only if it scores above the local Qwen4-35B-A3B (25) on the Artificial Analysis v5 index. Exception while
+      # supply is short: the DeepSeek V4.1 Flash base routes, which have no v5 score (the 1017 release has 32).
       - providers:
           - name: omniroute
             # Through pasteguard, which masks secrets before they reach the free providers.
