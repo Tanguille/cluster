@@ -28,7 +28,7 @@ spec:
   # mode: rerank auto-appends --reranking --embedding --pooling rank --cache-ram 0; no hand-wired flags.
   mode: rerank
   # Image and JIT cache: see decision.yaml.
-  image: ghcr.io/ggml-org/llama.cpp:server-cuda13@sha256:48f9775defb9f661099330bd5ca1ffdfedb06d40a1ec27df3752c4381b4d24b0
+  image: ghcr.io/ggml-org/llama.cpp:server-cuda13@sha256:9f64fc941b0ab89ce3e9a81c18b6ebcf868e08bc476f9a33561ec2dffe00dc0f
   env:
     - name: CUDA_CACHE_PATH
       value: /cuda-cache/.nv-compute-cache

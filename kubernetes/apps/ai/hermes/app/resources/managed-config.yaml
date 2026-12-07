@@ -4,15 +4,18 @@ model:
   default: qwen-4-auto
   provider: custom
   base_url: http://agentgateway.ai.svc.cluster.local:4000/v1
-  # The engine's max-model-len; compaction fires at the default 0.5 of it.
-  context_length: 262144
-  max_tokens: 8192
+  # qwen-4's max-model-len (radiance fleet config); compaction fires at the default 0.5 of it. Sessions past ~100K
+  # share qwen-4's 800K KV pool, so a few long ones push others' cache to the host tier.
+  context_length: 819200
+  # Thinking plus answer. Qwen4's card allows far more for agentic work; 32K leaves high effort room to finish
+  # without letting a thinking loop hold a slot for long.
+  max_tokens: 32768
   supports_vision: true
 # Keyed by model.default: rename both together on a model cutover.
 model_overrides:
   custom:
     qwen-4-auto:
-      context_window: 262144
+      context_window: 819200
 providers:
   custom:
     stale_timeout_seconds: 600
@@ -42,7 +45,14 @@ compression:
   hygiene_hard_message_limit: 400
 auxiliary:
   compression:
+    # The main model's window, not the 262144 the profiles still carry from Inkling and qwen-3.8.
+    context_length: 819200
     timeout: 600
+  # qwen-4 reads images itself (tested); every profile pinned inkling-2-mini, which swapped the card to Inkling
+  # for each image and back.
+  vision:
+    provider: main
+    model: qwen-4
   approval:
     timeout: 60
   triage_specifier:
@@ -68,7 +78,8 @@ skills:
   # Defaults to false, so named profiles wrote skills unscanned; root already had it on.
   guard_agent_created: true
 agent:
-  reasoning_effort: medium
+  # Qwen4's template has no medium (radiance maps it to high); high is its own default. qwen-4-auto overrides it.
+  reasoning_effort: high
   # Unlike SOUL.md, this block also reaches delegate_task subagents, which trip the breaker most.
   environment_hint: >-
     ToolHive: never guess a tool name or argument; call mcp__toolhive__find_tool first when unsure.
