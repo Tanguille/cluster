@@ -100,10 +100,6 @@ spec:
         login: true
         passwordSecret:
           name: miru-db
-      - name: tracearr
-        login: true
-        passwordSecret:
-          name: tracearr-db
       - name: orbit
         login: true
         passwordSecret:
@@ -126,7 +122,7 @@ spec:
       maintenance_work_mem: 512MB
       # Default -1 lets each of the 3 autovacuum workers take maintenance_work_mem; 128MB covers these small DBs.
       autovacuum_work_mem: 128MB
-      # CNPG defaults to 32. Per-gather stays at the default 2: each parallel worker builds its own relcache and work_mem; tracearr's chunk relcache is ~0.7GiB per backend.
+      # CNPG defaults to 32. Per-gather stays at the default 2: each parallel worker builds its own relcache and work_mem.
       max_parallel_workers: "4"
       min_wal_size: 2GB
       max_wal_size: 8GB
@@ -157,28 +153,14 @@ spec:
       track_io_timing: "on"
       track_wal_io_timing: "on"
       # log_lock_waits (default on since 19) covers slow lock waits; not log_min_duration_statement, it ships literals into logs.
-      # tracearr's TimescaleDB; values from the official README.
-      timescaledb.telemetry_level: "off"
-      # TimescaleDB needs more lock slots than the default; 19 halved what a slot holds, so 256 equals 128 on 18.
-      max_locks_per_transaction: "256"
     shared_preload_libraries:
       - "vchord.so"
-      - "timescaledb"
     # pgvector is bundled in the image; a mounted copy would be shadowed ($system leads extension_control_path).
     extensions:
+      # pgsty/vchord fork built by docker/vchord; tensorchord publishes no pg19 image.
       - name: vchord
         image:
-          # Move to a pg19 build before merge; none is published yet.
-          reference: ghcr.io/tensorchord/vchord-scratch:pg18-v1.1.1
-        # vchord-scratch mirrors the base image's install tree, not CNPG's lib/ share/ layout, which never finds vchord.so.
-        dynamic_library_path:
-          - /usr/lib/postgresql/19/lib
-        extension_control_path:
-          - /usr/share/postgresql/19
-      # Community TSL build from docker/timescaledb: the Apache-2.0 edition lacks the continuous aggregates and compression tracearr needs.
-      - name: timescaledb
-        image:
-          reference: ghcr.io/tanguille/timescaledb:2.32.2-18-trixie
+          reference: ghcr.io/tanguille/vchord:1.5.0-19-trixie
   resources:
     requests:
       cpu: 500m
@@ -186,8 +168,7 @@ spec:
       memory: 2Gi
     limits:
       cpu: 4
-      # Temporary: tracearr's 4,339 one-day chunks load ~0.7GiB of relcache per backend; 4Gi OOM-killed 3 times on 2026-11-17. Back to 4Gi after the chunk drop.
-      memory: 6Gi
+      memory: 4Gi
   monitoring:
     enablePodMonitor: true
     customQueriesConfigMap:

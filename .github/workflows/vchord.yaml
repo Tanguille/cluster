@@ -27,7 +27,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        # PG19 only: the cluster stays on tensorchord vchord-scratch until the PG19 upgrade.
+        # The cluster's PostgreSQL major.
         pg: ["19"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
