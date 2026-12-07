@@ -9,7 +9,7 @@ spec:
     kind: OCIRepository
     spec:
       ref:
-        tag: 0.99.1
+        tag: 0.100.0
       url: oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-k8s-stack
   interval: 1h
   values:
@@ -40,44 +40,14 @@ spec:
             matchLabels:
               grafana.internal/instance: grafana
           allowCrossNamespaceImport: true
-      # Bundle dashboards that stay empty here: no AIX/Darwin/Windows nodes,
-      # no Prometheus, no instance:node_* recording rules, one cluster.
+      # 0.100.0 disables the empty and overlapping kube-prometheus dashboards itself.
       dashboards:
-        nodes-aix:
-          enabled: false
-        nodes-darwin:
-          enabled: false
-        k8s-resources-windows-cluster:
-          enabled: false
-        k8s-resources-windows-namespace:
-          enabled: false
-        k8s-resources-windows-pod:
-          enabled: false
-        k8s-windows-cluster-rsrc-use:
-          enabled: false
-        k8s-windows-node-rsrc-use:
-          enabled: false
-        prometheus:
-          enabled: false
-        prometheus-remote-write:
-          enabled: false
-        node-rsrc-use:
-          enabled: false
-        node-cluster-rsrc-use:
-          enabled: false
-        k8s-resources-multicluster:
-          enabled: false
-        # Covered by kubernetes-views-* plus k8s-resources-cluster/node (requests vs allocatable).
-        k8s-resources-namespace:
-          enabled: false
-        k8s-resources-nodes-overview:
-          enabled: false
-        k8s-resources-pod:
-          enabled: false
-        k8s-resources-workload:
-          enabled: false
-        k8s-resources-workloads-namespace:
-          enabled: false
+        # 0.100.0 disables these; kept on for requests vs allocatable.
+        k8s-resources-cluster:
+          enabled: true
+        k8s-resources-node:
+          enabled: true
+        # Still enabled by 0.100.0 via the kube-prometheus source, so pinned off here.
         cluster-total:
           enabled: false
         namespace-by-pod:
@@ -87,12 +57,6 @@ spec:
         pod-total:
           enabled: false
         workload-total:
-          enabled: false
-        # Covered by node-exporter-full.
-        nodes:
-          enabled: false
-        # Covered by kubernetes-system-api-server.
-        apiserver:
           enabled: false
 
     defaultDatasources:
