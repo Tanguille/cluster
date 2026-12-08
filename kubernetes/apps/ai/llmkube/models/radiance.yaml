@@ -135,6 +135,8 @@ spec:
     # The engine warns when it pins over 80% of the limit. A ceiling, not a reservation: 64Gi would pass
     # control-1's 59 GiB allocatable.
     memoryLimit: 48Gi
+  endpoint:
+    port: 8000
   probeOverrides:
     # Liveness only, readiness is llmkube's default. /health is the process: 200 once it listens, whichever model is
     # loaded. The fleet's stuck-exit (60 s) ends a wedged one; LLMEngineStalled pages.
