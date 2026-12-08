@@ -4,7 +4,7 @@
 
 ## Engine and model
 
-- Image: our `ghcr.io/tanguille/radiance:pcs-b63623eb`, upstream `stilldeadcode/radiance` 2.5.0 plus `--prefix-cache-save` (see [Prefix cache across restarts](#prefix-cache-across-restarts-2026-12-03)). Our PR [#613](https://codeberg.org/StillDeadcode/radiance/pulls/613) was closed unmerged on 11-27 and landed unchanged in 2.4.0: the `moe_gather_inv` slot table, packed 8-row verifies, live prefill splits, the compact verify workgroup and keyed WMMA mixed passes. `RADIANCE_REL_VARIANT=2` and spizzerp's `RADIANCE_REL_COMPACT_MIN=1` ([Tangenius/radiance#1](https://codeberg.org/Tangenius/radiance/pulls/1)) are off by default and set in `models/radiance.yaml`. Until 2.4.1 we ran our own `attnrel-<sha>` build of 2.3.0 plus #613; the dated sections below measure those builds.
+- Image: upstream `docker.io/stilldeadcode/radiance` 2.6.0, which carries our `--prefix-cache-save` (see [Prefix cache across restarts](#prefix-cache-across-restarts-2026-12-03)). Our PR [#613](https://codeberg.org/StillDeadcode/radiance/pulls/613) was closed unmerged on 11-27 and landed unchanged in 2.4.0: the `moe_gather_inv` slot table, packed 8-row verifies, live prefill splits, the compact verify workgroup and keyed WMMA mixed passes. `RADIANCE_REL_VARIANT=2` and spizzerp's `RADIANCE_REL_COMPACT_MIN=1` ([Tangenius/radiance#1](https://codeberg.org/Tangenius/radiance/pulls/1)) are off by default and set in `models/radiance.yaml`. Until 2.4.1 we ran our own `attnrel-<sha>` build of 2.3.0 plus #613; the dated sections below measure those builds.
 - After an image bump, from `docs/llm-hosting`: `python3 bench/qualitygate.py needle --model inkling-2-mini --chat-needles` (and `--model qwen-4`), then `bench/prodshape.py --levels 8` with 0 preemptions. The card holds one engine, so a bench means stopping production.
 - Model: upstream's [StillDeadcode/inkling-2-mini-iq4r-v4](https://huggingface.co/StillDeadcode/inkling-2-mini-iq4r-v4), a ready `.rad` (IQR-V4 experts, DFlash2 drafter, vision tower). 2.3.0 refuses the older NVFP4/DSpark containers by name.
 
@@ -63,8 +63,8 @@ Gates with compact-min on: drafter-off agreement 100% (0/60, warm vs cold 20/20)
 
 radiance 2.x serves several models from one process (upstream `docs/MULTIMODEL.md`). `qwen-4` (Qwen4-35B-A3B, `qwen4_moe`, replaced `qwen-3.8` on 2026-12-04) is the second entry of the fleet config; agentgateway sends it to the same Service (`agentgateway/app/models/qwen-4.yaml`).
 
-- Weights: [davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4-DFlash2](https://huggingface.co/davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4-DFlash2) since 2026-12-05, prefetched by the `qwen4-35b` Model: [OpenUncensored/Qwen4-35B-A3B-Uncensored](https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored) in IQ4R-V4 with the vision tower and RadixArk's DFlash2 drafter (depth 7, adaptive window) merged in, no MTP head. It complies with requests stock Qwen refuses. Its 19 GiB PLE n-gram table is read from the container on disk (`ngram-placement: disk`). Before that: [zihaomu/Qwen4-35B-A3B-Radiance-IQR-V4](https://huggingface.co/zihaomu/Qwen4-35B-A3B-Radiance-IQR-V4) (stock, MTP head, mean KL 0.040 against BF16).
-- Carried over from qwen-3.8 untested: `tip-only`, `prefix-resume: nearest`. `checkpoint-slots: 16`, not auto: upstream saw KFD evict the GPU queues at 320 auto slots. The template takes only `xhigh`, `high`, `low` and `off`, so `qwen-4` defaults to `high` and the engine maps a client's `medium` to `high`. Reading the table from disk needs the `libavx` kernel library (`server.kernels`). The Sharp chat template and `preserve_thinking` were qwen-3.8 only and are gone.
+- Weights: [StillDeadcode/qwen4-35b-a3b-iqr-v4](https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iqr-v4) `iq4r-v4-df2` since 2026-12-07, prefetched by the `qwen4-35b` Model: stock Qwen4-35B-A3B in IQ4R-V4 (mean KL 0.0216 against BF16 over 5.5M positions), BF16 vision tower, DFlash2 drafter (depth 7, adaptive window), no MTP head; weights 18.31 GiB; since 2026-12-08 i4r KV at 1M (pool 1,140,736 tokens, claim 28.37 GiB): full QualityBench 3,420 against i6r's 3,424 at 800K (28.36 GiB), needles 3/3 at ~916K, decode step ~14 ms against ~12 ms. Its 19 GiB PLE n-gram table is read from the container on disk (`ngram-placement: disk`). Against rkcth's IQ4R-v4 on the same harness: full QualityBench 3,424 vs 3,420 items, BetterBench single stream 227.5 tok/s in the fast band. Before that, [rkcth/Qwen4-35B-A3B-Radiance-IQ4R-v4](https://huggingface.co/rkcth/Qwen4-35B-A3B-Radiance-IQ4R-v4) (mean KL 0.026). Sized live on 2026-12-05 (16 sessions, i6r): weights 18.36 GiB; at 640K the claim is 27.77 GiB with 2048-token steps and 26.89 with 1024; 748K with 1024 claims 27.90 and reloaded beside a FileFlows transcode; 800K (819200) claims 28.31 (2026-12-06), leaving ~1.9 GiB for a transcode during a reload. Before that the same day: [davetha's uncensored IQ4R-V4 + DFlash2](https://huggingface.co/davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4-DFlash2), and before that [zihaomu/Qwen4-35B-A3B-Radiance-IQR-V4](https://huggingface.co/zihaomu/Qwen4-35B-A3B-Radiance-IQR-V4) (stock, MTP head, mean KL 0.040). KV streaming (`kv-resident`) loads 1M at a 24.69 GiB claim and passed 3/3 needles at ~915K, but decoded 10% (single stream) to 24% (8 sessions) slower than the resident cache on 2.6.0.
+- Carried over from qwen-3.8 untested: `tip-only`, `prefix-resume: nearest`. Snapshot slots: see [qwen-4 snapshots](#qwen-4-snapshots-2026-12-05). The template takes only `xhigh`, `high`, `low` and `off`, so `qwen-4` defaults to `high` and the engine maps a client's `medium` to `high`. Reading the table from disk needs the `libavx` kernel library (`server.kernels`). The Sharp chat template and `preserve_thinking` were qwen-3.8 only and are gone.
 - The two never fit on the card together. A request for the one not loaded takes the card once the other has served its quantum (5-30 s) and drained (30 s; open streams are then cut). The leaving model unloads (`park: ram: never`) and saves its prefix cache, so the pod pins one model's host memory at a time. Under mixed traffic the two swap back and forth.
 - Equal priority, no `ttl`.
 - `warm-up: false`: nothing loads at start. The pod is ready before Inkling is, and the first request waits for its load (up to `load-timeout`, 120 s).
@@ -89,6 +89,37 @@ Live pod, clients blocked; QualityBench quick at the server default effort `high
 - i6r's single-stream BetterBench (82 tok/s) ran wholly in the card's slow 27 ms band; the prodshape run after it on the same pod decoded at 11.7 ms, as i8 does. Not re-measured in the fast band.
 - i6r costs 7 of 402 items on the quick tier (a tenth of each task, not a paired test); GSM8K (-6) and MBPP+ (-4) carry it.
 
+### qwen-4 scheduler trial (2026-12-06)
+
+Three settings from an outside review, each live for 30 minutes under the same load: a full QualityBench MMLU-Pro pass at 16 concurrent plus Hermes, on rkcth IQ4R-v4 at 800K, every arm restarted until the decode step was in the fast band (11.8-12.6 ms). Time to 950 of 1000 MMLU-Pro items, Hermes' median time to first token, and `store_full` snapshot evictions over each arm's 30 minutes (one run an arm):
+
+| arm | 950 items | Hermes TTFT p50 (n) | `store_full` evictions |
+| --- | --- | --- | --- |
+| defaults (`sched-policy: latency`, `busy-prefill-chunk: auto`, 32 slots) | 1679 s | 1.76 s (23) | 0 |
+| `sched-policy: throughput` | 1493 s | 2.62 s (11) | 0 |
+| throughput, 48 slots | 1649 s | 2.96 s (8) | 0 |
+| throughput, `busy-prefill-chunk: 512` | 1705 s | 4.27 s (25) | 0 |
+| all three | 1668 s | 2.98 s (9) | 0 |
+
+Kept the defaults. `throughput` reached 950 items 11% sooner, but that is one run, and the two throughput arms that differ only in snapshot slots already differ by 10%, so the gain is unconfirmed; it also raised Hermes' median time to first token from 1.76 s to 2.62 s. `throughput` admits the request with the least prefill left first, which would put the bench's short prompts ahead of Hermes' turns (admission order was not measured here). The 512-token chunk cap gave Hermes the slowest first token. No arm evicted a snapshot for a full store, so the 16 extra slots were never needed.
+
+### qwen-4 snapshots (2026-12-05)
+
+A prefix hit on qwen-4 resumes only from a linear-state snapshot at or below it; with none, the cached attention blocks are recomputed too (`radiance:prefix_hit_cuts_total{reason="no_snapshot"}`). On 2.5.0 the host tier held ~160 sessions against 16 snapshot slots of 70.08 MiB (1.10 GiB pinned), 60 MiB of each the f32 GDN state.
+
+Baseline, production Saturday 12-05 09:00-15:00 (779 requests, 0 preemptions, at most 8 running): 535 `no_snapshot` cuts, 2.45M of 34.8M prompt tokens recomputed (7.0%), 62 `store_full` snapshot evictions (0.080 a request). The mean cut is 4.6K tokens: evicted session tips (a whole context) mixed with shared heads such as a system prompt, whose snapshot `tip-only` retires once the session that took it moves on. More slots spare only the tips; the default `geometric-backoff` keeps a session's earliest snapshot too, at ~9 slots per 100K session on qwen-3.8 ([radiance-2026-11.md](radiance-2026-11.md#cache)).
+
+2.6.0's `checkpoint-dtype: bf16` stores the f32 state at half width (the live state stays f32; a resume rounds it once), so 32 slots, upstream's suggested count for this model at tp 1, pin ~1.25 GiB (~40 MiB each). Fixed, not auto: upstream saw KFD evict the GPU queues at 320 auto slots. Re-measure on a Saturday whose whole 09:00-15:00 window falls after the rollout and the bench gates, as instant queries at 15:00:
+
+```promql
+sum(increase(radiance:prefix_hit_cut_tokens_total{model_name="qwen-4"}[6h]))
+  / sum(increase(vllm:prompt_tokens_total{model_name="qwen-4"}[6h]))
+sum(increase(radiance:prefix_cache_ckpt_evictions_by_reason_total{model_name="qwen-4",reason="store_full"}[6h]))
+  / sum(increase(vllm:request_success_total{model_name="qwen-4"}[6h]))
+```
+
+Back to f32 and 16 if the needle gate fails or neither ratio drops.
+
 ### qwen-3.8 against Inkling (2026-11-27, same build, same card)
 
 BetterBench 20 passes a category; QualityBench quick, thinking on at effort medium, on the same items (Inkling's run on `attnrel-495db507`).
@@ -106,9 +137,9 @@ qwen scores equal or one to three items higher on every task; every paired 95% i
 
 ## Prefix cache across restarts (2026-12-03)
 
-The pod runs our build `ghcr.io/tanguille/radiance:pcs-b63623eb` (`pcs-1a17434f` on 2.4.1 until 12-04): upstream 2.5.0 plus `--prefix-cache-save` ([radiance#797](https://codeberg.org/StillDeadcode/radiance/pulls/797), for [#391](https://codeberg.org/StillDeadcode/radiance/issues/391)). On a graceful stop or a swap's unload each model writes its host tier, snapshots and session rows to its own file on PVC `radiance-prefix-cache` (`/prefix-cache`); the next load of that model reads it once and deletes it. The identity includes the engine version, so an image bump starts cold once.
+`--prefix-cache-save` is ours ([radiance#797](https://codeberg.org/StillDeadcode/radiance/pulls/797), for [#391](https://codeberg.org/StillDeadcode/radiance/issues/391)), upstream since 2.6.0; before that the pod ran our `pcs-<sha>` builds of 2.4.1 and 2.5.0. On a graceful stop or a swap's unload each model writes its host tier, snapshots and session rows to its own file on PVC `radiance-prefix-cache` (`/prefix-cache`); the next load of that model reads it once and deletes it. The identity includes the engine version, so an image bump starts cold once.
 
-Live test on the card (12-03): two 30K-word conversations, 4.18 GiB saved in 7.0 s on SIGTERM, loaded in 2.1 s; after the restart they started in 1.15 s and 0.41 s against 6.0 s for a fresh one. The InferenceService has no `terminationGracePeriodSeconds`, so the pod stops within 30 s: a save that runs past it (a full tier is ~25 GiB) leaves only a `.tmp`, never read, and the next start is cold as before. Go back to `docker.io/stilldeadcode/radiance` once a release carries #797; until then Renovate proposes no engine bumps for this pod.
+Live test on the card (12-03): two 30K-word conversations, 4.18 GiB saved in 7.0 s on SIGTERM, loaded in 2.1 s; after the restart they started in 1.15 s and 0.41 s against 6.0 s for a fresh one. The InferenceService has no `terminationGracePeriodSeconds`, so the pod stops within 30 s: a save that runs past it (a full tier is ~25 GiB) leaves only a `.tmp`, never read, and the next start is cold as before. A full qwen-4 tier saved within it on 12-05: 17.18 GiB (162 sessions, 16 snapshots), loaded in 16.9 s.
 
 ## Outside git
 

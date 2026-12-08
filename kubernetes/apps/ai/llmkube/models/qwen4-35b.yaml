@@ -9,7 +9,7 @@ spec:
   storageClassName: openebs-hostpath
   resources:
     requests:
-      # The .rad is 42.8 GB.
+      # The .rad is 43.5 GB.
       storage: 48Gi
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
@@ -20,12 +20,13 @@ metadata:
 spec:
   # qwen-4 of the radiance fleet (docs/llm-hosting/inkling2-mini-2026-11.md). Its .rad path in
   # resources/radiance.yaml names the cache dir, sha256 of this source (first 16 hex): bump both together.
-  # OpenUncensored's Qwen4-35B-A3B in IQ4R-V4 with RadixArk's DFlash2 drafter merged in (file sha256 7f14daff...).
-  source: hf://davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4-DFlash2@ff20563d96af7769ee51483c950d046cd7de5401
+  # StillDeadcode's IQ4R-V4 (radiance's author): GPTQ on 12.3M tokens incl. ~1M-token agentic traces, mean KL
+  # 0.0216 vs BF16, BF16 vision tower, DFlash2 drafter (file sha256 22a77600...).
+  source: hf://StillDeadcode/qwen4-35b-a3b-iqr-v4@d9d4be884da6da7b7b80cdc77fd3de6c38202bee
   format: custom
   quantization: IQR-V4
   files:
-    - qwen4-35b-a3b-uncensored-iq4r-v4-df2.rad
+    - qwen4-35b-a3b-iq4r-v4-df2.rad
   # No InferenceService of its own fetches it, so the operator does, into this claim on control-1.
   prefetch: true
   prefetchNodeSelector:

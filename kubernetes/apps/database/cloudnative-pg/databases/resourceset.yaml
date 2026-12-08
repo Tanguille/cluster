@@ -31,7 +31,7 @@ spec:
         # Both must exist before kritika's first start; vchord is already in shared_preload_libraries.
         - &vchord
           name: vchord
-          version: "1.1.1"
+          version: "1.5.0"
         - *vector
     - name: mealie
       extensions:
@@ -41,16 +41,12 @@ spec:
         # Keep vchord and vector paired; Memini's live vchordrq indexes require both.
         - *vchord
         - *vector
+    - name: miru
     - name: nextcloud
     - name: prowlarr
     - name: radarr
     - name: sonarr
     - name: spoolman
-    - name: tracearr
-      extensions:
-        # Version must match the timescaledb image tag in cluster.yaml.
-        - name: timescaledb
-          version: "2.32.2"
   resources:
     - apiVersion: postgresql.cnpg.io/v1
       kind: Database
