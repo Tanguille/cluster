@@ -51,6 +51,7 @@ class CronHealthTests(unittest.TestCase):
         self.assertEqual(gauge("enabled", "disabled"), 0)
         self.assertEqual(gauge("enabled", "completed"), 0)
         self.assertEqual(gauge("completed", "completed"), 1)
+        self.assertEqual(metrics["hermes_cron_tldr_trim_active"], "1")
 
     def test_stores_and_metric_escaping(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -122,7 +123,10 @@ class CronHealthTests(unittest.TestCase):
                     for kind in ("Job", "Delivery")]})
             # The plugin did not wrap delivery: fires after for: 30m.
             fixture["tests"].append({
-                "interval": "10m", "input_series": [{"series": "hermes_cron_tldr_trim_active", "values": "0+0x6"}],
+                "interval": "10m", "input_series": [
+                    {"series": key, "values": f"{value}+0x6"}
+                    for key, value in (line.split() for line in cron.render([], 0, trim_active=0).splitlines())
+                    if key == "hermes_cron_tldr_trim_active"],
                 "promql_expr_test": [{"expr": 'ALERTS{alertname="HermesCronTldrTrimInactive",alertstate="firing"}',
                                       "eval_time": t, "exp_samples": samples}
                                      for t, samples in (("20m", []), ("40m", [{"labels": '{__name__="ALERTS",alertname="HermesCronTldrTrimInactive",alertstate="firing",severity="warning"}', "value": 1}]))]})
