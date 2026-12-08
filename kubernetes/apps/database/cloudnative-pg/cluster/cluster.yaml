@@ -9,8 +9,8 @@ metadata:
 spec:
   imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:1bc76135bc5d85412cac6b921aa18999a65fc95ffb5e7232b4c60046c94f52ff
   instances: 3
-  # restart, not switchover: the webhook refuses an image and a parameter change together under switchover (the PG19 upgrade); back to switchover after it.
-  primaryUpdateMethod: restart
+  # An image and a parameter change in one apply is refused under switchover; split them, or use restart for a major upgrade.
+  primaryUpdateMethod: switchover
   # Hostpath PVs pin each instance; a preempted one never returns and deadlocks drains.
   priorityClassName: homelab-critical
   storage:
