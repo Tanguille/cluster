@@ -18,9 +18,9 @@ spec:
     - "-allowed-hosts"
     - "*"
     # Grafana OSS + Prometheus/Alertmanager only; Cloud, Pyroscope, Loki and
-    # Sift-backed tools have no datasource here.
+    # Sift-backed tools have no datasource here. No Image Renderer, so no rendering.
     - "-enabled-tools"
-    - "search,datasource,prometheus,alerting,dashboard,folder,annotations,rendering,navigation"
+    - "search,datasource,prometheus,alerting,dashboard,folder,annotations,navigation,runpanelquery"
   env:
     - name: GRAFANA_URL
       value: http://grafana-service.observability.svc.cluster.local:3000
