@@ -577,7 +577,8 @@ spec:
                 labels:
                   severity: warning
               # Backs the NotReady mutes for these apps. Pending pods have no Ready series, hence `unless`. Keyed on
-              # the owning ReplicaSet so a preempted-and-replaced pod does not restart the 2h timer.
+              # the owning ReplicaSet so a preempted-and-replaced pod does not restart the 2h timer. The phase filter
+              # drops finished pods: Completed Job pods and Failed pods a newer ReplicaSet already replaced.
               - alert: HomelabOptionalPodNotReady
                 annotations:
                   summary: "{{ $labels.namespace }}/{{ $labels.created_by_name }} (homelab-optional) has had a pod not Ready for 2h."
@@ -585,6 +586,7 @@ spec:
                   count by (namespace, created_by_name) (
                     kube_pod_info{priority_class="homelab-optional"}
                     unless on (namespace, pod) (kube_pod_status_ready{condition="true"} == 1)
+                    and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1)
                   )
                 for: 2h
                 labels:
