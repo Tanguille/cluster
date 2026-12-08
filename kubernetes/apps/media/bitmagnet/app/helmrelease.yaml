@@ -121,7 +121,7 @@ spec:
             # Deleting through GraphQL blocklists the hashes, so the crawler does not re-add them.
             image:
               repository: python
-              tag: 3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+              tag: 3.15.3-slim-trixie@sha256:3d798c82cc312c95993cb79b1b22b02c838fc5fa6f43beb5cffe75d067cadc4e
             command: [python3, /prune/prune-delete.py]
             resources: *job-resources
             securityContext: *container-security
