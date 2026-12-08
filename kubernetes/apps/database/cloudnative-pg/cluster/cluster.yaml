@@ -132,6 +132,8 @@ spec:
       checkpoint_warning: "60"
       # on would also pick zstd in this image; explicit avoids a silent fallback on a build without zstd.
       wal_compression: "zstd"
+      # Post-quantum hybrid key exchange first; image OpenSSL 3.5+ supports it, PG default is X25519:prime256v1.
+      ssl_groups: "X25519MLKEM768:X25519:prime256v1"
       wal_buffers: 32MB
       # Many small DBs: more aggressive autovacuum + freeze than defaults.
       autovacuum_vacuum_scale_factor: "0.02"
