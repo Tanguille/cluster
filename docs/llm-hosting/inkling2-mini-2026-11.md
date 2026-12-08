@@ -10,7 +10,7 @@
 
 ## Config and why
 
-The engine takes only `--config`: `kubernetes/apps/ai/llmkube/models/resources/radiance.yaml`, mounted from a ConfigMap, with each key's reason beside it. A change does not roll the pod; restart it. The adaptive draft window beat a fixed one by 7-14%.
+The engine takes only `--config`: llmkube's radiance runtime renders it from `spec.radianceConfig` in `kubernetes/apps/ai/llmkube/models/radiance.yaml`, with each key's reason beside it. A change rolls the pod through `rolloutPolicy`. The adaptive draft window beat a fixed one by 7-14%.
 
 ## Measurements (2026-11-23, 210 W cap)
 
@@ -175,4 +175,4 @@ Clients configured on PVCs or in apps name the model themselves. The clients in 
 
 ## Rollback
 
-Serve `qwen-4` as the main model: point the clients outside git at it; the gateway already routes it. To drop it, remove its entry from `resources/radiance.yaml`, `agentgateway/app/models/qwen-4.yaml`, its two `modelcatalog.yaml` rates and the `AgentgatewayRequestsFailing` mute regex, then restart the pod (config edits do not roll it). The Swift 1.5 stack (W4A16 Model, rad-convert Job, `qwen38-27b-vllm` InferenceService) is gone: bringing it back means reverting that commit and porting its flags to 2.x keys.
+Serve `qwen-4` as the main model: point the clients outside git at it; the gateway already routes it. To drop it, remove its `additionalModels` and `models` entries from `models/radiance.yaml`, `agentgateway/app/models/qwen-4.yaml`, its two `modelcatalog.yaml` rates and the `AgentgatewayRequestsFailing` mute regex. The Swift 1.5 stack (W4A16 Model, rad-convert Job, `qwen38-27b-vllm` InferenceService) is gone: bringing it back means reverting that commit and porting its flags to 2.x keys.

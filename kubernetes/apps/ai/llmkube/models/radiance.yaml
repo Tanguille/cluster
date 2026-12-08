@@ -1,6 +1,6 @@
 ---
-# The radiance pod: serves the fleet in resources/radiance.yaml. modelRef is the Model whose cache llmkube mounts at
-# /models (inkling2-mini.yaml).
+# The radiance pod: serves inkling2-mini and qwen-4 through llmkube's radiance runtime, which stages both .rad files and
+# renders spec.radianceConfig into the config the engine reads.
 # hostpath: size unenforced. The fleet's prefix-cache-save files; a full tier plus its snapshots is ~25 GiB.
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -20,14 +20,7 @@ metadata:
   name: radiance
 spec:
   modelRef: inkling2-mini
-  # radiance in the vllm runtime's own-launcher mode (command set): the ModelRouter maps only llamacpp and vllm.
-  runtime: vllm
-  # radiance 2.x takes only --config; its flags live in resources/radiance.yaml.
-  command: [sh]
-  args:
-    - -c
-    - exec radiance --config /etc/radiance/config.yaml
-    - radiance
+  runtime: radiance
   # Bench gates after a bump: docs/llm-hosting/inkling2-mini-2026-11.md.
   image: docker.io/stilldeadcode/radiance:2.9.0@sha256:cd312e7a25a0b4f2d1e7a56c3a456d9eab5ba96baf088077af081227213c58ca
   # Inkling's relative attention only. Variant 2 reads K and V straight from memory (~12% faster at 8 sessions);
@@ -43,30 +36,80 @@ spec:
     idleTimeoutSeconds: 900
   modelCache:
     claimName: inkling2-mini-model-cache
-  extraArgs:
-    # The shell ignores it; the ModelRouter reads it. Must equal the models key in resources/radiance.yaml and the
-    # displayName in agentgateway/app/models.yaml: a drift fails every request at runtime.
-    - --served-model-name=inkling-2-mini
+  radianceConfig:
+    # qwen-4, the fleet's other model: llmkube mounts its prefetched claim (qwen4-35b.yaml) read-only.
+    additionalModels:
+      - name: qwen-4
+        modelRef: qwen4-35b
+    # Merged over what llmkube writes: server.port/host and each model's path. A change rolls the pod (rolloutPolicy).
+    # Each models key is a served name: qwen-4 (the primary) and inkling2-mini, swapping on the card on demand
+    # (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-the-primary-model).
+    config: |
+      server:
+        kernels: libr4d,libavx # libr4d first; libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk).
+      memory:
+        gpu-headroom-mib: 1536 # Leaves 1.5 GiB VRAM free for Jellyfin and FileFlows (DgpuVramLow watches it).
+      scheduler:
+        warm-up: false # The warm-up would load qwen first and keep inkling waiting behind it.
+      defaults:
+        park: unload # The leaving model unloads, so the pod pins one model's host memory at a time.
+        prefix-cache-ttl: 0 # Never expire: the 3600 s default drops idle sessions.
+        prefix-cache-mib: 16384 # Host KV tier, pinned in node RAM; nothing is written to disk while serving.
+        vision-tower-placement: ram # Tower read over the link once per image; its VRAM goes to the KV pool.
+      models:
+        inkling2-mini:
+          aliases:
+            - inkling-2-mini # The ModelRouter's displayName (agentgateway/app/models.yaml).
+          # The host tier and snapshots, saved on a graceful stop or unload, loaded once at the next load. One file per
+          # model: a load deletes a file another model wrote.
+          prefix-cache-save: /prefix-cache/inkling-2-mini.pcs
+          max-model-len: 262144
+          kv-cache-dtype: i8 # bf16 cannot hold one 262K sequence beside its experts; i8 passes the needles through the chat template.
+          reasoning-effort: medium # For requests that name no effort; the -auto routes pick per request.
+          max-num-seqs: 8 # 12 x ~52K sessions overflowed the old container's ~483K pool; not retested on the current one.
+          num-speculative-tokens: 7 # The DFlash2 block drafter; adaptive verifies only what pays.
+          draft-window: adaptive
+          checkpoint-draft-window: true # A prefix hit restores the drafter's 2048-token window from its checkpoint slot instead of refilling it.
+          flex:
+            kv:
+              # KV claim floor in tokens (14.05 GiB at 2 GiB headroom, inkling2-mini-2026-11.md). Recompute on a .rad or headroom change.
+              min-tokens: 884736
+        qwen-4:
+          aliases:
+            - default # The primary model: a request without a model field gets qwen-4.
+          prefix-cache-save: /prefix-cache/qwen-4.pcs
+          # One session up to 800K: the claim (28.36 GiB, measured) leaves ~1.9 GiB for a transcode while qwen-4 reloads;
+          # at 896K (29.22 GiB) a FileFlows transcode blocked the reload. i6r is 9.02 KiB a token against i8's 11.77; QualityBench quick
+          # 342/402 against i8's 349 (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-kv-and-context-2026-12-04).
+          kv-cache-dtype: i6r
+          max-model-len: 819200 # The fleet grants one full-length session's KV, so this also sizes the pool.
+          # Half the default 2048: the activation arena shrinks 0.87 GiB, ~95K more context; prefill at 32-64K ~15% slower.
+          max-num-batched-tokens: 1024
+          max-num-seqs: 16 # 12 gave +13% aggregate over 8 on prodshape (16-98K prompts), 0 preemptions; 16 untested under load.
+          # Experts' host room, on top of the embedding and towers (default 0): a full-length session pushes ~50 MiB of
+          # experts off the card, which need a tier.
+          host-pool-mib: 128
+          ngram-placement: disk # 19 GiB PLE table: in host RAM no faster on a quiet card (2026-12-05) and +7.2 GiB pod memory.
+          # The template takes xhigh, high (its default) and low; its own "off" conflicts with the engine's enable_thinking, so
+          # off and none (qwen-4-auto's no-thinking pick) map to the engine's none, which turns thinking off. Also for kwargs.
+          reasoning-effort-map:
+            medium: high
+            none: none
+            off: none
+          num-speculative-tokens: 7 # The DFlash2 block drafter (no MTP head in the container); adaptive verifies only what pays.
+          draft-window: adaptive
+          checkpoint-draft-window: true
+          checkpoint-policy: tip-only # One state snapshot per session.
+          # bf16 halves a snapshot's f32 state (a resume rounds it once): 32 slots pin ~1.25 GiB, 16 f32 ones 1.10. Not auto
+          # (KFD evictions at 320): inkling2-mini-2026-11.md#qwen-4-snapshots-2026-12-05.
+          checkpoint-dtype: bf16
+          checkpoint-slots: 32
+          prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.
   extraVolumes:
-    - name: radiance-config
-      configMap:
-        name: radiance-config
-    # qwen-4, the fleet's other model: its prefetched .rad (qwen4-35b.yaml).
-    - name: qwen4-35b
-      persistentVolumeClaim:
-        claimName: qwen4-35b-model-cache
-        readOnly: true
     - name: prefix-cache
       persistentVolumeClaim:
         claimName: radiance-prefix-cache
   extraVolumeMounts:
-    - name: radiance-config
-      mountPath: /etc/radiance/config.yaml
-      subPath: config.yaml
-      readOnly: true
-    - name: qwen4-35b
-      mountPath: /models-qwen
-      readOnly: true
     - name: prefix-cache
       mountPath: /prefix-cache
   nodeSelector:

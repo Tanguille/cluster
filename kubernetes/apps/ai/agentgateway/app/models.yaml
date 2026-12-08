@@ -2,7 +2,7 @@
 # Models listener, shared by every model: agentgateway routes on the body's model and answers
 # GET /v1/models itself. LLMKube compiles this into the agentgateway-router HTTPRoute, which the
 # hand-written models in models/ attach to. A refusal is router-wide (one bad backend, such as a
-# --served-model-name mismatch): nothing is written and the last compiled route keeps serving,
+# served-name mismatch): nothing is written and the last compiled route keeps serving,
 # or on a first compile nothing is routed (LLMKubeModelRouterNotReady).
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/modelrouter_v1alpha1.json
 apiVersion: inference.llmkube.dev/v1alpha1

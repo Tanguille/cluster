@@ -1,7 +1,7 @@
 ---
-# qwen-4 is the second model of the radiance process (llmkube/models/resources/radiance.yaml):
+# qwen-4 is the second model of the radiance process (llmkube/models/radiance.yaml):
 # a request for it swaps it onto the card. Hand-written, not a ModelRouter backend, so a mistake here cannot refuse the
-# router's inkling-2-mini route. Nothing checks the name: it must equal that file's models key.
+# router's inkling-2-mini route. Nothing checks the name: it must equal that file's additionalModels name.
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayModel
