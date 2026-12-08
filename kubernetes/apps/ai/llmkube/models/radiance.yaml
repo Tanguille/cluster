@@ -136,8 +136,8 @@ spec:
     # control-1's 59 GiB allocatable.
     memoryLimit: 48Gi
   probeOverrides:
-    # /health is the process: 200 once it listens, whichever model is loaded. The fleet's stuck-exit (60 s) ends a wedged
-    # one; LLMEngineStalled pages.
+    # Liveness only, readiness is llmkube's default. /health is the process: 200 once it listens, whichever model is
+    # loaded. The fleet's stuck-exit (60 s) ends a wedged one; LLMEngineStalled pages.
     liveness:
       httpGet:
         path: /health
@@ -145,9 +145,3 @@ spec:
       periodSeconds: 30
       timeoutSeconds: 10
       failureThreshold: 10
-    readiness:
-      tcpSocket:
-        port: 8000
-      periodSeconds: 30
-      timeoutSeconds: 5
-      failureThreshold: 6

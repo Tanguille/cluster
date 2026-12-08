@@ -22,6 +22,11 @@ spec:
       displayName: inkling-2-mini
       inferenceServiceRef:
         name: radiance
+    # The same process's other model (radiance.yaml additionalModels): a request for it swaps it onto the card.
+    - name: qwen4
+      displayName: qwen-4
+      inferenceServiceRef:
+        name: radiance
 ---
 # Copies the body's model into x-gateway-model before routing: the omniroute route matches on it,
 # and agentgateway-metrics labels every request with it.

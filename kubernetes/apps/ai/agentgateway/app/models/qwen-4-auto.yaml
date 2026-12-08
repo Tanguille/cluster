@@ -43,4 +43,5 @@ spec:
           has(llmRequest.tools) ? "low" : "none"})
       fallback:
         modelRef:
-          name: qwen-4
+          # The ModelRouter's generated model for qwen-4.
+          name: agentgateway-router-qwen4
