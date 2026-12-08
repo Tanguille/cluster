@@ -1,6 +1,5 @@
 ---
-# The radiance pod: serves inkling2-mini and qwen-4 through llmkube's radiance runtime, which stages both .rad files and
-# renders spec.radianceConfig into the config the engine reads.
+# The radiance pod: serves inkling2-mini and qwen-4.
 # hostpath: size unenforced. The fleet's prefix-cache-save files; a full tier plus its snapshots is ~25 GiB.
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -41,8 +40,8 @@ spec:
     additionalModels:
       - name: qwen-4
         modelRef: qwen4-35b
-    # Merged over what llmkube writes: server.port/host and each model's path. A change rolls the pod (rolloutPolicy).
-    # Each models key is a served name: qwen-4 (the primary) and inkling2-mini, swapping on the card on demand
+    # Merged over what llmkube writes: server.port/host and each model's path. Any change, comments included, rolls the pod.
+    # qwen-4 (the primary) and inkling2-mini swap on the card on demand
     # (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-the-primary-model).
     config: |
       server:
@@ -136,8 +135,6 @@ spec:
     # The engine warns when it pins over 80% of the limit. A ceiling, not a reservation: 64Gi would pass
     # control-1's 59 GiB allocatable.
     memoryLimit: 48Gi
-  endpoint:
-    port: 8000
   probeOverrides:
     # /health is the process: 200 once it listens, whichever model is loaded. The fleet's stuck-exit (60 s) ends a wedged
     # one; LLMEngineStalled pages.
