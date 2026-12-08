@@ -61,6 +61,19 @@ spec:
           labels:
             severity: warning
 
+        # cron-tldr-trim (PVC plugin) wraps a private Hermes function to cap cron posts; an upgrade that renames or
+        # reshapes it leaves the plugin loaded but inert, so posts silently go back to full length.
+        - alert: HermesCronTldrTrimInactive
+          expr: |-
+            last_over_time(hermes_cron_tldr_trim_active[30m]) == 0
+          for: 30m
+          annotations:
+            summary: >-
+              cron-tldr-trim is not wrapping cron delivery: posts are uncapped. Check the plugin after the last
+              Hermes upgrade (/opt/data/plugins/cron-tldr-trim)
+          labels:
+            severity: warning
+
         # The exporter is itself a hermes cron job, so a stale heartbeat means hermes is down or
         # long agent jobs hold every cron.max_parallel_jobs slot (pending_slot in jobs.json).
         # Without this the other three rules go quiet exactly when they matter.

@@ -39,8 +39,9 @@ def escape(value):
     return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
-def render(jobs, now):
-    lines = [f"hermes_cron_jobs_total {len(jobs)}", f"hermes_cron_export_timestamp {now}"]
+def render(jobs, now, trim_active=1):
+    lines = [f"hermes_cron_jobs_total {len(jobs)}", f"hermes_cron_export_timestamp {now}",
+             f"hermes_cron_tldr_trim_active {trim_active}"]
     for profile, job in jobs:
         labels = {"profile": profile, "id": job["id"], "name": job.get("name") or job["id"]}
         series = ",".join(f'{key}="{escape(value)}"' for key, value in labels.items())
@@ -78,7 +79,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--print", action="store_true", help="render the current stores without pushing")
     args = parser.parse_args()
-    body = render(load_jobs(Path(os.environ.get("HERMES_HOME", "/opt/data"))), int(time.time()))
+    # The PVC plugin cron-tldr-trim touches this marker once it has wrapped cron delivery; /tmp dies with the container.
+    trim_active = int(Path("/tmp/cron-tldr-trim.active").exists())
+    body = render(load_jobs(Path(os.environ.get("HERMES_HOME", "/opt/data"))), int(time.time()), trim_active)
     if args.print:
         print(body, end="")
         return

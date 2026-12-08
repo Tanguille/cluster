@@ -81,7 +81,7 @@ class CronHealthTests(unittest.TestCase):
         for minute, alert, profiles in (
             (20, "JobFailed", ["execution", "both", "completed"]), (20, "DeliveryFailed", ["delivery", "both", "completed"]),
             (20, "Overdue", ["overdue"]), (30, "JobFailed", []), (30, "DeliveryFailed", []),
-            (67, "ExporterStale", [None]), (151, "ExporterStale", []), (151, "ExporterAbsent", [None]),
+            (20, "TldrTrimInactive", []), (67, "ExporterStale", [None]), (151, "ExporterStale", []), (151, "ExporterAbsent", [None]),
         ):
             checks.append({"expr": f'sum by(profile) (ALERTS{{alertname="HermesCron{alert}",alertstate="firing"}})',
                            "eval_time": f"{minute}m", "exp_samples": [
@@ -120,6 +120,12 @@ class CronHealthTests(unittest.TestCase):
                     {"expr": f'sum by(name) (ALERTS{{alertname="HermesCron{kind}Failed",alertstate="firing"}})',
                      "eval_time": "25m", "exp_samples": [{"labels": '{name="new"}', "value": 1}]}
                     for kind in ("Job", "Delivery")]})
+            # The plugin did not wrap delivery: fires after for: 30m.
+            fixture["tests"].append({
+                "interval": "10m", "input_series": [{"series": "hermes_cron_tldr_trim_active", "values": "0+0x6"}],
+                "promql_expr_test": [{"expr": 'ALERTS{alertname="HermesCronTldrTrimInactive",alertstate="firing"}',
+                                      "eval_time": t, "exp_samples": samples}
+                                     for t, samples in (("20m", []), ("40m", [{"labels": '{__name__="ALERTS",alertname="HermesCronTldrTrimInactive",alertstate="firing",severity="warning"}', "value": 1}]))]})
             (tmp / "test.json").write_text(json.dumps(fixture))
             subprocess.run([os.environ["PROMTOOL"], "test", "rules", str(tmp / "test.json")], check=True)
 
