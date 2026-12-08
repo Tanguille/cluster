@@ -27,6 +27,14 @@ spec:
           emptyDir: {}
       containers:
         - name: vmcp
+          # No CRD field for session TTL, so restate the operator args (port is the
+          # default). The 30m default 404s idle OpenCode sessions, which never
+          # re-initialize. Re-sync with buildContainerArgsForVmcp on toolhive bumps.
+          args:
+            - serve
+            - --config=/etc/vmcp-config/config.yaml
+            - --host=0.0.0.0
+            - --session-ttl=24h
           volumeMounts:
             - name: tmp
               mountPath: /tmp
