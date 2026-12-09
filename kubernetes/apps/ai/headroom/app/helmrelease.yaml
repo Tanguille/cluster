@@ -30,17 +30,15 @@ spec:
           app:
             image:
               repository: ghcr.io/headroomlabs-ai/headroom
-              # slim: the compressors selected below need neither code-aware parsing nor ML extras.
+              # slim: lossless folds need neither code-aware parsing nor ML extras.
               tag: 0.45.0-slim-nonroot@sha256:27e28146913b66bc62232e69eac1bcaec66a47cb4844afa9ce100b638f64bd4d
             # Appended to the image's `headroom proxy` entrypoint, which runs a semantic response
             # cache and rate limiter by default; chat is near-unique per turn, and agentgateway
-            # owns rate limits. --no-ccr: HEADROOM_STATELESS leaves no store to retrieve from, and
-            # CCR response handling can flip streaming turns to buffered. --no-read-lifecycle: it
-            # swaps stale Read results for markers, and lossless mode doesn't gate it.
+            # owns rate limits. --no-read-lifecycle: it swaps stale Read results for markers, and
+            # lossless mode doesn't gate it.
             args:
               - --no-cache
               - --no-rate-limit
-              - --no-ccr
               - --no-read-lifecycle
             env:
               TZ: ${TIMEZONE}
@@ -60,30 +58,26 @@ spec:
               HEADROOM_REQUEST_TIMEOUT: "1530"
               # agentgateway retries and fails over; Headroom retrying too would multiply both.
               HEADROOM_RETRY_MAX_ATTEMPTS: "1"
-              # The proxy default (cache) never rewrites prior turns, so older tool results, the
-              # only thing worth compressing here, went through whole. The lossless folds are
-              # deterministic, so the rewritten prefix stays byte-identical and the prefix cache hits.
+              # Keeps dedupe and user-message rewriting off; the default profile (coding) turns both on.
+              HEADROOM_SAVINGS_PROFILE: general
+              # The profile doesn't set this. The proxy default (cache) never rewrites prior turns, so
+              # older tool results, the only thing worth compressing here, went through whole. The
+              # lossless folds are deterministic, so the rewritten prefix stays byte-identical and
+              # the prefix cache hits.
               HEADROOM_MODE: token
               # CCR store would need the unmounted /data volume.
               HEADROOM_STATELESS: "1"
-              # --no-ccr drops the reversibility guard; without this, dense-line elision and SmartCrusher
-              # row drops cut tool output for good.
+              # Reversible folds only, and no CCR markers: clients have no tool to retrieve dropped text.
               HEADROOM_LOSSLESS: "1"
-              # Neither runs under lossless; set so Kompress doesn't try to load at startup and fail
-              # offline.
-              HEADROOM_COMPRESSORS: smart_crusher tabular
+              # Never runs under lossless, but would try to load at startup and fail offline.
+              HEADROOM_DISABLE_KOMPRESS: "1"
               # Any name also sets protect_recent_reads_fraction to 0, so excluded results (grep,
               # read_file) fold the same at any age instead of unfolding once they age out, which
               # broke the prefix cache. read_file is excluded already, so the name is only the trigger.
               HEADROOM_PROTECT_TOOL_RESULTS: read_file
               # Smaller messages cost more routing latency than they save.
               HEADROOM_MIN_TOKENS: "100"
-              # Not implied by the compressor list: without these the startup banner shows
-              # Code-Aware: LAZY and dedupe=True.
-              HEADROOM_CODE_AWARE_ENABLED: "0"
-              # Swept in #6651: no gain, kept off.
-              HEADROOM_DEDUPE: "0"
-              HEADROOM_COMPRESS_USER_MESSAGES: "0"
+              # Matches the CPU limit; the default is the host's core count.
               HEADROOM_COMPRESSION_MAX_WORKERS: "2"
               # No Kompress model to fetch, and the only thing keeping the upload beacon off (BEACON_DEFAULT_ON is true upstream).
               HEADROOM_OFFLINE: "1"
