@@ -30,7 +30,7 @@ spec:
           app:
             image:
               repository: ghcr.io/sgasser/pasteguard
-              tag: 0.10.0@sha256:6b494ca6daf3adf0f16d4c233d570b4fce0d74391ccd7e0fa985b70c30510e6a
+              tag: 0.11.0@sha256:1c8ec72ff03d9d118b97737d33ecdf099a9985b1eeff2967517adb2d91751a35
             # Proxy only: the image's supervisord also starts the GLiNER PII detector, unused with PII detection off.
             command: ["bun", "run", "src/index.ts"]
             workingDir: /pasteguard
