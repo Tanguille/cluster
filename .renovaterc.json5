@@ -97,9 +97,8 @@
       matchStrings: [
         'name: vchord\\n\\s+version: "(?<currentValue>\\d+\\.\\d+\\.\\d+)"'
       ],
-      depNameTemplate: "ghcr.io/tanguille/vchord",
-      datasourceTemplate: "docker",
-      extractVersionTemplate: "^(?<version>\\d+\\.\\d+\\.\\d+)-\\d+-trixie$"
+      depNameTemplate: "ghcr.io/home-operations/vchord",
+      datasourceTemplate: "docker"
     },
     {
       description: "Digest-pinned oci:// references",
@@ -172,7 +171,7 @@
         "/sig-storage/",
         "/cloudnative-pg/",
         "/postgres/",
-        "/vchord/",
+        "/vchord",
         "/dragonfly/",
         "/flux/",
         "/radiance/",
@@ -189,12 +188,6 @@
         "kubernetes/apps/ai/llmkube/models/qwen4-35b.yaml"
       ],
       automerge: false
-    },
-    {
-      description: "extension image build bases are the rolling tag of the PG_MAJOR build arg",
-      matchFileNames: ["docker/vchord/Dockerfile"],
-      matchDatasources: ["docker"],
-      enabled: false
     },
     {
       matchPackageNames: ["docker.io/stilldeadcode/radiance"],
@@ -268,7 +261,7 @@
     {
       description: "VectorChord CNPG images and Memini database version",
       groupName: "vectorchord",
-      matchPackageNames: ["ghcr.io/tanguille/vchord"]
+      matchPackageNames: ["ghcr.io/home-operations/vchord"]
     },
     {
       description: "obico web and ml-api images move together",

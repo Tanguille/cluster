@@ -160,10 +160,15 @@ spec:
       - "vchord.so"
     # pgvector is bundled in the image; a mounted copy would be shadowed ($system leads extension_control_path).
     extensions:
-      # pgsty/vchord fork built by docker/vchord; tensorchord publishes no pg19 image.
+      # home-operations/containers packages the pgsty/vchord release for PG15-19 in one image;
+      # tensorchord publishes no pg19 image. The paths point CNPG at the PG19 dirs inside it.
       - name: vchord
         image:
-          reference: ghcr.io/tanguille/vchord:1.5.0-19-trixie
+          reference: ghcr.io/home-operations/vchord:1.5.0@sha256:ef7f8b68ed6b64e163fc15670f1be4d5bf560aa06c3dd8c0d910dab57994d262
+        dynamic_library_path:
+          - /usr/lib/postgresql/19/lib/
+        extension_control_path:
+          - /usr/share/postgresql/19/
   resources:
     requests:
       cpu: 500m
