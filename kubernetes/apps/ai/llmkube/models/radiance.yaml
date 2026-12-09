@@ -29,7 +29,7 @@ spec:
     - exec radiance --config /etc/radiance/config.yaml
     - radiance
   # Bench gates after a bump: docs/llm-hosting/inkling2-mini-2026-11.md.
-  image: docker.io/stilldeadcode/radiance:2.7.0@sha256:bb04d773ddae7dd2ad0f4d66b82f8140be32bc5331b3533747ad7cbcc28c4a14
+  image: docker.io/stilldeadcode/radiance:2.8.0@sha256:3a686be22fbb9859710f765e135a2d6e0541ecd8c3f0c24c2735cb6c26476450
   # Inkling's relative attention only. Variant 2 reads K and V straight from memory (~12% faster at 8 sessions);
   # COMPACT_MIN=1 lets one or two sessions' long verifies take the compact band too (default: 4 sessions and up).
   env:
