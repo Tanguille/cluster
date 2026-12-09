@@ -30,13 +30,14 @@ spec:
           app:
             image:
               repository: ghcr.io/headroomlabs-ai/headroom
-              # slim: the compressors selected below need neither code-aware parsing nor ML extras.
+              # slim: lossless folds need neither code-aware parsing nor ML extras.
               tag: 0.46.0-slim-nonroot@sha256:249327be1ff4253b8081918aab8ecd1945ddded0f65421d208f0edb56ada487b
             # Appended to the image's `headroom proxy` entrypoint, which runs a semantic response
             # cache and rate limiter by default; chat is near-unique per turn, and agentgateway
-            # owns rate limits. --no-ccr: HEADROOM_STATELESS leaves no store to retrieve from, and
-            # CCR response handling can flip streaming turns to buffered. --no-read-lifecycle: it
-            # swaps stale Read results for markers, and lossless mode doesn't gate it.
+            # owns rate limits. --no-ccr: lossless stops the markers, but not the buffering of
+            # streaming /v1/responses turns from a client that brings its own headroom_retrieve tool.
+            # --no-read-lifecycle: it swaps stale Read results for markers, and lossless mode
+            # doesn't gate it.
             args:
               - --no-cache
               - --no-rate-limit
@@ -66,24 +67,21 @@ spec:
               HEADROOM_MODE: token
               # CCR store would need the unmounted /data volume.
               HEADROOM_STATELESS: "1"
-              # --no-ccr drops the reversibility guard; without this, dense-line elision and SmartCrusher
-              # row drops cut tool output for good.
+              # Reversible folds only, and no CCR markers: clients have no tool to retrieve dropped text.
               HEADROOM_LOSSLESS: "1"
-              # Neither runs under lossless; set so Kompress doesn't try to load at startup and fail
-              # offline.
-              HEADROOM_COMPRESSORS: smart_crusher tabular
+              # Never runs under lossless, but would try to load at startup and fail offline.
+              HEADROOM_DISABLE_KOMPRESS: "1"
               # Any name also sets protect_recent_reads_fraction to 0, so excluded results (grep,
               # read_file) fold the same at any age instead of unfolding once they age out, which
               # broke the prefix cache. read_file is excluded already, so the name is only the trigger.
               HEADROOM_PROTECT_TOOL_RESULTS: read_file
               # Smaller messages cost more routing latency than they save.
               HEADROOM_MIN_TOKENS: "100"
-              # Not implied by the compressor list: without these the startup banner shows
-              # Code-Aware: LAZY and dedupe=True.
-              HEADROOM_CODE_AWARE_ENABLED: "0"
-              # Swept in #6651: no gain, kept off.
+              # The default savings profile (coding) turns both on. Dedupe gained nothing
+              # (#6651), and the other folds text the user pasted.
               HEADROOM_DEDUPE: "0"
               HEADROOM_COMPRESS_USER_MESSAGES: "0"
+              # Matches the CPU limit; the default is the host's core count.
               HEADROOM_COMPRESSION_MAX_WORKERS: "2"
               # No Kompress model to fetch, and the only thing keeping the upload beacon off (BEACON_DEFAULT_ON is true upstream).
               HEADROOM_OFFLINE: "1"
