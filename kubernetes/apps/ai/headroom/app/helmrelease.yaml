@@ -34,11 +34,14 @@ spec:
               tag: 0.45.0-slim-nonroot@sha256:27e28146913b66bc62232e69eac1bcaec66a47cb4844afa9ce100b638f64bd4d
             # Appended to the image's `headroom proxy` entrypoint, which runs a semantic response
             # cache and rate limiter by default; chat is near-unique per turn, and agentgateway
-            # owns rate limits. --no-read-lifecycle: it swaps stale Read results for markers, and
-            # lossless mode doesn't gate it.
+            # owns rate limits. --no-ccr: lossless stops the markers, but not the buffering of
+            # streaming /v1/responses turns from a client that brings its own headroom_retrieve tool.
+            # --no-read-lifecycle: it swaps stale Read results for markers, and lossless mode
+            # doesn't gate it.
             args:
               - --no-cache
               - --no-rate-limit
+              - --no-ccr
               - --no-read-lifecycle
             env:
               TZ: ${TIMEZONE}
@@ -58,12 +61,9 @@ spec:
               HEADROOM_REQUEST_TIMEOUT: "1530"
               # agentgateway retries and fails over; Headroom retrying too would multiply both.
               HEADROOM_RETRY_MAX_ATTEMPTS: "1"
-              # Keeps dedupe and user-message rewriting off; the default profile (coding) turns both on.
-              HEADROOM_SAVINGS_PROFILE: general
-              # The profile doesn't set this. The proxy default (cache) never rewrites prior turns, so
-              # older tool results, the only thing worth compressing here, went through whole. The
-              # lossless folds are deterministic, so the rewritten prefix stays byte-identical and
-              # the prefix cache hits.
+              # The proxy default (cache) never rewrites prior turns, so older tool results, the
+              # only thing worth compressing here, went through whole. The lossless folds are
+              # deterministic, so the rewritten prefix stays byte-identical and the prefix cache hits.
               HEADROOM_MODE: token
               # CCR store would need the unmounted /data volume.
               HEADROOM_STATELESS: "1"
@@ -77,6 +77,10 @@ spec:
               HEADROOM_PROTECT_TOOL_RESULTS: read_file
               # Smaller messages cost more routing latency than they save.
               HEADROOM_MIN_TOKENS: "100"
+              # The default savings profile (coding) turns both on. Dedupe gained nothing
+              # (#6651), and the other folds text the user pasted.
+              HEADROOM_DEDUPE: "0"
+              HEADROOM_COMPRESS_USER_MESSAGES: "0"
               # Matches the CPU limit; the default is the host's core count.
               HEADROOM_COMPRESSION_MAX_WORKERS: "2"
               # No Kompress model to fetch, and the only thing keeping the upload beacon off (BEACON_DEFAULT_ON is true upstream).
