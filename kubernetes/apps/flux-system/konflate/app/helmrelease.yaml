@@ -48,8 +48,6 @@ spec:
     persistence:
       enabled: true
       storageClass: ceph-block
-      # A PVC cannot shrink.
-      size: 10Gi
     networkPolicy:
       enabled: true
     monitoring:
