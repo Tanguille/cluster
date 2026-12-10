@@ -5,10 +5,7 @@ metadata:
   name: ghostfolio
 spec:
   image: ghcr.io/mhajder/ghostfolio-mcp:1.10.0@sha256:f59120c409d72cb288666d4cfbdd411180bc713c87fb345a82f24d766a53664f
-  # ghostfolio-mcp's own transport selection only recognizes "http"/"sse" as literal
-  # values (src/ghostfolio_mcp/server.py); toolhive injects spec.transport verbatim as
-  # MCP_TRANSPORT, so "streamable-http" silently falls through to its stdio default
-  # while the proxy still expects a network listener on mcpPort — crash loop.
+  # Its HTTP mode binds 127.0.0.1:8000 by default, which the proxy cannot reach.
   transport: stdio
   groupRef:
     name: all

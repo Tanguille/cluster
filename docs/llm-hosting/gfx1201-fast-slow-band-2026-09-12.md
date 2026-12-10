@@ -57,32 +57,8 @@ be identified without ptrace.
 
 ## Guard
 
-Since the variable only shifts the odds, the liveness probe on the serving
-container also classifies the band itself: every 30 s (after a 15 min grace
-from container start) it reads its own `/metrics` and the GPU's sysfs
-(readable in-container, no hostPath), and if exactly one request is running
-and sclk is boosted (>= 3100 MHz) it records `mem_busy_percent` >= 60 as a
-fast sample. Eight samples with fewer than a quarter fast fail the probe and
-kubelet restarts the container.
-
-The sclk gate is what excludes prefill: a chunked 50K prefill runs at
-2480-2800 MHz with mem_busy 25-33, decode at 3180+ in both bands. Counter
-gates on `/metrics` (`prompt_tokens_total`, the `iteration_tokens_total`
-histogram) were tried first and dropped: vLLM flushes them lazily, so they
-neither exclude a running prefill nor say anything about the sampling instant.
-Tested in the live container: no samples while idle, through a 60 s prefill,
-or right after a request ends; fast samples in solo decode; a forced 1-of-8
-window fails.
-
-While VCN (the video engine) is busy the probe clears its window and skips, see
-the next section. `sclk_min=3100` has drifted: the band was measured at 3220 MHz
-fast, fast solo decode now reads ~3000-3090 MHz (250 W cap, 8 of 8 solo samples
-on 2026-10-06 on `615b175`) and the slow band (3450 MHz on 09-12) still passes,
-so few fast samples get through. That slows the window filling, it does not
-cause kills: 39 min into the pod, `/tmp/band` held four `1`s and no `0`. Not urgent. It only bites if the slow band's clock also drifted below 3100,
-which is unmeasured (no slow band seen since). If a slow pod ever survives the
-probe, measure solo decode against a 50K prefill with `bench/gpusample.sh` in
-the pod and set the gate between them (prefill was 2480-2800 MHz on 09-12).
+A liveness probe that classified the band from `mem_busy_percent` guarded vLLM; it was
+removed with vLLM (#6452).
 
 ## Contention is not the band
 
@@ -102,14 +78,6 @@ min apart (the probe's minimum kill cycle) on the evenings of 10-03, 10-04 and
 Weekly, by hourly p50 of `vllm:inter_token_latency_seconds_bucket` (a mean is
 dominated by long prefill steps): 6 busy hours had p50 over 60 ms and 5 of them
 had VCN active.
-
-The probe clears its window and skips while `vcn_busy_percent` (card1 sysfs)
-reads >= 5. It is the SMU 14.0.2 VCN load sensor, `max(Vcn0, Vcn1)` per
-`smu_v14_0_2_ppt.c`, the same value `gpu_metrics` reports as
-`average_mm_activity`. A missing file reads as 0, the old behaviour. An SDR
-VAAPI transcode still uses VCN, so VCN is a reliable tell. GFX contention with no
-VCN activity can still trip the probe; `LLMDecodeStepLatched` stays the
-backstop.
 
 Jellyfin throttling and segment deletion were enabled 10-05 (`encoding.xml`, not
 in git). The transcode ran at 1.76x, so it still contends for about 57% of

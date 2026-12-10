@@ -5,9 +5,7 @@ kind: VirtualMCPServer
 metadata:
   name: unified
 spec:
-  # Single replica on purpose: the optimizer's tool index is in-memory per-pod, so a session
-  # that lands on a second replica triggers a full re-embed (lazyInjectSessionTools). One
-  # replica eliminates that cross-pod double-embed. Trade-off: no HA on this gateway.
+  # Single replica on purpose: the optimizer's tool index is in-memory per pod. Trade-off: no HA on this gateway.
   replicas: 1
   podTemplateSpec:
     metadata:
@@ -75,8 +73,7 @@ spec:
   telemetryConfigRef:
     name: prometheus
   config:
-    # Filters live here, not on the proxy: proxy toolConfigRef strips resultType on
-    # MCP 2026-07-28 backends (stacklok/toolhive#6684), and MCPServerEntry has no toolConfigRef field.
+    # Filters live here, not on the proxy: MCPServerEntry has no toolConfigRef field.
     aggregation:
       tools:
         - workload: flux-operator
@@ -98,9 +95,8 @@ spec:
     operational:
       timeouts:
         default: &embeddingTimeout 120s
-      # Default healthCheckTimeout (10s) marks a backend "degraded" past ~5s (half-timeout
-      # heuristic) -- routine control-1 latency blips cross that and flap every backend's
-      # status at once. Raised so a transient node stall doesn't read as a backend outage.
+      # Over the 10s default so a transient control-1 stall doesn't count as a failed check.
+      # "degraded" is a fixed 5s threshold that this does not move.
       failureHandling:
         healthCheckTimeout: 20s
     optimizer:

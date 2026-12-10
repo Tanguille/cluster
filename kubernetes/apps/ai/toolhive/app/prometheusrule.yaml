@@ -21,7 +21,7 @@ spec:
           labels:
             severity: warning
 
-        # Alert on the approach: a vmcp OOM kill costs a full optimizer re-embed and Gatus probes every 15m miss it.
+        # Alert on the approach: a vmcp OOM kill drops its in-memory tool index and Gatus probes every 15m miss it.
         - alert: AiContainerMemoryNearLimit
           expr: |-
             container_memory_working_set_bytes{namespace="ai", container!=""}

@@ -134,14 +134,10 @@ spec:
           # control-1 /metrics/cadvisor hit vmagent's 16MiB default cap (10-16); 2x so growth doesn't re-hit it
           max_scrape_size: 32MiB
           relabelConfigs:
-            - action: labelmap
-              regex: __meta_kubernetes_node_label_(.+)
             - sourceLabels: [__metrics_path__]
               targetLabel: metrics_path
             - targetLabel: job
               replacement: kubelet
-            - action: labeldrop
-              regex: (beta_kubernetes_io_.*|extensions_talos_dev_.*|feature_node_kubernetes_io_.*|amd_com_.*|nvidia_com_.*|openebs_io_.*|kepler_node)
 
     kubeApiServer:
       vmScrape:

@@ -80,13 +80,6 @@ spec:
                     suspended: &suspendPath
                       - spec
                       - suspend
-                    revision:
-                      - status
-                      - lastAppliedRevision
-                    source_name:
-                      - spec
-                      - sourceRef
-                      - name
             - groupVersionKind:
                 group: helm.toolkit.fluxcd.io
                 version: v2
@@ -100,31 +93,6 @@ spec:
                     exported_namespace: *namespacePath
                     ready: *readyPath
                     suspended: *suspendPath
-                    revision:
-                      - status
-                      - history
-                      - "0"
-                      - chartVersion
-                    chart_name:
-                      - status
-                      - history
-                      - "0"
-                      - chartName
-                    chart_app_version:
-                      - status
-                      - history
-                      - "0"
-                      - appVersion
-                    chart_ref_name:
-                      - spec
-                      - chartRef
-                      - name
-                    chart_source_name:
-                      - spec
-                      - chart
-                      - spec
-                      - sourceRef
-                      - name
             - groupVersionKind:
                 group: source.toolkit.fluxcd.io
                 version: v1
@@ -138,13 +106,6 @@ spec:
                     exported_namespace: *namespacePath
                     ready: *readyPath
                     suspended: *suspendPath
-                    revision: &artifactRevision
-                      - status
-                      - artifact
-                      - revision
-                    url: &urlPath
-                      - spec
-                      - url
             - groupVersionKind:
                 group: source.toolkit.fluxcd.io
                 version: v1
@@ -158,8 +119,6 @@ spec:
                     exported_namespace: *namespacePath
                     ready: *readyPath
                     suspended: *suspendPath
-                    revision: *artifactRevision
-                    url: *urlPath
             # vmcp readiness lives only in the CR: the gateway keeps serving on a
             # dead backend, so nothing else in the cluster reports it
             - groupVersionKind:

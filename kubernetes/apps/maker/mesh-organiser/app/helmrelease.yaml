@@ -19,8 +19,9 @@ spec:
         containers:
           app:
             image:
+              # Hand-built from Tanguille/mesh-organiser#751, so Renovate cannot bump it. Back to releases once that ships.
               repository: ghcr.io/tanguille/mesh-organiser
-              tag: v5.2.5@sha256:4cec754bfd625af34842b1531835fe49e7a712cabcc6c935ae5030803b28a2e6
+              tag: pr751-28443df@sha256:63eb893b884da6c4e9dc92e526e295c42f0da60804adc3bce53407ad35a68ae8
             env:
               # config.json, db.sqlite and the model files all live next to the config file.
               APP_CONFIG_PATH: /cfg/config.json
