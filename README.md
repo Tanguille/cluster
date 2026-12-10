@@ -117,7 +117,7 @@ Drive details, PLP and write-cache policy: [docs/drives.md](docs/drives.md).
 | **Memini**   | Long-term memory for agents                                |
 | **Paseo**    | Web UI to run and manage coding agents                     |
 | **PasteGuard** | Masks secrets in requests to free cloud models           |
-| **8-ball**   | Decisions with Decider Flash v1.3 and Inkling escalation   |
+| **8-ball**   | Decisions with Decider Flash v1.3 and qwen-4 escalation    |
 
 Tuning constraints and benchmark history for the inference stack live in
 [`docs/llm-hosting/`](docs/llm-hosting/).

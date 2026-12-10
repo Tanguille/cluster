@@ -197,7 +197,7 @@ Rollback: revert #6934 plus the 2026-11-20 removal of the iGPU device plugin and
 Vulkan manifests return to the iGPUs (images and GGUFs are still cached).
 
 When control-1 is down all three are down: memini recall falls back to keyword-only and backfills
-vectorless writes later, qwen-3.8-auto to plain qwen-3.8 (also on control-1).
+vectorless writes later, the -auto models to their plain model (also on control-1).
 
 ## Pearl solar miner on the 2070
 
