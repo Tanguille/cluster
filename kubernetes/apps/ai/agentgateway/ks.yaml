@@ -29,8 +29,7 @@ spec:
     - name: agentgateway-controller
     # The ModelRouter CRD and its webhook (models.yaml).
     - name: llmkube
-  # Gate dependents (memini) on the Gateway only: wait: true would also block them on the
-  # optional embedding-cache HelmRelease.
+  # Gate dependents (memini) on the Gateway only.
   healthChecks:
     - apiVersion: gateway.networking.k8s.io/v1
       kind: Gateway
