@@ -32,11 +32,6 @@ spec:
     nodeSelector:
       amd.com/gpu: "true"
 
-    tolerations:
-      - key: amd.com/gpu
-        operator: Exists
-        effect: NoSchedule
-
     monitoring:
       serviceMonitor:
         enabled: true
