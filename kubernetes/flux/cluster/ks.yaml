@@ -96,20 +96,6 @@ spec:
               target:
                 group: grafana.integreatly.org
                 kind: GrafanaDashboard
-            # Dry-run diff breaks on CephBlockPool/CephFilesystem (live spec.replicated.minSize
-            # isn't in the installed CRD schema), leaving the release in a permanent StateError.
-            - patch: |-
-                apiVersion: helm.toolkit.fluxcd.io/v2
-                kind: HelmRelease
-                metadata:
-                  name: _
-                spec:
-                  driftDetection:
-                    mode: disabled
-              target:
-                group: helm.toolkit.fluxcd.io
-                kind: HelmRelease
-                name: rook-ceph-cluster
       target:
         group: kustomize.toolkit.fluxcd.io
         kind: Kustomization
