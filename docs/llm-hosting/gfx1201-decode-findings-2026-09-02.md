@@ -37,12 +37,10 @@ are two populations, and every withdrawn claim above is a cross-population
 comparison. Within one population the rig is tight (CV ~1%), so a warm-vs-warm
 delta of a few percent is real; it is the 43% cold-vs-warm gap that is noise.
 
-`bench/concsweep.py` now takes a concurrency list and defaults to one point per
-real batch size. Its previous hardcoded `[1, 8, 16]` collapsed to M=1 and
-M=6-with-a-queue under `max_num_seqs: 5` -- two points masquerading as a curve,
-and the reason the M=2 cliff went unnoticed for so long. **Keep the top of the
-sweep at or below `max_num_seqs`**; points above it re-measure the cap and their
-per-stream column is just aggregate/N.
+**Keep the top of a concurrency sweep at or below `max_num_seqs`**; points above
+it re-measure the cap and their per-stream figure is just aggregate/N. A `[1, 8,
+16]` sweep under `max_num_seqs: 5` collapsed to M=1 and M=6-with-a-queue, which
+is why the M=2 cliff went unnoticed for so long.
 
 ## Attention backend: AITER and TRITON are within ~2%
 

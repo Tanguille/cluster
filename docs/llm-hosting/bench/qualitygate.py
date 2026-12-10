@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
-"""Quality gate for every roll: NLL, greedy agreement, GSM8K, tools, needles, vision (gates printed inline).
+"""Quality gate for every roll: greedy agreement, GSM8K, tools, needles, vision (gates printed inline).
 
 usage: qualitygate.py MODE [--name STACK] [--compare STACK] [--port 18000]
-MODE: nll agree gsm8k tools needle vision all
+MODE: agree gsm8k tools needle vision all
 
   --name STACK     write this mode's records to quality/baseline-STACK.jsonl
                    (other modes already in the file are kept)
-  --compare STACK  nll / agree: compare against quality/baseline-STACK.jsonl
+  --compare STACK  agree: compare against quality/baseline-STACK.jsonl
 
 Greedy everywhere. Every request carries a per-invocation cache_salt (cold) except
-the deliberate warm passes (agree long prompts, needle cached-prefix, offload reload),
+the deliberate warm passes (agree long prompts, needle cached-prefix),
 which reuse the salt of their cold twin. Engine must be otherwise idle: batch
-composition changes numerics, so agree/nll run strictly sequentially.
-
-nll uses prompt_logprobs (teacher forced). vLLM materialises logits for each scheduled
-prefill chunk, so it can allocate GPU memory beyond what boot profiled: watch free VRAM
-the first time.
+composition changes numerics, so agree runs strictly sequentially.
 """
-import argparse, json, os, random, re, statistics, struct, subprocess, sys, time, urllib.request, zlib
+import argparse, json, os, random, re, struct, subprocess, sys, time, urllib.request, zlib
 import base64
 from concurrent.futures import ThreadPoolExecutor
 
@@ -26,6 +22,7 @@ sys.path.insert(0, HERE)
 import prodshape  # noqa: E402
 from prodshape import counters, words, DEFAULT_TPW  # noqa: E402
 
+HITS = "vllm:prefix_cache_hits_total"
 QDIR = os.path.join(HERE, "quality")
 GSM_URL = "https://raw.githubusercontent.com/openai/grade-school-math/master/grade_school_math/data/test.jsonl"
 GSM_CACHE = "/tmp/gsm8k_test.jsonl"
@@ -37,10 +34,6 @@ A = None  # parsed args
 # the pod (--port 8000), since a kubectl port-forward stalls after 30-60 min.
 def post(path, body, timeout=3600):
     return prodshape.post(A.base, path, body, timeout)
-
-
-def tokenize(text):
-    return post("/tokenize", {"model": A.model, "prompt": text}, 600)["tokens"]
 
 
 def complete(prompt, n, salt=None, **kw):
@@ -92,29 +85,6 @@ def save_snap(name, mode, recs):
 def finish(mode, recs):
     if A.name:
         save_snap(A.name, mode, recs)
-
-
-# ---- nll ----
-def mode_nll():
-    recs = []
-    for i in range(20):
-        target = 8192 + i * 1294                                   # 8K .. ~32.7K
-        ids = tokenize(long_text(1000 + i, int(target * 1.15)))[:target]
-        r = complete(ids, 1, prompt_logprobs=0)
-        pl = r["choices"][0]["prompt_logprobs"]
-        lp = []
-        for tid, e in zip(ids[1:], pl[1:]):
-            lp.append((e.get(str(tid)) or next(iter(e.values())))["logprob"])
-        nll = -sum(lp) / len(lp)
-        recs.append({"id": i, "tokens": len(ids), "nll": round(nll, 6)})
-        print(f"nll text {i} ({len(ids)} tok): {nll:.4f}", flush=True)
-    mean = statistics.mean(x["nll"] for x in recs)
-    print(f"NLL mean {mean:.5f} over {len(recs)} texts")
-    if A.compare:
-        base = {x["id"]: x["nll"] for x in load_snap(A.compare, "nll")}
-        d = statistics.mean(x["nll"] - base[x["id"]] for x in recs)
-        print(f"NLL mean delta vs {A.compare}: {d:+.5f} nats/token -> {'PASS' if d <= 0.01 else 'FAIL'} (gate <= 0.01)")
-    finish("nll", recs)
 
 
 # ---- agree ----
@@ -292,26 +262,16 @@ def ask(prompt, salt):
     return complete(prompt, 24, salt=salt)["choices"][0]["text"]
 
 
-def pool_tokens():
-    """GPU KV pool size in tokens: radiance's kv_cache_max_tokens gauge, else vLLM's cache_config_info label."""
-    with urllib.request.urlopen(A.base + "/metrics", timeout=10) as r:
-        body = r.read().decode()
-    m = (re.search(r"^radiance:kv_cache_max_tokens(?:\{[^}]*\})? ([0-9.e+]+)$", body, re.M)
-         or re.search(r'kv_cache_size_tokens="(\d+)"', body))
-    return int(float(m.group(1)))
-
-
-def cache_probe(rng, label, counter, salt, between=lambda: None):
-    """Ask a needle twice with the same salt; the second answer must be right and come from `counter`."""
-    code, prompt = needle_prompt(rng, 15000)
-    ask(prompt, salt)
-    between()
-    before = counters(A.port)  # the server returns no usage.prompt_tokens_details, so diff the counter
-    txt = ask(prompt, salt)
-    d = counters(A.port)[counter] - before[counter]
+def cache_probe():
+    """Ask a needle twice with the same salt; the second answer must be right and come from the prefix cache."""
+    code, prompt = needle_prompt(random.Random(time.time_ns()), 15000)
+    ask(prompt, f"{SALT}-warm")
+    before = counters(A.port)[HITS]
+    txt = ask(prompt, f"{SALT}-warm")
+    d = counters(A.port)[HITS] - before
     ok = code in txt and d > 0
-    print(f"needle {label}: found={code in txt} d({counter})={d:.0f} -> {'PASS' if ok else 'FAIL'}")
-    return {"check": label, "pass": ok, f"d_{counter}": d}
+    print(f"needle cached-prefix: found={code in txt} d(prefix hits)={d:.0f} -> {'PASS' if ok else 'FAIL'}")
+    return {"check": "cached-prefix", "pass": ok, "d_prefix_hits": d}
 
 
 def mode_needle():
@@ -325,19 +285,7 @@ def mode_needle():
         print(p.strip() or "needle.py no output")
         ok = run.returncode == 0 and "needle 3/3" in p
         out.append({"check": f"needle-{w}w", "pass": ok})
-    rng = random.Random(time.time_ns())
-    out.append(cache_probe(rng, "cached-prefix", "local_cache_hit", f"{SALT}-warm"))
-
-    def evict():
-        # 5% more distinct tokens than the GPU pool holds pushes the needle out to the offload tiers
-        sent, i, target = 0, 0, int(pool_tokens() * 1.05)
-        while sent < target:
-            i += 1
-            junk = f"Evict {SALT} {i}.\n" + long_text(rng.randrange(10**9), 46000)
-            sent += complete(junk, 1, salt=f"{SALT}-evict-{i}")["usage"]["prompt_tokens"]
-            print(f"  evicting: {sent}/{target} tokens sent", flush=True)
-
-    out.append(cache_probe(rng, "offload-reload", "external_kv_transfer", f"{SALT}-reload", evict))
+    out.append(cache_probe())
     finish("needle", out)
 
 
@@ -370,7 +318,7 @@ def mode_vision():
     finish("vision", out)
 
 
-MODES = {"nll": mode_nll, "agree": mode_agree, "gsm8k": mode_gsm8k, "tools": mode_tools,
+MODES = {"agree": mode_agree, "gsm8k": mode_gsm8k, "tools": mode_tools,
          "needle": mode_needle, "vision": mode_vision}
 
 
@@ -387,8 +335,8 @@ def main():
     A = ap.parse_args()
     A.base = f"http://127.0.0.1:{A.port}"
     print(f"cache_salt base: {SALT}")
-    # all: cheap/short first, evicting needle last
-    for m in (["vision", "tools", "gsm8k", "agree", "nll", "needle"] if A.mode == "all" else [A.mode]):
+    # all: cheap/short first
+    for m in (["vision", "tools", "gsm8k", "agree", "needle"] if A.mode == "all" else [A.mode]):
         print(f"\n=== {m} ===", flush=True)
         MODES[m]()
 

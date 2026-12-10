@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Acceptance benchmark: production-shaped multi-turn agent sessions.
 
-Each concurrent stream is an independent session with its OWN random prefix (longconcsweep.py shares one,
-which flatters caching and batching). Per session: one cold turn (reported separately), then --turns steady
+Each concurrent stream is an independent session with its OWN random prefix (a shared one flatters caching
+and batching). Per session: one cold turn (reported separately), then --turns steady
 turns, each appending the previous reply plus a fresh tail, so only reply + tail are computed. Defaults follow
 the 30-day production mix measured in 2026-10.
 
@@ -85,35 +85,19 @@ def count_tokens(base, model, text):
     return post(base, "/tokenize", {"model": model, "prompt": text})["count"]
 
 
-LINE = re.compile(r"^(vllm:\w+?)(?:\{(.*)\})? (\S+)$")
-
-
-# TTFT breakdown: queue (includes waiting on offload lookups), prefill, and the offload lookup stall.
-TIMERS = ("vllm:request_queue_time_seconds", "vllm:request_prefill_time_seconds",
-          "vllm:kv_offload_lookup_async_delay_seconds")
+COUNTERS = ("vllm:num_preemptions_total", "vllm:request_success_total",
+            "vllm:prefix_cache_hits_total", "vllm:prefix_cache_queries_total",
+            "vllm:request_queue_time_seconds_sum", "vllm:request_queue_time_seconds_count")
 
 
 def counters(port):
-    """Sum the counters we diff; prompt_tokens_by_source split by label, TIMERS as _sum/_count."""
-    out = {"preempt": 0.0, "success": 0.0, "local_cache_hit": 0.0,
-           "local_compute": 0.0, "external_kv_transfer": 0.0}
-    out.update({f"{t}_{s}": 0.0 for t in TIMERS for s in ("sum", "count")})
+    """Sum of each counter we diff, over its label sets."""
+    out = dict.fromkeys(COUNTERS, 0.0)
     with urllib.request.urlopen(f"http://127.0.0.1:{port}/metrics", timeout=8) as r:
         for ln in r.read().decode().splitlines():
-            m = LINE.match(ln)
-            if not m:
-                continue
-            name, labels, v = m.group(1), m.group(2) or "", float(m.group(3))
-            if name == "vllm:num_preemptions_total":
-                out["preempt"] += v
-            elif name == "vllm:request_success_total":
-                out["success"] += v
-            elif name == "vllm:prompt_tokens_by_source_total":
-                src = re.search(r'source="([^"]*)"', labels)
-                if src and src.group(1) in out:
-                    out[src.group(1)] += v
-            elif name in out:
-                out[name] += v
+            name = ln.split("{")[0].split(" ")[0]
+            if name in out:
+                out[name] += float(ln.rsplit(" ", 1)[1])
     return out
 
 
@@ -231,8 +215,6 @@ def run_level(args, base, level_idx, c, prefixes, poller, stop):
     level_start = time.perf_counter()
     cold, live, errors = [], [], 0
     for s in sessions:                                    # serial warmups: clean cold prefill
-        if stop.is_set():
-            break
         rec = stream(base, args.model, s.next_prompt(), 1, args.timeout)
         if rec.get("err"):
             errors += 1
@@ -278,7 +260,8 @@ def run_level(args, base, level_idx, c, prefixes, poller, stop):
     steady = [x for x in rows if t_start <= x[0]]
     vram = [x[3] for x in steady if x[3] is not None]
     d = {k: after[k] - before[k] for k in after}
-    hit, comp = d["local_cache_hit"], d["local_compute"]
+    hit, queries = d["vllm:prefix_cache_hits_total"], d["vllm:prefix_cache_queries_total"]
+    queued = d["vllm:request_queue_time_seconds_count"]
     return {
         "conc": c, "prefix_tok": prefixes, "turns": args.turns,
         "cold": cold,
@@ -288,14 +271,9 @@ def run_level(args, base, level_idx, c, prefixes, poller, stop):
         "ttft_p50": r2(pct(ttfts, 50)), "ttft_p90": r2(pct(ttfts, 90)),
         "itl_ms_p50": r2(pct(gaps, 50) * 1000) if gaps else None,
         "itl_ms_p90": r2(pct(gaps, 90) * 1000) if gaps else None,
-        "server_hit_frac": r2(hit / (hit + comp)) if hit + comp else None,
-        "d_preemptions": d["preempt"], "d_request_success": d["success"],
-        "d_local_cache_hit": hit, "d_local_compute": comp,
-        "d_external_kv_transfer": d["external_kv_transfer"],
-        # Mean seconds per event over the steady window; count shows how many requests hit it.
-        **{f"{t.split(':')[1].replace('_seconds', '')}_mean_s":
-           r2(d[f"{t}_sum"] / d[f"{t}_count"]) if d[f"{t}_count"] else 0.0 for t in TIMERS},
-        "lookup_stall_events": d["vllm:kv_offload_lookup_async_delay_seconds_count"],
+        "server_hit_frac": r2(hit / queries) if queries else None,
+        "d_preemptions": d["vllm:num_preemptions_total"], "d_request_success": d["vllm:request_success_total"],
+        "request_queue_time_mean_s": r2(d["vllm:request_queue_time_seconds_sum"] / queued) if queued else 0.0,
         "max_waiting": max(x[2] for x in steady)
                        if steady and all(x[2] is not None for x in steady) else None,
         "contaminated": any_contaminated(x[1] > c if x[1] is not None else None for x in rows),
@@ -305,8 +283,7 @@ def run_level(args, base, level_idx, c, prefixes, poller, stop):
 
 
 SUMMARY = ("agg_tps", "stream_tps_p50", "ttft_p50", "ttft_p90", "itl_ms_p50", "itl_ms_p90",
-           "request_queue_time_mean_s", "request_prefill_time_mean_s",
-           "kv_offload_lookup_async_delay_mean_s", "lookup_stall_events", "min_free_vram")
+           "request_queue_time_mean_s", "min_free_vram")
 
 
 def print_summary(results):
@@ -374,15 +351,11 @@ def main():
                 print(f"level {c}: untimed warmup pass...", flush=True)
                 run_level(args, base, li * 100, c, pre, poller, stop)
             for ri in range(args.runs):
-                if stop.is_set():
-                    break
                 print(f"level {c} run {ri + 1}/{args.runs}: warming {c} session(s) serially...", flush=True)
                 res = run_level(args, base, li * 100 + 1 + ri, c, pre, poller, stop)
                 res["run"] = ri + 1
                 results.append(res)
                 print(json.dumps(res), flush=True)
-            if stop.is_set():
-                break
     except KeyboardInterrupt:
         stop.set()
         print("\ninterrupted; partial results follow", flush=True)
