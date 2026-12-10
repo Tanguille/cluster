@@ -4,7 +4,7 @@ kind: MCPServer
 metadata:
   name: ghostfolio
 spec:
-  image: ghcr.io/mhajder/ghostfolio-mcp:1.9.0@sha256:fd646c1369572c0458ceeaff1d87286f16cdf5cd18a3febbbe7cac19c30385fd
+  image: ghcr.io/mhajder/ghostfolio-mcp:1.10.0@sha256:f59120c409d72cb288666d4cfbdd411180bc713c87fb345a82f24d766a53664f
   # ghostfolio-mcp's own transport selection only recognizes "http"/"sse" as literal
   # values (src/ghostfolio_mcp/server.py); toolhive injects spec.transport verbatim as
   # MCP_TRANSPORT, so "streamable-http" silently falls through to its stdio default
