@@ -1,6 +1,7 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/source.toolkit.fluxcd.io/gitrepository_v1.json
-# v0.16.3 exits on Pocket ID v3. At the next release, drop this file, operator.image and the Renovate rule for oci://ghcr.io/aclerici38/charts/pocket-id-operator.
+# v0.16.x exits on Pocket ID v3. Once a release supports v3, point the HelmRelease at oci://ghcr.io/aclerici38/charts/pocket-id-operator
+# and drop this file, operator.image and the pocket-id-operator rule in .renovaterc.json5.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:
@@ -10,6 +11,3 @@ spec:
   url: https://github.com/aclerici38/pocket-id-operator
   ref:
     commit: e329d81b0f8019e3df3d70ac12095ae5083aeb5e
-  ignore: |
-    /*
-    !/charts
