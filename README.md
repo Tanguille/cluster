@@ -186,7 +186,8 @@ CloudNative-PG (Postgres clusters with WAL archiving) · Dragonfly (Redis-compat
 <summary>🛡️ <b>Security</b> (namespace <code>security/</code>)</summary>
 
 CrowdSec (fail2ban-style intrusion detection) · KGuardian (eBPF network &
-security monitoring) · Trivy-Operator (image & CVE scanning)
+security monitoring) · Pocket ID (passkey single sign-on) · Trivy-Operator
+(image & CVE scanning)
 
 </details>
 
