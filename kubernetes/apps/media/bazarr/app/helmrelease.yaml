@@ -24,15 +24,6 @@ spec:
             image:
               repository: ghcr.io/lavx/bazarr
               tag: 2.8.0@sha256:0f097fd270387146ead3b11ddc55a97463a5a16e0fd41d2a73badba56aa8f982
-            # Skip /entrypoint.sh (usermod/groupmod/chown/gosu, all root-only) under
-            # runAsNonRoot 568; args mirror the image CMD.
-            command:
-              - python
-            args:
-              - docker/supervisor.py
-              - --no-update
-              - --config
-              - /config
             env:
               TZ: ${TIMEZONE}
               POSTGRES_ENABLED: "True"
@@ -78,7 +69,6 @@ spec:
         runAsGroup: 568
         fsGroup: 568
         fsGroupChangePolicy: OnRootMismatch
-        supplementalGroups: [10000]
         seccompProfile: { type: RuntimeDefault }
     service:
       app:
