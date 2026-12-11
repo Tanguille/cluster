@@ -1,0 +1,63 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: pocket-id
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: ./charts/pocket-id-operator
+      # main keeps the last release's chart version; the default strategy would ignore a commit bump.
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: pocket-id-operator
+  values:
+    operator:
+      image:
+        tag: e329d81-main@sha256:17cca0b15cc1719f83727c1805f9ffc7883ae59c751c89a4ea135c39ba73790d
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+      dashboard:
+        enabled: true
+    pocket-id-instance:
+      instance:
+        enabled: true
+        spec:
+          image: ghcr.io/pocket-id/pocket-id:v3.0.0@sha256:1245337d448f53626d7dad60babd8971360ffc1feef7950a49664b6ba69d7002
+          # Passkeys are bound to this hostname: changing it invalidates every one of them.
+          appUrl: https://pocket-id.${SECRET_DOMAIN}
+          analyticsDisabled: true
+          timezone: ${TIMEZONE}
+          encryptionKey:
+            valueFrom:
+              secretKeyRef:
+                name: pocket-id-secret
+                key: ENCRYPTION_KEY
+          persistence:
+            enabled: true
+            existingClaim: pocket-id
+          podSecurityContext:
+            runAsGroup: 65534
+            fsGroupChangePolicy: OnRootMismatch
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 512Mi
+          route:
+            enabled: true
+            annotations:
+              gethomepage.dev/enabled: "true"
+              gethomepage.dev/name: Pocket ID
+              gethomepage.dev/description: Single sign-on with passkeys
+              gethomepage.dev/group: Security
+              gethomepage.dev/icon: pocket-id.png
+            parentRefs:
+              - name: envoy-internal
+                namespace: network
