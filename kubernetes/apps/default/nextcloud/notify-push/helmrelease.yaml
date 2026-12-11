@@ -43,7 +43,7 @@ spec:
                     name: dragonfly-auth
                     key: password
               - name: REDIS_URL
-                value: "redis://:***@dragonfly.database.svc.cluster.local:6379"
+                value: "redis://:$(DRAGONFLY_PASSWORD)@dragonfly.database.svc.cluster.local:6379"
               - name: POSTGRES_USER
                 valueFrom:
                   secretKeyRef:
@@ -55,7 +55,7 @@ spec:
                     name: nextcloud-secret
                     key: INIT_POSTGRES_PASS
               - name: DATABASE_URL
-                value: "postgres://$(POSTGRES_USER):***@pgbouncer-rw.database.svc.cluster.local:5432/nextcloud"
+                value: "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@pgbouncer-rw.database.svc.cluster.local:5432/nextcloud"
               - name: LOG
                 value: "info"
             resources:
