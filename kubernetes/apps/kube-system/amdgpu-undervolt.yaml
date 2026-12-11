@@ -24,10 +24,11 @@ spec:
         - name: app
           image: ghcr.io/home-operations/busybox:1.38.0@sha256:ff88728f0d5fe50a9984f6cc04d7d1185590b628f29ef4e6a3ec8cae7169e0c8
           env:
-            # -100 was bit-identical to -82 on the quality gate; -120 silently changed greedy tokens.
+            # -100 passed the quality gate, but radiance then hit 10 GPU memory faults in 5 days (2026-12-11), each logged
+            # address a valid one with a single bit dropped. -120 silently changed greedy tokens.
             # Held at 210W: -125 diverged on 8/60 prompts, -157 and deeper faulted the GPU (2026-11-11).
             - name: VOLTAGE_OFFSET_MV
-              value: "-100"
+              value: "-82"
             # Efficiency is the default and the fallback; balanced runs while solar surplus is exported.
             # Decode is bandwidth-bound (flat ~23 TG from 210W to 330W); 250W buys +15% PP over 210W.
             - name: EFFICIENCY_WATTS
