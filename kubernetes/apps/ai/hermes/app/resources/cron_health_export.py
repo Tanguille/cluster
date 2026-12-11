@@ -1,6 +1,7 @@
 """Push all Hermes profiles' latest cron outcomes to VictoriaMetrics from one script-only job.
 
 jobs.json is a current-state store. Deleted jobs and outcomes overwritten between polls have no sample.
+The latest saved output is read only to spot runs the tool loop guard halted.
 """
 
 import argparse
@@ -23,8 +24,25 @@ def load_jobs(home):
         except FileNotFoundError:
             continue
         data = json.loads(raw)
-        jobs += [(profile, job) for job in (data["jobs"] if isinstance(data, dict) else data)]
+        for job in data["jobs"] if isinstance(data, dict) else data:
+            if not job.get("last_error") and loop_guard_halted(path.parent / "output" / job["id"],
+                                                               timestamp(job.get("last_run_at"))):
+                job["last_error"] = "tool loop guard halted the run"
+            jobs.append((profile, job))
     return jobs
+
+
+def loop_guard_halted(output, last_run):
+    """Hermes records a run its tool loop guard halted as ok, with this reply as the report.
+
+    Drop once https://github.com/NousResearch/hermes-agent/pull/160090 is in the image.
+    """
+    latest = max(output.glob("*.md"), default=None)
+    # The output is saved about a second before last_run_at; an older file belongs to an earlier run.
+    if not latest or latest.stat().st_mtime < last_run - 300:
+        return False
+    reply = latest.read_text(errors="replace").rpartition("\n## Response\n")[2]
+    return reply.lstrip().startswith("I stopped retrying because I kept running ")
 
 
 def timestamp(value):
