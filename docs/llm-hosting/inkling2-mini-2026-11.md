@@ -143,7 +143,8 @@ Back to `tip-only` with 32 slots if the needle gate fails or neither ratio drops
 | Quick, radiance 2.9.0, v1.0.3: correct of 382 | 331 | 333 |
 | tokens per reply (mean) / replies at the token cap | 1,514 / 2 | 642 / 0 |
 
-- No task differs significantly in the full run. The saving is the long tail of thinking; median reply lengths barely move, except IFEval's (1,108 to 907).
+- Off by default since 2026-12-11: on the full run's LiveCodeBench v6 the earlier version solved 80 of 169 problems against 109 without (37 lost, 8 gained, p < 0.0001): easy 41 against 42 of 43, medium 27 against 35 of 51, hard 12 against 32 of 75. 28 of the unsteered replies hit the cap, none of the steered. An engine crash had cut that run at 169 of 175 replies, so it was scored only after the merge. v1.0.3 never ran it: any version must pass LiveCodeBench before it goes on.
+- No other task differs significantly in the full run. The saving is the long tail of thinking; median reply lengths barely move, except IFEval's (1,108 to 907).
 - The claim stays 28.37 GiB.
 - Not tested: long agent sessions. BFCL went 365 to 360 of 400 in the full run and stayed at 35 of 40 in the quick one; upstream reports -4 points on it (25 prompts).
 
