@@ -43,7 +43,7 @@ spec:
                     name: dragonfly-auth
                     key: password
               - name: REDIS_URL
-                value: "redis://:$(DRAGONFLY_PASSWORD)@dragonfly.database.svc.cluster.local:6379"
+                value: "redis://:***@dragonfly.database.svc.cluster.local:6379"
               - name: POSTGRES_USER
                 valueFrom:
                   secretKeyRef:
@@ -55,7 +55,7 @@ spec:
                     name: nextcloud-secret
                     key: INIT_POSTGRES_PASS
               - name: DATABASE_URL
-                value: "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@pgbouncer-rw.database.svc.cluster.local:5432/nextcloud"
+                value: "postgres://$(POSTGRES_USER):***@pgbouncer-rw.database.svc.cluster.local:5432/nextcloud"
               - name: LOG
                 value: "info"
             resources:
@@ -65,7 +65,7 @@ spec:
               limits:
                 cpu: 50m
                 memory: 96Mi
-            # No health endpoint (notify_push#324); /push/test/cookie 400s without the self-test token header, so TCP.
+            # No health endpoint (notify_push#324); /push/test/cookie 401s without the self-test token header, so TCP.
             probes:
               liveness: &probes
                 enabled: true
@@ -89,10 +89,10 @@ spec:
     route:
       app:
         annotations:
-          # /push/test/cookie answers 400 without the token header; proves the daemon is reachable via the edge
+          # /push/test/cookie answers 401 without the token header; proves the daemon is reachable via the edge
           gatus.home-operations.com/endpoint: |-
             url: https://nextcloud.${SECRET_DOMAIN}/push/test/cookie
-            conditions: ["[STATUS] == 400"]
+            conditions: ["[STATUS] == 401"]
         hostnames: ["nextcloud.${SECRET_DOMAIN}"]
         parentRefs:
           - name: envoy-external
