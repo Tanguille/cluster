@@ -33,6 +33,9 @@ spec:
           appUrl: https://pocket-id.${SECRET_DOMAIN}
           analyticsDisabled: true
           timezone: ${TIMEZONE}
+          # v3 default, pinned: an open signup lets anyone on the LAN create an account.
+          userManagement:
+            allowUserSignups: disabled
           encryptionKey:
             valueFrom:
               secretKeyRef:
