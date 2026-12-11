@@ -84,7 +84,8 @@ class CronHealthTests(unittest.TestCase):
                 output = Path(directory) / "cron/output/job"
                 output.mkdir(parents=True)
                 (output.parents[1] / "jobs.json").write_text(
-                    json.dumps([{"id": "job", "last_run_at": last_run, "last_status": "ok"}]))
+                    json.dumps([{"id": "job", "last_run_at": last_run, "next_run_at": last_run + 86400,
+                                 "last_status": "ok"}]))
                 for day, text in (("2025-12-31", "\n## Response\n\n" + earlier), ("2026-01-01", latest)):
                     if text is not None:
                         file = output / f"{day}_00-00-00.md"
@@ -93,6 +94,80 @@ class CronHealthTests(unittest.TestCase):
                         os.utime(file, (modified, modified))
                 self.assertIn(f'hermes_cron_last_status_ok{{profile="default",id="job",name="job"}} {expected}\n',
                               cron.render(cron.load_jobs(Path(directory)), last_run))
+
+    def test_loop_guard_framed_bodies(self):
+        halt = "I stopped retrying because I kept running mcp__toolhive__call_tool 8 times without making progress."
+        last_run = 1767225600
+
+        def framed(body, heading=True):
+            prompt = "ask"
+            return (f"**Prompt Characters:** {len(prompt)}\n## Prompt\n\n{prompt}\n\n"
+                    f"**Response Characters:** {len(body)}\n"
+                    + ("## Response\n\n" if heading else "") + body + "\n")
+
+        for name, document, expected in (
+            ("quoted heading after halt", framed(halt + "\n\n## Response\n\nAll good."), 0),
+            ("quoted halt after report", framed("All good.\n\n## Response\n\n" + halt), 1),
+            ("framed without heading", framed(halt, heading=False), 0),
+        ):
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / "cron/output/job"
+                output.mkdir(parents=True)
+                (output.parents[1] / "jobs.json").write_text(json.dumps(
+                    [{"id": "job", "last_run_at": last_run, "next_run_at": last_run + 3600,
+                      "last_status": "ok"}]))
+                (output / "2026-01-01_00-00-00.md").write_text(document)
+                self.assertIn(f'hermes_cron_last_status_ok{{profile="default",id="job",name="job"}} {expected}\n',
+                              cron.render(cron.load_jobs(Path(directory)), last_run))
+
+    def test_loop_guard_attribution_window(self):
+        halt = "I stopped retrying because I kept running mcp__toolhive__call_tool 8 times without making progress."
+        last_run = 1767225600
+        frequent = {"schedule": {"kind": "interval", "minutes": 2}, "next_run_at": last_run + 120}
+        hourly = {"next_run_at": last_run + 3600}
+        # Each case is (extra job fields, (filename, saved seconds before last_run, text) files, expected).
+        for name, extra, files, expected in (
+            ("previous run halt, frequent interval", frequent,
+             [("2025-12-31_23-57-00.md", 180, "\n## Response\n\n" + halt)], 1),
+            ("current run halt, frequent interval", frequent,
+             [("2025-12-31_23-59-30.md", 30, "\n## Response\n\n" + halt)], 0),
+            ("halt saved during slow delivery", hourly,
+             [("2025-12-31_23-50-00.md", 600, "\n## Response\n\n" + halt)], 0),
+            ("in-flight halt after last_run_at", hourly,
+             [("2025-12-31_23-59-00.md", 60, "\n## Response\n\nAll good."),
+              ("2026-01-01_00-01-00.md", -60, "\n## Response\n\n" + halt)], 1),
+        ):
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / "cron/output/job"
+                output.mkdir(parents=True)
+                (output.parents[1] / "jobs.json").write_text(json.dumps(
+                    [{"id": "job", "last_run_at": last_run, "last_status": "ok"} | extra]))
+                for filename, before, text in files:
+                    file = output / filename
+                    file.write_text(text)
+                    os.utime(file, (last_run - before, last_run - before))
+                self.assertIn(f'hermes_cron_last_status_ok{{profile="default",id="job",name="job"}} {expected}\n',
+                              cron.render(cron.load_jobs(Path(directory)), last_run))
+
+    def test_loop_guard_unreadable_output(self):
+        halt = "I stopped retrying because I kept running mcp__toolhive__call_tool 8 times without making progress."
+        last_run = 1767225600
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            (home / "cron").mkdir(parents=True)
+            (home / "cron/jobs.json").write_text(json.dumps([
+                {"id": "bad", "last_run_at": last_run, "next_run_at": last_run + 3600, "last_status": "ok"},
+                {"id": "good", "last_run_at": last_run, "next_run_at": last_run + 3600, "last_status": "ok"},
+            ]))
+            bad = home / "cron/output/bad"
+            bad.mkdir(parents=True)
+            os.symlink(home / "cron/output/missing.md", bad / "2026-01-01_00-00-00.md")
+            good = home / "cron/output/good"
+            good.mkdir(parents=True)
+            (good / "2026-01-01_00-00-00.md").write_text("\n## Response\n\n" + halt)
+            rendered = cron.render(cron.load_jobs(home), last_run)
+            self.assertIn('hermes_cron_last_status_ok{profile="default",id="bad",name="bad"} 1\n', rendered)
+            self.assertIn('hermes_cron_last_status_ok{profile="default",id="good",name="good"} 0\n', rendered)
 
     @unittest.skipUnless(os.getenv("PROMTOOL"), "set PROMTOOL to run the Prometheus rule fixtures")
     def test_alerts(self):
