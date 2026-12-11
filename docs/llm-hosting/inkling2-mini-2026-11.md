@@ -132,6 +132,21 @@ sum(increase(radiance:prefix_cache_ckpt_evictions_by_reason_total{model_name="qw
 
 Back to f32 and 16 if the needle gate fails or neither ratio drops.
 
+### qwen-4 control vectors (2026-12-11)
+
+[Code0000/qwen4-35b-a3b-control-vectors](https://huggingface.co/Code0000/qwen4-35b-a3b-control-vectors) (CAST v3, layers 23-28), fetched by the `qwen4-35b-control-vectors` Model. QualityBench on GSM8K, IFEval, MMLU-Pro, HumanEval+, MBPP+ and BFCL, 131K thinking cap, same items with and without:
+
+| | off | on |
+| --- | --- | --- |
+| Full, radiance 2.7.0, an earlier version of the vectors: correct of 3,802 | 3,290 | 3,277 |
+| tokens per reply (mean) / replies at the token cap | 1,575 / 20 | 533 / 0 |
+| Quick, radiance 2.9.0, v1.0.3: correct of 382 | 331 | 333 |
+| tokens per reply (mean) / replies at the token cap | 1,514 / 2 | 642 / 0 |
+
+- No task differs significantly in the full run. The saving is the long tail of thinking; median reply lengths barely move, except IFEval's (1,108 to 907).
+- The claim stays 28.37 GiB.
+- Not tested: long agent sessions. BFCL went 365 to 360 of 400 in the full run and stayed at 35 of 40 in the quick one; upstream reports -4 points on it (25 prompts).
+
 ### qwen-3.8 against Inkling (2026-11-27, same build, same card)
 
 BetterBench 20 passes a category; QualityBench quick, thinking on at effort medium, on the same items (Inkling's run on `attnrel-495db507`).
