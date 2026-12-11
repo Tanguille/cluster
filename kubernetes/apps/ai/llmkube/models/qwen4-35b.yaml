@@ -33,3 +33,21 @@ spec:
     amd.com/gpu: "true"
   modelCache:
     claimName: qwen4-35b-model-cache
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
+apiVersion: inference.llmkube.dev/v1alpha1
+kind: Model
+metadata:
+  name: qwen4-35b-control-vectors
+spec:
+  # qwen-4's control-vector-file (resources/radiance.yaml); its cache dir follows the same rule as above.
+  source: hf://Code0000/qwen4-35b-a3b-control-vectors@b4be3cd3a9e996a76197af64a08f7461a494c91a
+  format: custom
+  files:
+    - control-vector.gguf
+    - control-vector.json # Read by the engine from beside the gguf.
+  prefetch: true
+  prefetchNodeSelector:
+    amd.com/gpu: "true"
+  modelCache:
+    claimName: qwen4-35b-model-cache

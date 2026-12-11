@@ -34,6 +34,11 @@ models:
       - default # The primary model: a request without a model field gets qwen-4.
     model: /models-qwen/2532fb433df8a10a/qwen4-35b-a3b-iq4r-v4-df2.rad
     prefix-cache-save: /prefix-cache/qwen-4.pcs
+    # Stops runaway thinking: 58-66% fewer tokens on QualityBench at the same accuracy
+    # (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-control-vectors-2026-12-11). Without the file qwen-4 does not load;
+    # a request opts out with control_vector: false.
+    control-vector: on
+    control-vector-file: /models-qwen/582c49a1f6230102/control-vector.gguf
     # One session up to 1M: the claim (28.37 GiB, measured) leaves ~1.9 GiB for a transcode while qwen-4 reloads;
     # at 29.22 GiB a FileFlows transcode blocked the reload. i4r is 6.27 KiB a token against i6r's 9.02; full QualityBench
     # 3,420 against i6r's 3,424, needles 3/3 at ~916K (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-kv-and-context-2026-12-04).
