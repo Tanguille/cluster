@@ -36,6 +36,8 @@ spec:
               CALL_LOG_MAX_ENTRIES: "4000"
               # Re-probes a quota lock older than a day with one 16-token request a day, so a falsely locked model (Gemini, HMS) returns early.
               QUOTA_DAILY_REVALIDATION: "true"
+              # Masks secrets in prompts and replies; either this or the stored setting turns it on.
+              CREDENTIAL_REDACTION_ENABLED: "true"
               # envoy-internal terminates TLS at the gateway.
               AUTH_COOKIE_SECURE: "true"
             envFrom:

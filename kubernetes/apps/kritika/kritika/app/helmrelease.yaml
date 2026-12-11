@@ -153,8 +153,8 @@ spec:
           type: openai
           baseUrl: "http://agentgateway.ai.svc.cluster.local:4000/v1"
           apiKey: { env: LLM_API_KEY }
-          # Per model. 16 sent about twice what smart-free's free providers could serve and pushed them into cooldown;
-          # at 8 the excess queues here instead.
+          # Per model. 24 sent 12% of calls to the local fallback; 16 sent ~2x what smart-free's free providers could
+          # serve and pushed them into cooldown. At 8 the excess queues here instead.
           concurrency: 8
           # One retry, then the fallback: a smart-free attempt can run to the 90 s target timeout, so 3 retries kept a
           # failing review away from qwen-4 for minutes. Also applies to embed, which inherits it.
@@ -162,8 +162,8 @@ spec:
         # Same endpoint as llm, its own provider so the fallback gets its own slots and timeout.
         local:
           <<: *llm
-          # Caps what an omniroute outage shifts onto radiance, shared with Hermes: at 4, long reviews queued past the
-          # timeout and were resent; at 1, reviews piled up behind a single slot.
+          # Caps what an omniroute outage shifts onto radiance, shared with Hermes. At 4, 64-188K-token reviews queued
+          # past the timeout and 187 of 205 calls were resent; at 1, reviews piled up behind a single slot.
           concurrency: 2
           # A retry would resend a call of up to 25m.
           retries: 0
