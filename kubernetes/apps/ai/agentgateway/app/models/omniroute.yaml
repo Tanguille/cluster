@@ -24,25 +24,18 @@ spec:
                 - type: Messages
                   path: /anthropic/v1/messages
             policies:
-              # GLM thinks only when asked. No include_reasoning: since 11-01 any value makes Logfare DeepSeek 1017
-              # answer 400 "supported API model names are deepseek-flash, deepseek-v4-pro", and 1017 no longer
-              # reasons through any field. Client-set values win.
-              # high, not max: 16 of ~490 calls in 3h (2026-11-15) spent kritika's 16384-token step cap on reasoning with no
-              # content, which omniroute rejects and fails over (the next target repeats it).
+              # Some models think only when asked; client-set values win. high, not max: max spent kritika's whole
+              # 16384-token step cap on reasoning. No include_reasoning: any value made Logfare's DeepSeek 1017 answer 400.
               ai:
                 defaults:
                   - field: reasoning_effort
                     value: high
-              # pii-masker rewrites any bare 10-digit number as [PHONE_REDACTED], corrupting byte counts and memory limits (8 of 9 review runs); guardrails have only a per-request opt-out, credential-masker stays on.
-              transformation:
-                request:
-                  set:
-                    - name: x-omniroute-disabled-guardrails
-                      value: '"pii-masker"'
+              # Keep PII_REDACTION_ENABLED off in omniroute's feature flags (a stored flag beats env): it rewrites any bare
+              # 10-digit number as [PHONE_REDACTED], corrupting byte counts and memory limits.
               http:
-                # Omniroute's own waits (15s queue, 60s cooldown, 120s per target) plus margin, under kritika's 300s step
-                # timeout. Only kritika uses this route (owner, 2026-11-15) and it falls back to qwen-4-auto itself, so no
-                # second group or eviction here: with one provider an eviction would only answer 503.
+                # Two of the combo's 90s targets plus queueing, under kritika's 300s step timeout. Only kritika uses this
+                # route and it falls back to qwen-4-auto itself, so no second group or eviction here: with one provider an
+                # eviction would only answer 503.
                 requestTimeout: 240s
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/httproute_v1.json

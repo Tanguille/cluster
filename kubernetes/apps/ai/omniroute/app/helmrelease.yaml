@@ -28,13 +28,16 @@ spec:
               REQUIRE_API_KEY: "false"
               # V8 heap ceiling; chat sheds 503 at 85% of it.
               OMNIROUTE_MEMORY_MB: "1536"
-              # First-event wait per combo step (default adapts up to 180s for tool-heavy calls); a stalled free provider is cut by agentgateway's 240s.
-              STREAM_READINESS_TIMEOUT_MS: "60000"
-              STREAM_READINESS_MAX_TIMEOUT_MS: "60000"
+              # Building a usage report blocks every request for seconds; 15 min instead of 1 between rebuilds.
+              OMNIROUTE_ANALYTICS_CACHE_TTL_MS: "900000"
+              # Each upgrade leaves a full database copy (~640 MB) and the default keeps 20; kopiur also backs up the volume.
+              DB_BACKUP_MAX_FILES: "1"
               # Default 10000 files of up to 512 KB each can outgrow the 4Gi volume; 4000 tops out at 2 GiB.
               CALL_LOG_MAX_ENTRIES: "4000"
               # Re-probes a quota lock older than a day with one 16-token request a day, so a falsely locked model (Gemini, HMS) returns early.
               QUOTA_DAILY_REVALIDATION: "true"
+              # Masks secrets in prompts and replies; either this or the stored setting turns it on.
+              CREDENTIAL_REDACTION_ENABLED: "true"
               # envoy-internal terminates TLS at the gateway.
               AUTH_COOKIE_SECURE: "true"
             envFrom:
