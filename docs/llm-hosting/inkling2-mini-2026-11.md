@@ -121,7 +121,7 @@ The VRAM claim stays 28.37 GiB; the pod peaks at 27.7 GiB against ~24, and contr
 
 Baseline, production Saturday 12-05 09:00-15:00 (779 requests, 0 preemptions, at most 8 running): 535 `no_snapshot` cuts, 2.45M of 34.8M prompt tokens recomputed (7.0%), 62 `store_full` snapshot evictions (0.080 a request). The mean cut is 4.6K tokens: evicted session tips (a whole context) mixed with shared heads such as a system prompt, whose snapshot `tip-only` retires once the session that took it moves on. More slots spare only the tips; the default `geometric-backoff` keeps a session's earliest snapshot too, at ~9 slots per 100K session on qwen-3.8 ([radiance-2026-11.md](radiance-2026-11.md#cache)).
 
-2.6.0's `checkpoint-dtype: bf16` stores the f32 state at half width (the live state stays f32; a resume rounds it once), so 32 slots, upstream's suggested count for this model at tp 1, pinned ~1.25 GiB (~40 MiB each). Fixed, not auto: upstream saw KFD evict the GPU queues at 320 auto slots. Re-measure on a Saturday whose whole 09:00-15:00 window falls after the rollout and the bench gates, as instant queries at 15:00:
+2.6.0's `checkpoint-dtype: bf16` stores the f32 state at half width (the live state stays f32; a resume rounds it once), so a slot is ~40 MiB: 128 pin 5.0 GiB, the former 32 (upstream's suggested count at tp 1) 1.25 GiB. Fixed, not auto: upstream saw KFD evict the GPU queues at 320 auto slots. Re-measure on a Saturday whose whole 09:00-15:00 window falls after the rollout and the bench gates, as instant queries at 15:00:
 
 ```promql
 sum(increase(radiance:prefix_hit_cut_tokens_total{model_name="qwen-4"}[6h]))
@@ -130,7 +130,7 @@ sum(increase(radiance:prefix_cache_ckpt_evictions_by_reason_total{model_name="qw
   / sum(increase(vllm:request_success_total{model_name="qwen-4"}[6h]))
 ```
 
-Back to f32 and 16 if the needle gate fails or neither ratio drops.
+Back to `tip-only` with 32 slots if the needle gate fails or neither ratio drops.
 
 ### qwen-4 control vectors (2026-12-11)
 
@@ -166,7 +166,7 @@ qwen scores equal or one to three items higher on every task; every paired 95% i
 
 `--prefix-cache-save` is ours ([radiance#797](https://codeberg.org/StillDeadcode/radiance/pulls/797), for [#391](https://codeberg.org/StillDeadcode/radiance/issues/391)), upstream since 2.6.0; before that the pod ran our `pcs-<sha>` builds of 2.4.1 and 2.5.0. On a graceful stop or a swap's unload each model writes its host tier, snapshots and session rows to its own file on PVC `radiance-prefix-cache` (`/prefix-cache`); the next load of that model reads it once and deletes it. The identity includes the engine version, so an image bump starts cold once.
 
-Live test on the card (12-03): two 30K-word conversations, 4.18 GiB saved in 7.0 s on SIGTERM, loaded in 2.1 s; after the restart they started in 1.15 s and 0.41 s against 6.0 s for a fresh one. The InferenceService has no `terminationGracePeriodSeconds`, so the pod stops within 30 s: a save that runs past it (a full tier is ~25 GiB) leaves only a `.tmp`, never read, and the next start is cold as before. A full qwen-4 tier saved within it on 12-05: 17.18 GiB (162 sessions, 16 snapshots), loaded in 16.9 s; on 12-11 ~16 GiB took 33-36 s, so restart by hand with `kubectl delete pod --grace-period=120`.
+Live test on the card (12-03): two 30K-word conversations, 4.18 GiB saved in 7.0 s on SIGTERM, loaded in 2.1 s; after the restart they started in 1.15 s and 0.41 s against 6.0 s for a fresh one. The InferenceService has no `terminationGracePeriodSeconds`, so the pod stops within 30 s: a save that runs past it (a full tier is ~25 GiB) leaves only a `.tmp`, never read, and the next start is cold as before. A full qwen-4 tier saved within it on 12-05: 17.18 GiB (162 sessions, 16 snapshots), loaded in 16.9 s; on 12-11 ~16 GiB took 33-36 s at 32 and at 128 slots alike, so a rollout or eviction with a full tier starts cold. For a planned restart: `kubectl -n ai delete pod -l app=radiance --grace-period=120`.
 
 ## Outside git
 
