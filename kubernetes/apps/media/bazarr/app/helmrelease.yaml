@@ -27,6 +27,8 @@ spec:
             env:
               TZ: ${TIMEZONE}
               POSTGRES_ENABLED: "True"
+              # No login is configured, so Bazarr answers 421 on hostnames it does not know.
+              BAZARR_ALLOWED_HOSTS: bazarr.${SECRET_DOMAIN}
             envFrom:
               - secretRef:
                   name: bazarr-secret
