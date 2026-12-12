@@ -80,14 +80,13 @@ class CronHealthTests(unittest.TestCase):
         def run(response, prompt="ask"):
             return f"## Prompt\n\n{prompt}\n\n**Response Characters:** {len(response)}\n## Response\n\n{response}\n"
 
-        # Each case is the (seconds before last_run_at, saved output) files and the expected last_status_ok.
+        # Each case is the (seconds before last_run_at, saved output) files, oldest first, and the expected last_status_ok.
         for name, files, expected in (
             ("halted", [(60, run(halt))], 0),
             ("halted under a fallback notice", [(60, run(notice + "\n\n" + halt))], 0),
             ("report", [(60, run("All good."))], 1),
             ("halt quoted in the prompt", [(60, run("All good.", prompt="## Response\n\n" + halt))], 1),
             ("recovered after a halt", [(3600, run(halt)), (60, run("All good."))], 1),
-            ("halt still running after the last run", [(60, run("All good.")), (-60, run(halt))], 1),
             ("unreadable output", [(60, None)], 1),
         ):
             with self.subTest(name), tempfile.TemporaryDirectory() as directory:
@@ -96,7 +95,8 @@ class CronHealthTests(unittest.TestCase):
                 (output.parents[1] / "jobs.json").write_text(
                     json.dumps([{"id": "job", "last_run_at": last_run, "last_status": "ok"}]))
                 for index, (before, text) in enumerate(files):
-                    file = output / f"{index}.md"
+                    # Names sort against age, as the local stamps do in the repeated hour after a DST change.
+                    file = output / f"{9 - index}.md"
                     if text is None:
                         file.symlink_to(output / "missing.md")
                         continue

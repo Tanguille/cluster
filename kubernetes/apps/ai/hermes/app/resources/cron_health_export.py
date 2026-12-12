@@ -7,16 +7,15 @@ The latest saved output is read only to spot runs the tool loop guard halted.
 import argparse
 import json
 import os
-import re
 import time
 from datetime import datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-# The tool loop guard's reply (run_agent.py _toolguard_controlled_halt_response) is the whole response, so it
-# ends the saved output; a pre-agent provider switch puts its notice above it.
-HALT_RE = re.compile(r"## Response\n\n(?:⚠️ Provider fallback: [^\n]*\n\n)?"
-                     r"I stopped retrying because I kept running [^\n]* times without making progress\.[^\n]*\n?\Z")
+# The end of the tool loop guard's reply (run_agent.py _toolguard_controlled_halt_response), which is always a whole
+# response and so ends the saved output.
+HALT_REPLY_END = ("without making progress. The last result above shows what blocked it. Tell me how you'd like to "
+                  "proceed, or send `continue` and I'll try a different approach.")
 
 
 def load_jobs(home):
@@ -31,21 +30,18 @@ def load_jobs(home):
             continue
         data = json.loads(raw)
         for job in data["jobs"] if isinstance(data, dict) else data:
-            if not job.get("last_error") and loop_guard_halted(path.parent / "output" / job["id"],
-                                                               timestamp(job.get("last_run_at"))):
+            if loop_guard_halted(path.parent / "output" / job["id"]):
                 job["last_error"] = "tool loop guard halted the run"
             jobs.append((profile, job))
     return jobs
 
 
-def loop_guard_halted(output, last_run):
+def loop_guard_halted(output):
     """Hermes records a run its tool loop guard halted as ok. Drop once NousResearch/hermes-agent#160090 ships."""
-    # Hermes saves a run's output before it records the run, so the newest output written by last_run_at is
-    # that run's. mtimes, unlike the local filename stamps, stay ordered across a DST change.
+    # The newest output is the last run's; mtimes, unlike the local filename stamps, stay ordered across DST.
     try:
-        outputs = [(path.stat().st_mtime, path) for path in output.glob("*.md")]
-        latest = max(((mtime, path) for mtime, path in outputs if mtime <= last_run), default=None)
-        return bool(latest and HALT_RE.search(latest[1].read_text(errors="replace")))
+        latest = max(output.glob("*.md"), key=lambda path: path.stat().st_mtime, default=None)
+        return bool(latest and latest.read_text(errors="replace").rstrip().endswith(HALT_REPLY_END))
     except OSError:
         return False
 
