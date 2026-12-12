@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: ${APP}-oidc
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: ${APP}
+  oidc:
+    provider:
+      issuer: https://pocket-id.${SECRET_DOMAIN}
+      # All explicit, so the controller never needs discovery: a Pocket ID outage during an
+      # envoy-gateway restart can't invalidate the policy. From /.well-known/openid-configuration.
+      authorizationEndpoint: https://pocket-id.${SECRET_DOMAIN}/authorize
+      tokenEndpoint: https://pocket-id.${SECRET_DOMAIN}/api/oidc/token
+      endSessionEndpoint: https://pocket-id.${SECRET_DOMAIN}/api/oidc/end-session
+    clientIDRef:
+      name: ${APP}-oidc-credentials
+    clientSecret:
+      name: ${APP}-oidc-credentials
+    # The apps' own /logout must keep working.
+    logoutPath: /oauth2/logout
