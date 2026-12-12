@@ -9,7 +9,7 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -54,15 +54,8 @@ def loop_guard_halted(output, job):
     last_run = wall_clock(job.get("last_run_at"))
     if not last_run:
         return False
-    # Output filenames embed the Hermes-local save time, stamped before delivery and last_run_at.
-    # The previous run ended a schedule interval (or one next_run_at spacing) before this one.
-    schedule = job.get("schedule") if isinstance(job.get("schedule"), dict) else {}
-    minutes = schedule.get("minutes") if schedule.get("kind") == "interval" else None
-    if isinstance(minutes, (int, float)) and minutes > 0:
-        prev_run = last_run - timedelta(minutes=minutes)
-    else:
-        next_run = wall_clock(job.get("next_run_at"))
-        prev_run = last_run - (next_run - last_run) if next_run and next_run > last_run else None
+    # Only finish_completed_run records a run as ok, after _save_compose_deliver saved its output (Hermes
+    # v1.0.2), so the newest output stamped at or before last_run_at (Hermes-local save time) is that run's.
     latest = None
     try:
         for path in output.glob("*.md"):
@@ -70,8 +63,7 @@ def loop_guard_halted(output, job):
                 saved = datetime.strptime(path.stem, "%Y-%m-%d_%H-%M-%S")
             except ValueError:
                 continue
-            if saved <= last_run and (prev_run is None or saved > prev_run) \
-                    and (latest is None or saved > latest[0]):
+            if saved <= last_run and (latest is None or saved > latest[0]):
                 latest = (saved, path)
     except OSError:
         return False

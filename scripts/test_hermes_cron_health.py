@@ -73,12 +73,11 @@ class CronHealthTests(unittest.TestCase):
     def test_loop_guard_halt_fails_the_run(self):
         halt = "I stopped retrying because I kept running mcp__toolhive__call_tool 8 times without making progress."
         last_run = 1767225600
-        # Each case is the replies of (the run a day earlier, the last run); None saved no output.
+        # Each case is the replies of (the run a day earlier, the last run).
         for name, earlier, latest, expected in (
             ("halted", "All good.", "ask\n\n## Response\n\n" + halt, 0),
             ("recovered", halt, "ask\n\n## Response\n\nAll good.", 1),
             ("quoted in the prompt", "All good.", halt + "\n\n## Response\n\nAll good.", 1),
-            ("no output from the last run", halt, None, 1),
         ):
             with self.subTest(name), tempfile.TemporaryDirectory() as directory:
                 output = Path(directory) / "cron/output/job"
@@ -87,11 +86,10 @@ class CronHealthTests(unittest.TestCase):
                     json.dumps([{"id": "job", "last_run_at": last_run, "next_run_at": last_run + 86400,
                                  "last_status": "ok"}]))
                 for day, text in (("2025-12-31", "\n## Response\n\n" + earlier), ("2026-01-01", latest)):
-                    if text is not None:
-                        file = output / f"{day}_00-00-00.md"
-                        file.write_text(text)
-                        modified = last_run - (86400 if day < "2026" else 1)
-                        os.utime(file, (modified, modified))
+                    file = output / f"{day}_00-00-00.md"
+                    file.write_text(text)
+                    modified = last_run - (86400 if day < "2026" else 1)
+                    os.utime(file, (modified, modified))
                 self.assertIn(f'hermes_cron_last_status_ok{{profile="default",id="job",name="job"}} {expected}\n',
                               cron.render(cron.load_jobs(Path(directory)), last_run))
 
@@ -128,7 +126,14 @@ class CronHealthTests(unittest.TestCase):
         # Each case is (extra job fields, (filename, saved seconds before last_run, text) files, expected).
         for name, extra, files, expected in (
             ("previous run halt, frequent interval", frequent,
-             [("2025-12-31_23-57-00.md", 180, "\n## Response\n\n" + halt)], 1),
+             [("2025-12-31_23-57-00.md", 180, "\n## Response\n\n" + halt),
+              ("2025-12-31_23-59-30.md", 30, "\n## Response\n\nAll good.")], 1),
+            ("extra fire after a halt, next slot a minute away", {"next_run_at": last_run + 60},
+             [("2025-12-31_23-00-00.md", 3600, "\n## Response\n\n" + halt),
+              ("2025-12-31_23-59-50.md", 10, "\n## Response\n\nAll good.")], 1),
+            ("halt finished just before the next slot", {"next_run_at": last_run + 5},
+             [("2025-12-31_23-59-00.md", 60, "\n## Response\n\nAll good."),
+              ("2025-12-31_23-59-50.md", 10, "\n## Response\n\n" + halt)], 0),
             ("current run halt, frequent interval", frequent,
              [("2025-12-31_23-59-30.md", 30, "\n## Response\n\n" + halt)], 0),
             ("halt saved during slow delivery", hourly,
