@@ -5,7 +5,7 @@ description: >-
   and workload signal. Default lookback is 30 minutes unless the user specifies another window.
 
   user: "cluster health" / "health snapshot" → alerts + top CPU pods over $WINDOW
-  user: "firing alerts" → ALERTS PromQL, or alerting_rules_read (datasource_uid victoriametrics)
+  user: "firing alerts" → ALERTS PromQL, or alerting_rules_read (datasource_uid prometheus)
   user: "top CPU pods" / "how's the load" → container_cpu usage queries (cores, not sec/min)
   user: "is karakeep healthy?" → filter namespace/pod + correlate alerts
 
@@ -25,14 +25,14 @@ Answer “is the cluster OK?” and “who is using CPU?” with **correct units
 
 ## Tool usage (Grafana MCP)
 
-Stack: Grafana MCP (`grafana/mcp-grafana`), behind the ToolHive unified vMCP. Datasource uid `prometheus` (default) — VictoriaMetrics behind `vmauth-victoria-metrics-internal.observability:8427`; second uid `victoriametrics`.
+Stack: Grafana MCP (`grafana/mcp-grafana`), behind the ToolHive unified vMCP. Datasource uid `prometheus` (default) — VictoriaMetrics behind the read-only `vmauth-victoria-metrics-internal.observability:8427`.
 
 **Before any call:** resolve real tool names in this session (may be prefixed, e.g. `grafana_query_prometheus`).
 
 | Goal | Tools |
 |------|--------|
 | Datasource UID | `list_datasources`, `get_datasource` |
-| Firing alerts | **`ALERTS{alertstate="firing"}`** PromQL; `alerting_rules_read` with `datasource_uid: victoriametrics` |
+| Firing alerts | **`ALERTS{alertstate="firing"}`** PromQL; `alerting_rules_read` with `datasource_uid: prometheus` |
 | PromQL | **`query_prometheus`** (`queryType`, `startTime`, `endTime`, `stepSeconds`) |
 | Discovery | `list_prometheus_metric_names`, `list_prometheus_label_*` |
 | Dashboards | `search_dashboards`, `get_dashboard_summary`, `get_dashboard_panel_queries` |

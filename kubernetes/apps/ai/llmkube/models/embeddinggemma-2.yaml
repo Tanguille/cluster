@@ -5,7 +5,7 @@ kind: Model
 metadata:
   name: embeddinggemma-2
 spec:
-  # Same GGUF as on the iGPU, so the stored vectors stay valid (docs/nvidia-gpu-control-1.md).
+  # Same GGUF as the former iGPU embedder, so the stored vectors stay valid (docs/nvidia-gpu-control-1.md).
   # EmbeddingGemma 2: 270M params, 768 dims native; needs llama.cpp with gemma-embedding2.
   source: https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/6ea3e3a309d12a4779cfda98b8c19800d2d5da71/embeddinggemma-2-Q8_0.gguf
   quantization: Q8_0

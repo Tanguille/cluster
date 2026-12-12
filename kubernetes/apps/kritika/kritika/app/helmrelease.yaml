@@ -308,7 +308,7 @@ spec:
       embedding:
         model: embed/embeddinggemma-2
         dims: 768
-        # 200000-char default batches of long chunks ran past the 1 min embed timeout on the iGPU.
+        # 200000-char default batches of long chunks ran past the 1 min embed timeout on the former iGPU embedder.
         maxBatchChars: 50000
         # With these prompts a hunk's best match scores 0.82-0.88, an off-topic hunk's 0.78-0.81; 0.7 kept both. Retune after any prompt change.
         similarFloor: 0.82

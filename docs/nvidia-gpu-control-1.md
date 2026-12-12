@@ -169,7 +169,7 @@ CUDA 13 latency, serial, after the first request: rerank of 15 documents p50 0.1
 Slots (CUDA 13, same VRAM either way): the reranker at 4 slots (context 8192) takes 0.06 s p50 for 15
 documents instead of 0.12 s, and p95 0.20 s instead of 0.50 s under 4 concurrent callers; the embedder
 at 8 slots (context 65536) takes 0.87 s for the 194-item batch instead of 1.13 s, and a single query
-sent during that batch p95 0.72 s instead of 0.90 s. d3-nano never used its second slot, so it stays at 2.
+sent during that batch p95 0.72 s instead of 0.90 s.
 Outputs matched the former iGPU services: embeddings cosine >= 0.9997, rerank scores within 0.03 with
 the same order, d3 picks the same effort with probabilities within 0.011.
 
@@ -192,9 +192,6 @@ Board power reached 165 W under the combined load.
 
 The embedder switched in place: `embeddinggemma-2` is the CUDA service with the same name,
 Service and GGUF, so the stored vectors and every consumer stayed valid.
-
-Rollback: revert #6934 plus the 2026-11-20 removal of the iGPU device plugin and GTT alerts; the
-Vulkan manifests return to the iGPUs (images and GGUFs are still cached).
 
 When control-1 is down all three are down: memini recall falls back to keyword-only and backfills
 vectorless writes later, the -auto models to their plain model (also on control-1).

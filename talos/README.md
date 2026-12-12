@@ -139,9 +139,8 @@ namespaces), so its discards pass through to whatever the hypervisor does with t
 `VolumeConfig`'s `filesystem.xfs.minAllocationGroupSize` only affects volumes Talos formats, so it
 is a wipe-time decision rather than a live one.
 
-Evaluate separately rather than adopting blindly: NRI is enabled by default in 1.14,
-`net.ipv4.conf.*.send_redirects` defaults to `0`, and etcd's HTTP endpoints move `2379` → `2383`
-(we are unaffected, `listen-metrics-urls` is pinned to `2381`).
+Evaluate separately rather than adopting blindly: `net.ipv4.conf.*.send_redirects` defaults to `0`,
+and etcd's HTTP endpoints move `2379` → `2383` (we are unaffected, `listen-metrics-urls` is pinned to `2381`).
 
 ## Talos 1.15 adoption
 

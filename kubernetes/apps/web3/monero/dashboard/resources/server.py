@@ -28,20 +28,15 @@ from itertools import islice
 from urllib.parse import parse_qs
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--port", type=int, default=8080, help="HTTP server port")
-
 parser.add_argument("--data-dir", type=str, default="./p2pool-data", help="Directory to store logs")
 
 parser.add_argument("--wallet", type=str, help="Monero wallet address for p2pool observer")
 
-parser.add_argument("--observer-url", type=str,
-                    default="https://nano.p2pool.observer/api",
-                    help="p2pool observer API base URL")
 args = parser.parse_known_args()[0]
 
-PORT = args.port
+PORT = 8080
 DATA_DIR = args.data_dir
-OBSERVER_URL = args.observer_url
+OBSERVER_URL = "https://nano.p2pool.observer/api"
 
 WALLET_ADDRESS = args.wallet or ""
 
@@ -63,9 +58,9 @@ CHART_MAX_POINTS = 720
 SERIES = ("myHash", "poolHash", "netHash", "price")
 
 # Headless Service: one A record per running miner, none when all are gated off
-XMRIG_MINERS_HOST = os.getenv("XMRIG_MINERS_HOST", "xmrig-miners.web3.svc.cluster.local")
+XMRIG_MINERS_HOST = "xmrig-miners.web3.svc.cluster.local"
 XMRIG_API_PORT = 42000
-MONEROD_RPC_URL = os.getenv("MONEROD_RPC_URL", "http://monerod.web3.svc.cluster.local:18089/json_rpc")
+MONEROD_RPC_URL = "http://monerod.web3.svc.cluster.local:18089/json_rpc"
 
 def num(v):
     """Coerce a series value to a finite float.

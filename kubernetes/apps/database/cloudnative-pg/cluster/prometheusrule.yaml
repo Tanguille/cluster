@@ -17,15 +17,6 @@ spec:
           for: 1h
           labels:
             severity: warning
-        - alert: LongRunningTransaction
-          annotations:
-            description: Pod {{ $labels.pod }} is taking more than 5 minutes (300 seconds) for a query.
-            summary: A query is taking longer than 5 minutes.
-          expr: |-
-            cnpg_backends_max_tx_duration_seconds{application_name!="barman_cloud_backup"} > 300
-          for: 1m
-          labels:
-            severity: warning
         - alert: PGDatabase
           annotations:
             description: Over 150,000,000 transactions from frozen xid on pod {{ $labels.pod }}

@@ -31,9 +31,9 @@ spec:
         jitter: 1h
   moverDefaults:
     cache:
-      # Cache PVCs are 5Gi (KOPIUR_CAPACITY default); kopia's 5000 MiB per-budget defaults exceed that,
-      # so the sweeper never runs and the cache fills the volume. The metadata budget applies twice:
-      # kopia caps the index-blobs cache at the same size.
+      # Cache PVCs are 5Gi (KOPIUR_CAPACITY default); unset, the budgets default to 60% (content) and 15%
+      # (metadata) of it, ~90% of the volume because the metadata budget applies twice: kopia caps the
+      # index-blobs cache at the same size.
       contentCacheSizeMb: 512
       metadataCacheSizeMb: 1024
   parameters:
