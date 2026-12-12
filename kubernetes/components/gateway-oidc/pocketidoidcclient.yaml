@@ -1,0 +1,17 @@
+---
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDOIDCClient
+metadata:
+  name: ${APP}
+spec:
+  launchUrl: https://${HOST:=${APP}}.${SECRET_DOMAIN}
+  callbackUrls:
+    - https://${HOST:=${APP}}.${SECRET_DOMAIN}/oauth2/callback
+  skipConsent: true
+  allowedUserGroups:
+    - groupName: admins
+  # Envoy's SecurityPolicy reads these two key names.
+  secret:
+    keys:
+      clientID: client-id
+      clientSecret: client-secret

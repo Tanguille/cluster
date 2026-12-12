@@ -19,3 +19,22 @@ spec:
       PVC_CAPACITY: 2Gi
       # The pod runs as uid/gid 1000 and owns every PVC file, so the mover needs no root.
       KOPIUR_PUID: "1000"
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+# Pocket ID login in front of the route (kubernetes/components/gateway-oidc).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: maintainerr-oidc
+  namespace: &namespace media
+spec:
+  dependsOn:
+    - name: pocket-id
+      namespace: security
+  interval: 1h
+  path: ./kubernetes/components/gateway-oidc
+  prune: true
+  targetNamespace: *namespace
+  postBuild:
+    substitute:
+      APP: maintainerr

@@ -1,0 +1,9 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+# Pocket ID login in front of one HTTPRoute. Not a Component: each app's <app>-oidc Flux Kustomization
+# points its path here and sets APP (HTTPRoute and client name) and, when it differs, HOST (hostname prefix).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - pocketidoidcclient.yaml
+  - securitypolicy.yaml
