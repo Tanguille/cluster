@@ -7,17 +7,12 @@ metadata:
 spec:
   interval: 1h
   chart:
+    kind: OCIRepository
     spec:
-      chart: ./charts/pocket-id-operator
-      # main keeps the last release's chart version; the default strategy would ignore a commit bump.
-      reconcileStrategy: Revision
-      sourceRef:
-        kind: GitRepository
-        name: pocket-id-operator
+      ref:
+        tag: 1.0.0
+      url: oci://ghcr.io/aclerici38/charts/pocket-id-operator
   values:
-    operator:
-      image:
-        tag: e329d81-main@sha256:17cca0b15cc1719f83727c1805f9ffc7883ae59c751c89a4ea135c39ba73790d
     metrics:
       enabled: true
       serviceMonitor:
