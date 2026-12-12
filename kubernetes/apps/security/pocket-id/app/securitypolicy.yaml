@@ -1,0 +1,33 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+# Pocket ID's hardening guide: every admin endpoint is under /api/admin/. Internet traffic reaches Envoy
+# through cloudflared, so its client IP comes from X-Forwarded-For and never matches the LAN or WireGuard.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: pocket-id-admin
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: pocket-id
+  authorization:
+    defaultAction: Allow
+    rules:
+      - name: lan
+        action: Allow
+        principal:
+          clientCIDRs:
+            - 192.168.0.0/24
+            - 10.10.10.0/24
+      - name: admin-api
+        action: Deny
+        # Rules are first-match, so LAN requests stopped at the lan rule; a rule needs a principal, hence the catch-all.
+        principal:
+          clientCIDRs:
+            - 0.0.0.0/0
+            - ::/0
+        operation:
+          path:
+            type: PathPrefix
+            value: /api/admin

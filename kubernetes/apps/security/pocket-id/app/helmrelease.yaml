@@ -28,7 +28,7 @@ spec:
           appUrl: https://pocket-id.${SECRET_DOMAIN}
           analyticsDisabled: true
           timezone: ${TIMEZONE}
-          # v3 default, pinned: an open signup lets anyone on the LAN create an account.
+          # v3 default, pinned: an open signup lets anyone on the internet create an account.
           userManagement:
             allowUserSignups: disabled
           encryptionKey:
@@ -56,6 +56,7 @@ spec:
               gethomepage.dev/description: Single sign-on with passkeys
               gethomepage.dev/group: Security
               gethomepage.dev/icon: pocket-id.png
+            # Public for off-LAN logins; securitypolicy.yaml keeps the admin API on the LAN.
             parentRefs:
-              - name: envoy-internal
+              - name: envoy-external
                 namespace: network
