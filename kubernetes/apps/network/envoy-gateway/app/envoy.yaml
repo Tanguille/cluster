@@ -15,6 +15,9 @@ spec:
   provider:
     type: Kubernetes
     kubernetes:
+      # Nothing relies on NodePorts for the LB services; stop allocating them.
+      envoyService:
+        allocateLoadBalancerNodePorts: false
       envoyDaemonSet:
         container:
           imageRepository: mirror.gcr.io/envoyproxy/envoy
