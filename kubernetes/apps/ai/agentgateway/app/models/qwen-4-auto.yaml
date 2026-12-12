@@ -1,6 +1,6 @@
 ---
 # The primary local model: inkling-2-mini-auto's callout and effort choice (keep the two in sync), sent to qwen-4.
-# The engine maps medium onto the Qwen4 template's efforts (resources/radiance.yaml). Call `qwen-4` for a fixed effort.
+# The engine maps medium onto the Qwen4 template's efforts (llmkube/models/radiance.yaml). Call `qwen-4` for a fixed effort.
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaymodel_v1alpha1.json
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayModel
@@ -43,4 +43,5 @@ spec:
           has(llmRequest.tools) ? "low" : "none"})
       fallback:
         modelRef:
-          name: qwen-4
+          # The ModelRouter's generated model for qwen-4.
+          name: agentgateway-router-qwen4
