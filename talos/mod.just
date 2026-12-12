@@ -36,8 +36,11 @@ render-config node:
 [doc('Generate the Talos client config from the secrets bundle')]
 talosconfig:
     out="{{ source_directory() }}/talosconfig"
+    # Assigned first: inline <(just talsecret) hides a failed decrypt from set -e.
+    secrets="$(just talsecret)"
+    [[ -n "${secrets}" ]] || { echo "empty secrets bundle" >&2; exit 1; }
     talosctl gen config kubernetes https://{{ vip }}:6443 --force \
-        --with-secrets <(just talsecret) \
+        --with-secrets <(printf '%s' "${secrets}") \
         --output-types talosconfig --output "${out}"
     endpoints="$(just talos node-ips controlplane)"
     nodes="$(just talos node-ips)"
