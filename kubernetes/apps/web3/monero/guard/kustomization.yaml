@@ -9,8 +9,5 @@ configMapGenerator:
   - name: guard
     files:
       - ./resources/controller.py
-    options:
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
 generatorOptions:
   disableNameSuffixHash: true

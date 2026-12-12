@@ -45,7 +45,6 @@ jobs:
 
       - name: Report summary
         if: always()
-        continue-on-error: true
         run: |
           set -euo pipefail
           python3 -c '
@@ -53,14 +52,11 @@ jobs:
           try:
               with open("kubescape-report.json") as report:
                   d = json.load(report)
-          except (OSError, json.JSONDecodeError):
+              rc = (d.get("summaryDetails") or {}).get("ResourceCounters") or {}
+              sev = (d.get("summaryDetails") or {}).get("resourcesSeverityCounters") or {}
+          except (OSError, json.JSONDecodeError, AttributeError):
               print("kubescape (advisory): report unavailable - see artifact")
               raise SystemExit(0)
-          if not isinstance(d, dict):
-              print("kubescape (advisory): report unavailable - see artifact")
-              raise SystemExit(0)
-          rc = (d.get("summaryDetails") or {}).get("ResourceCounters") or {}
-          sev = (d.get("summaryDetails") or {}).get("resourcesSeverityCounters") or {}
           print("kubescape (advisory):",
                 rc.get("passedResources", 0), "resources passed,",
                 rc.get("failedResources", 0), "failed",

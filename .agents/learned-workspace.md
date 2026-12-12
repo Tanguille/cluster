@@ -82,7 +82,7 @@ box has no `gh`/`GITHUB_TOKEN`, so there it is the only route.
 ## Operations
 
 - Annotate relevant deployments with Reloader (e.g. `reloader.stakater.com/auto: "true"`) so pods restart when referenced ConfigMaps or Secrets change.
-- Memory requests sit just below the 7-day average and round down (64Mi steps below 1Gi; pods averaging under 64Mi use powers of two, floor 8Mi), so a request under the average its comment cites is intended.
+- Memory requests sit just below the 7-day average of working set minus active file cache and round down (64Mi steps below 1Gi; pods averaging under 64Mi use powers of two, floor 8Mi), so a request under the average its comment cites is intended; limits cover the peak. Comment only deviations, not the rule. Never lower a request that feeds a runtime setting (grep `resourceFieldRef` and `requests.memory`: Ceph OSD `osd_memory_target`, konflate `GOMEMLIMIT`), and skip changes that restart a node-wide DaemonSet for a small gain.
 - For one-shot privileged pods, use a YAML manifest and `kubectl apply -f`; complex `kubectl run --overrides` JSON is unreliable. Delete an existing pod before reapplying because pod specs are largely immutable.
 - Follow KISS principles; avoid init containers or extra complexity unless needed.
 - Drain safety: PDB, DaemonSet, node-pinned and drain-role pods run at `homelab-critical` (why: `kubernetes/apps/kube-system/priorityclass.yaml`); the `DaemonSetPodWithoutPriorityClass` alert catches unclassed DaemonSets.

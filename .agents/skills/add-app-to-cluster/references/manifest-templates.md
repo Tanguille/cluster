@@ -17,8 +17,9 @@ spec:
   interval: 30m
   path: ./kubernetes/apps/<namespace>/<app-name>/app
   prune: true
-  # sourceRef comes from the cluster-apps defaults patch (kubernetes/flux/cluster/ks.yaml), which
-  # overwrites any value set here; it does the same to a plain GrafanaDashboard's instanceSelector
+  # sourceRef comes from the cluster-apps defaults patch (kubernetes/flux/cluster/ks.yaml: kind and
+  # namespace) and kubernetes/components/common (name: the namespace's ExternalArtifact), which
+  # overwrite any value set here; the patch does the same to a plain GrafanaDashboard's instanceSelector
   # and allowCrossNamespaceImport. Without sourceRef this file fails its $schema; that is expected.
   # dependsOn:
   #   - name: <other-app>

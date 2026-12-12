@@ -1,6 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
-# The served decision model (Perplexity Decider Flash v1.3), used by inkling-2-mini-auto and 8-ball.
+# The served decision model (Perplexity Decider Flash v1.3), used by qwen-4-auto, inkling-2-mini-auto and 8-ball.
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
@@ -40,8 +40,8 @@ spec:
     - name: cuda-cache
       mountPath: /cuda-cache
       subPath: cuda-cache/decision
-  parallelSlots: 2 # inkling-2-mini-auto and eightball can ask at the same time
-  # Split across the slots; inkling-2-mini-auto sends at most ~2000 characters plus the question.
+  parallelSlots: 2 # an auto route and eightball can ask at the same time
+  # Split across the slots; the auto routes send at most ~2000 characters plus the question.
   contextSize: 8192
   # Flash evaluates each prompt in one physical batch. A 2000-character log plus the question
   # typically fits in 1300 tokens. Above 2048 tokens the effort router falls back.

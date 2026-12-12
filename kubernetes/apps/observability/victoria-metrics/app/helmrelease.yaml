@@ -416,12 +416,6 @@ spec:
         securityContext: *vm-security-context
         # TSDB the other three write to/query; scheduling them without this buys nothing.
         priorityClassName: homelab-critical
-        # Enterprise image for downsampling + retention filters (community has neither). Since chart
-        # 0.100.1 the eula: "true" below selects the enterprise variant and the chart derives the
-        # -enterprise tag from its appVersion; an explicit tag is redundant and fails the
-        # deadvalues scan, so the version follows the chart bump alone.
-        image:
-          repository: quay.io/victoriametrics/victoria-metrics
         # 365d fits the 200Gi PVC only because downsampling shrinks the long tail:
         # ~23GB raw (0-30d) + ~10GB at 5m (30-180d) + ~2GB at 1h (180-365d) from the
         # current ~140GB/180d, before IndexDB overhead.
@@ -431,7 +425,9 @@ spec:
           # rule queries fail with 429. The auto per-query series limit shrinks per slot: ~1.6M at 8. The
           # rollup memory budget (memory.Allowed()/4, ~15% of the limit) does not, so 8 slots share what 4 had.
           "search.maxConcurrentRequests": "8"
-          # Accepts the Enterprise Software Agreement in place of a license key.
+          # Accepts the Enterprise Software Agreement in place of a license key. The enterprise image
+          # brings downsampling + retention filters (community has neither); since chart 0.100.1 this
+          # flag selects it and the chart derives the -enterprise tag from its appVersion.
           eula: "true"
           # Leave the last sample per 5m after 30d and per 1h after 180d; bursts stay queryable raw.
           "downsampling.period": "30d:5m,180d:1h"

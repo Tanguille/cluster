@@ -69,19 +69,6 @@ flux resume kustomization pearl-miner -n web3
 
 To remove it for good, revert the commit; Flux prunes it.
 
-## Trial (owner-run)
-
-1. Merge and reconcile; the Deployment stays 0/0 while the gate is shut.
-2. On a sunny day check: the gate opens, the pod schedules on control-1, shares are accepted and the
-   worker shows at the pool, tenants stay Running, and the pool connection works under the egress
-   policy.
-3. Measure miner CPU and RSS (the requests are guesses), board power, temperatures, UPS load and
-   starts per day.
-4. Pause with the annotation above and time how fast the pod goes.
-
-Go if no tenant restarts, no `NvidiaVramLow`, R9700 junction under 90 C, UPS under 90 % and no
-control-1 reset while mining. Otherwise pause and revert.
-
 ## RTX 2070 constant-64 mode
 
 The normal deployment uses the pinned [SM75 image](https://github.com/Tanguille/CPPminer/actions/runs/45275354432)

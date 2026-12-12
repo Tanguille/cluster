@@ -43,10 +43,3 @@ hostnames:
     - (.*\.)?superuser.com$
   remove:
     - (.*\.)?access.redhat.com$
-
-engines:
-  # Onion/Tor engines fail to initialize without a Tor proxy.
-  - name: ahmia
-    inactive: true
-  - name: torch
-    inactive: true
