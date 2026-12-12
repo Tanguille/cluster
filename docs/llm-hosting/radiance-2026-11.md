@@ -141,8 +141,7 @@ Full context 2026-11-09, same engine and flags: five tasks at 261,888 tokens (th
 - Dashboard: upstream's `deploy/grafana/radiance.json`, pinned to the image's tag. Renovate's `radiance` group moves the
   image and the dashboard together; merging stays manual.
 - Roll: llmkube's radiance runtime (config in `spec.radianceConfig` of `models/radiance.yaml`) gives idle-gated rollouts
-  (`vllm:num_requests_running`, 15 min cap) and keeps the ModelRouter working; `runtime: generic` makes the router refuse
-  (`UnsupportedRuntimeInModelRouting`). A restart empties the host tier.
+  (`vllm:num_requests_running`, 15 min cap). A restart empties the host tier.
 - Engine or checkpoint bump (1.x): the Job `qwen38-27b-rad-convert` reconverted the `.rad` when the image or the Model
   `source` changed, named by checkpoint revision and engine digest. Removed with the 2.x move: the prebuilt container needs
   no conversion.

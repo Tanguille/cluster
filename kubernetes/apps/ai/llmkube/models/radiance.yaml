@@ -79,8 +79,8 @@ spec:
           prefix-cache-save: /prefix-cache/qwen-4.pcs
           # Loaded but off; a request opts in with control_vector: true. They cut tokens 58-66% but fail hard coding: 80 of 169
           # LiveCodeBench problems against 109 (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-control-vectors-2026-12-11).
-          # Without the file qwen-4 does not load.
-          # The control-vector Model shares qwen-4's claim, mounted at /radiance-m1 (additionalModels[0]).
+          # Without the file qwen-4 does not load. llmkube mounts qwen-4's claim at /radiance-m1 (additionalModels[0]);
+          # 582c49a1f6230102 is qwen4-35b-control-vectors' cache key (sha256 of its source, first 16 hex).
           control-vector-file: /radiance-m1/models/582c49a1f6230102/control-vector.gguf
           # One session up to 1M: the claim (28.37 GiB, measured) leaves ~1.9 GiB for a transcode while qwen-4 reloads;
           # at 29.22 GiB a FileFlows transcode blocked the reload. i4r is 6.27 KiB a token against i6r's 9.02; full QualityBench
