@@ -22,7 +22,7 @@ spec:
             - 10.10.10.0/24
       - name: admin-api
         action: Deny
-        # A rule needs a principal; the lan rule above already allowed every LAN request.
+        # Rules are first-match, so LAN requests stopped at the lan rule; a rule needs a principal, hence the catch-all.
         principal:
           clientCIDRs:
             - 0.0.0.0/0
