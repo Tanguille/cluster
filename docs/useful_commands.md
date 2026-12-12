@@ -100,7 +100,7 @@ flux resume ks cloudnative-pg-cluster -n database
 
 ## Nextcloud: Pocket ID login
 
-`user_oidc` keeps its provider in the Nextcloud database, so it is registered once by hand. The `nextcloud-oidc` Kustomization creates the client and the `nextcloud-oidc-credentials` Secret. Your Pocket ID username must equal your Nextcloud user id: with `--unique-uid=0` the login lands on the existing account (soft auto-provisioning, on by default), and any other username creates a new account. The password login and app passwords keep working.
+`user_oidc` keeps its provider in the Nextcloud database, so it is registered once by hand. The `nextcloud-oidc` Kustomization creates the client and the `nextcloud-oidc-credentials` Secret. The client admits the Pocket ID group whose name (not its display name) is `admins`; create it in the Pocket ID admin UI first, or the client stays not Ready and no Secret appears. Your Pocket ID username must equal your Nextcloud user id: with `--unique-uid=0` the login lands on the existing account (soft auto-provisioning, on by default), and any other username creates a new account. The password login and app passwords keep working.
 
 ```bash
 v() { kubectl -n default get secret nextcloud-oidc-credentials -o jsonpath="{.data.$1}" | base64 -d; }
