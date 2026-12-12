@@ -34,10 +34,9 @@ models:
       - default # The primary model: a request without a model field gets qwen-4.
     model: /models-qwen/2532fb433df8a10a/qwen4-35b-a3b-iq4r-v4-df2.rad
     prefix-cache-save: /prefix-cache/qwen-4.pcs
-    # Stops runaway thinking: 58-66% fewer tokens on QualityBench at the same accuracy
-    # (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-control-vectors-2026-12-11). Without the file qwen-4 does not load;
-    # a request opts out with control_vector: false.
-    control-vector: on
+    # Loaded but off; a request opts in with control_vector: true. They cut tokens 58-66% but fail hard coding: 80 of 169
+    # LiveCodeBench problems against 109 (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-control-vectors-2026-12-11).
+    # Without the file qwen-4 does not load.
     control-vector-file: /models-qwen/582c49a1f6230102/control-vector.gguf
     # One session up to 1M: the claim (28.37 GiB, measured) leaves ~1.9 GiB for a transcode while qwen-4 reloads;
     # at 29.22 GiB a FileFlows transcode blocked the reload. i4r is 6.27 KiB a token against i6r's 9.02; full QualityBench
@@ -63,9 +62,11 @@ models:
     num-speculative-tokens: 7 # The DFlash2 block drafter (no MTP head in the container); adaptive verifies only what pays.
     draft-window: adaptive
     checkpoint-draft-window: true
-    checkpoint-policy: tip-only # One state snapshot per session.
-    # bf16 halves a snapshot's f32 state (a resume rounds it once): 32 slots pin ~1.25 GiB, 16 f32 ones 1.10. Not auto
+    # Keeps a session's earlier snapshots and the shared tool prompt's: a rewritten message or a new subagent resumes
+    # instead of re-reading its whole context.
+    checkpoint-policy: geometric-backoff
+    # bf16 halves a snapshot's f32 state (a resume rounds it once): 128 slots pin 5.0 GiB of host RAM. Not auto
     # (KFD evictions at 320): inkling2-mini-2026-11.md#qwen-4-snapshots-2026-12-05.
     checkpoint-dtype: bf16
-    checkpoint-slots: 32
+    checkpoint-slots: 128
     prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.
