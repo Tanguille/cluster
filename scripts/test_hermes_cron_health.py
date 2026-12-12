@@ -16,13 +16,10 @@ spec.loader.exec_module(cron)
 
 # Reuse the id across profiles to exercise Prometheus vector matching.
 CASES = {
-    "execution": {"last_status": "error", "last_error": "failed"},
     "delivery": {"last_status": "delivery_failed", "last_delivery_error": "failed"},
-    "both": {"last_status": "error", "last_error": "failed", "last_delivery_error": "failed"},
-    "completed": {"enabled": False, "state": "completed", "last_status": "error",
-                  "last_error": "failed", "last_delivery_error": "failed"},
+    "error": {"last_status": "error", "last_delivery_error": "failed"},
+    "completed": {"enabled": False, "state": "completed", "last_status": "error", "last_delivery_error": "failed"},
     "queued": {"last_status": "delivery_queued"},
-    "cancelled": {"last_status": "cancelled"},
     "never": {"last_status": None, "last_run_at": None},
     "paused": {"last_status": "error", "state": "paused"},
     "disabled": {"last_status": "error", "enabled": False},
@@ -40,11 +37,9 @@ class CronHealthTests(unittest.TestCase):
         metrics = dict(line.split() for line in cron.render(jobs(), 100).splitlines())
         def gauge(key, profile):
             return float(metrics[f'hermes_cron_{key}{{profile="{profile}",id="shared",name="scheduled"}}'])
-        for profile, execution, delivery in (("execution", 0, 0), ("delivery", 1, 1), ("both", 0, 1),
-                                              ("queued", 1, 0), ("never", -1, 0), ("cancelled", -1, 0)):
+        for profile, delivery in (("delivery", 1), ("error", 1), ("queued", 0), ("never", 0)):
             with self.subTest(profile=profile):
-                self.assertEqual((gauge("last_status_ok", profile), gauge("delivery_failed", profile)),
-                                 (execution, delivery))
+                self.assertEqual(gauge("delivery_failed", profile), delivery)
         self.assertEqual(gauge("last_run_timestamp", "never"), 0)
         self.assertEqual(gauge("overdue_seconds", "overdue"), 7300)
         self.assertEqual(gauge("paused", "paused"), 1)
@@ -79,8 +74,8 @@ class CronHealthTests(unittest.TestCase):
                 series.setdefault(metric, []).append(value)
         checks = []
         for minute, alert, profiles in (
-            (20, "JobFailed", ["execution", "both", "completed"]), (20, "DeliveryFailed", ["delivery", "both", "completed"]),
-            (20, "Overdue", ["overdue"]), (30, "JobFailed", []), (30, "DeliveryFailed", []),
+            (20, "DeliveryFailed", ["completed", "delivery", "error"]),
+            (20, "Overdue", ["overdue"]), (30, "DeliveryFailed", []),
             (67, "ExporterStale", [None]), (151, "ExporterStale", []), (151, "ExporterAbsent", [None]),
         ):
             checks.append({"expr": f'sum by(profile) (ALERTS{{alertname="HermesCron{alert}",alertstate="firing"}})',
@@ -103,8 +98,8 @@ class CronHealthTests(unittest.TestCase):
                 "interval": "10m", "input_series": [
                     {"series": key, "values": f"{value}+0x40"} for key, value in (line.split() for line in weekly)],
                 "promql_expr_test": [
-                    {"expr": f'ALERTS{{alertname="HermesCron{kind}Failed",alertstate="firing"}}',
-                     "eval_time": age, "exp_samples": []} for kind, age in (("Job", "61m"), ("Delivery", "361m"))]})
+                    {"expr": 'ALERTS{alertname="HermesCronDeliveryFailed",alertstate="firing"}',
+                     "eval_time": "361m", "exp_samples": []}]})
             # The old name's paused sample is still in the lookback when the new name starts firing.
             renamed = []
             for name, state, samples in (("old", "paused", "{value} _ _"), ("new", "scheduled", "_ {value} {value}")):
@@ -117,9 +112,8 @@ class CronHealthTests(unittest.TestCase):
             fixture["tests"].append({
                 "interval": "10m", "input_series": renamed,
                 "promql_expr_test": [
-                    {"expr": f'sum by(name) (ALERTS{{alertname="HermesCron{kind}Failed",alertstate="firing"}})',
-                     "eval_time": "25m", "exp_samples": [{"labels": '{name="new"}', "value": 1}]}
-                    for kind in ("Job", "Delivery")]})
+                    {"expr": 'sum by(name) (ALERTS{alertname="HermesCronDeliveryFailed",alertstate="firing"})',
+                     "eval_time": "25m", "exp_samples": [{"labels": '{name="new"}', "value": 1}]}]})
             (tmp / "test.json").write_text(json.dumps(fixture))
             subprocess.run([os.environ["PROMTOOL"], "test", "rules", str(tmp / "test.json")], check=True)
 

@@ -1,11 +1,13 @@
 """Push all Hermes profiles' latest cron outcomes to VictoriaMetrics from one script-only job.
 
 jobs.json is a current-state store. Deleted jobs and outcomes overwritten between polls have no sample.
+Hermes pings cron failures itself (cron_incidents); this covers what it cannot report: failed delivery, a
+scheduler that stops firing, and Hermes being down.
 """
 
-import argparse
 import json
 import os
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -40,30 +42,19 @@ def escape(value):
 
 
 def render(jobs, now):
-    lines = [f"hermes_cron_jobs_total {len(jobs)}", f"hermes_cron_export_timestamp {now}"]
+    lines = [f"hermes_cron_export_timestamp {now}"]
     for profile, job in jobs:
         labels = {"profile": profile, "id": job["id"], "name": job.get("name") or job["id"]}
         series = ",".join(f'{key}="{escape(value)}"' for key, value in labels.items())
         last_run = timestamp(job.get("last_run_at"))
         next_run = timestamp(job.get("next_run_at"))
         status = job.get("last_status")
-        error = job.get("last_error") or ""
         delivery_error = (job.get("last_delivery_error") or "").strip()
         enabled = job.get("enabled", True)
         paused = job.get("state") == "paused" or bool(job.get("paused_at"))
 
-        # -1 is unknown or cancelled. delivery_queued and delivery_failed both follow successful execution.
-        execution_ok = -1
-        if last_run and status != "cancelled":
-            if error or status in ("error", "failed"):
-                execution_ok = 0
-            elif status in ("ok", "success", "delivery_failed", "delivery_queued"):
-                execution_ok = 1
-
         metrics = {
             "last_run_timestamp": last_run,
-            "next_run_timestamp": next_run,
-            "last_status_ok": execution_ok,
             "delivery_failed": int(bool(last_run and (status == "delivery_failed" or delivery_error))),
             "enabled": int(enabled),
             "completed": int(job.get("state") == "completed"),
@@ -75,11 +66,8 @@ def render(jobs, now):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--print", action="store_true", help="render the current stores without pushing")
-    args = parser.parse_args()
     body = render(load_jobs(Path(os.environ.get("HERMES_HOME", "/opt/data"))), int(time.time()))
-    if args.print:
+    if "--print" in sys.argv:  # render the current stores without pushing
         print(body, end="")
         return
     base = os.environ.get("VM_URL", "http://vmsingle-victoria-metrics.observability.svc.cluster.local:8428")
