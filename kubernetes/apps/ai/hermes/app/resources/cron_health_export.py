@@ -13,11 +13,10 @@ from datetime import datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-HALT_PREFIX = "I stopped retrying because I kept running "
-_FALLBACK_NOTICE_RE = re.compile(r"\A⚠️ Provider fallback: [^\n]*\n\n")
-_PROMPT_FRAME_RE = re.compile(r"(?m)^\*\*Prompt Characters:\*\* (\d+)\n## Prompt\n\n")
-_RESPONSE_FRAME_RE = re.compile(r"(?m)^\*\*Response Characters:\*\* (\d+)\n")
-_RESPONSE_HEADING = "## Response\n\n"
+# The tool loop guard's reply (run_agent.py _toolguard_controlled_halt_response) is the whole response, so it
+# ends the saved output; a pre-agent provider switch puts its notice above it.
+HALT_RE = re.compile(r"## Response\n\n(?:⚠️ Provider fallback: [^\n]*\n\n)?"
+                     r"I stopped retrying because I kept running [^\n]* times without making progress\.[^\n]*\n?\Z")
 
 
 def load_jobs(home):
@@ -32,55 +31,23 @@ def load_jobs(home):
             continue
         data = json.loads(raw)
         for job in data["jobs"] if isinstance(data, dict) else data:
-            if not job.get("last_error") and loop_guard_halted(path.parent / "output" / job["id"], job):
+            if not job.get("last_error") and loop_guard_halted(path.parent / "output" / job["id"],
+                                                               timestamp(job.get("last_run_at"))):
                 job["last_error"] = "tool loop guard halted the run"
             jobs.append((profile, job))
     return jobs
 
 
-def loop_guard_halted(output, job):
-    """Hermes records a run its tool loop guard halted as ok, with this reply as the report.
-
-    Drop once https://github.com/NousResearch/hermes-agent/pull/160090 is in the image.
-    """
-    last_run = timestamp(job.get("last_run_at"))
-    if not last_run:
-        return False
-    # Only finish_completed_run records a run as ok, after _save_compose_deliver saved its output (Hermes
-    # v1.0.2), so the newest output written by last_run_at is that run's. mtimes are absolute, so this
-    # also holds in the repeated hour after a DST change, where the local filename stamps do not sort.
+def loop_guard_halted(output, last_run):
+    """Hermes records a run its tool loop guard halted as ok. Drop once NousResearch/hermes-agent#160090 ships."""
+    # Hermes saves a run's output before it records the run, so the newest output written by last_run_at is
+    # that run's. mtimes, unlike the local filename stamps, stay ordered across a DST change.
     try:
-        saved = [(path.stat().st_mtime, path) for path in output.glob("*.md")]
-        latest = max(((mtime, path) for mtime, path in saved if mtime <= last_run), default=None)
-        if not latest:
-            return False
-        reply = response_body(latest[1].read_text(errors="replace"))
+        outputs = [(path.stat().st_mtime, path) for path in output.glob("*.md")]
+        latest = max(((mtime, path) for mtime, path in outputs if mtime <= last_run), default=None)
+        return bool(latest and HALT_RE.search(latest[1].read_text(errors="replace")))
     except OSError:
         return False
-    # A pre-agent provider switch puts its notice above the reply (cron/scheduler.py, run_job).
-    return reply is not None and _FALLBACK_NOTICE_RE.sub("", reply.lstrip(), count=1).startswith(HALT_PREFIX)
-
-
-def response_body(text):
-    """Framed runs validate the declared length so quoted markers stay body text; legacy runs split on the heading."""
-    prompt = _PROMPT_FRAME_RE.search(text)
-    if prompt and text.find("## Prompt\n\n") == prompt.end() - len("## Prompt\n\n"):
-        frame = _RESPONSE_FRAME_RE.match(text, prompt.end() + int(prompt.group(1)) + 2)
-        if not frame:
-            return None
-        body = text[frame.end():]
-        if body.startswith(_RESPONSE_HEADING):
-            body = body[len(_RESPONSE_HEADING):]
-        count = int(frame.group(1))
-        return body[:count] if len(body) in (count, count + 1) else None
-    frame = _RESPONSE_FRAME_RE.search(text)
-    if frame:
-        body = text[frame.end():]
-        if body.startswith(_RESPONSE_HEADING):
-            body = body[len(_RESPONSE_HEADING):]
-        count = int(frame.group(1))
-        return body[:count] if len(body) >= count else None
-    return text.rpartition("\n## Response\n")[2]
 
 
 def timestamp(value):
