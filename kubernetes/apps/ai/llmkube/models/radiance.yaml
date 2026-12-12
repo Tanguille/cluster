@@ -87,9 +87,9 @@ spec:
       add: [IPC_LOCK]
   resources:
     cpu: "2"
-    # Inkling pinned 25.0 GiB on 2.3.0 (16 tier + 7.8 checkpoints + 1.03 host pool); qwen-4 21.3 GiB on 2.5.0.
+    # Inkling pinned 25.0 GiB on 2.3.0 (16 tier + 7.8 checkpoints + 1.03 host pool); qwen-4 26.0 GiB on 2.9.0.
     # One model's pins at a time (park: unload).
-    memory: 26Gi
+    memory: 27Gi
     # The engine warns when it pins over 80% of the limit. A ceiling, not a reservation: 64Gi would pass
     # control-1's 59 GiB allocatable.
     memoryLimit: 48Gi
