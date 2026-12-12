@@ -6,6 +6,8 @@ metadata:
   name: external-service
   namespace: &namespace network
 spec:
+  sourceRef:
+    name: network-external-service
   targetNamespace: *namespace
   path: ./kubernetes/apps/network/external-service
   prune: true

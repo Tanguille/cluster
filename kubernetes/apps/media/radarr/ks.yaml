@@ -6,6 +6,8 @@ metadata:
   name: &app radarr
   namespace: &namespace media
 spec:
+  sourceRef:
+    name: media-radarr
   dependsOn:
     - name: cloudnative-pg-databases
       namespace: database

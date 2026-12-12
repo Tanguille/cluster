@@ -6,6 +6,8 @@ metadata:
   name: etcd-defrag
   namespace: &namespace kube-system
 spec:
+  sourceRef:
+    name: kube-system-etcd-defrag
   interval: 1h
   path: ./kubernetes/apps/kube-system/etcd-defrag/app
   prune: true

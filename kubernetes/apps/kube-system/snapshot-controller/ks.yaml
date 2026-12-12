@@ -6,6 +6,8 @@ metadata:
   name: snapshot-controller
   namespace: &namespace kube-system
 spec:
+  sourceRef:
+    name: kube-system-snapshot-controller
   interval: 1h
   path: ./kubernetes/apps/kube-system/snapshot-controller/app
   prune: true

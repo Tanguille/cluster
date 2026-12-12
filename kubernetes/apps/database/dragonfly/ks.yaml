@@ -6,6 +6,8 @@ metadata:
   name: dragonfly
   namespace: &namespace database
 spec:
+  sourceRef:
+    name: database-dragonfly
   targetNamespace: *namespace
   path: ./kubernetes/apps/database/dragonfly/app
   prune: true
@@ -19,6 +21,8 @@ metadata:
   name: dragonfly-cluster
   namespace: &namespace database
 spec:
+  sourceRef:
+    name: database-dragonfly
   targetNamespace: *namespace
   dependsOn:
     - name: dragonfly

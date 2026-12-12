@@ -6,6 +6,8 @@ metadata:
   name: &app omniroute
   namespace: &namespace ai
 spec:
+  sourceRef:
+    name: ai-omniroute
   targetNamespace: *namespace
   path: ./kubernetes/apps/ai/omniroute/app
   prune: true

@@ -6,6 +6,8 @@ metadata:
   name: keda
   namespace: &namespace observability
 spec:
+  sourceRef:
+    name: observability-keda
   interval: 1h
   path: ./kubernetes/apps/observability/keda/app
   prune: true

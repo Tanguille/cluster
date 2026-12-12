@@ -6,6 +6,8 @@ metadata:
   name: &app seerr
   namespace: &namespace media
 spec:
+  sourceRef:
+    name: media-seerr
   path: ./kubernetes/apps/media/seerr/app
   targetNamespace: *namespace
 

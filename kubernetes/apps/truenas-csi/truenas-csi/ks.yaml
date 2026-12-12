@@ -6,6 +6,8 @@ metadata:
   name: truenas-csi
   namespace: &namespace truenas-csi
 spec:
+  sourceRef:
+    name: truenas-csi-truenas-csi
   interval: 1h
   path: ./kubernetes/apps/truenas-csi/truenas-csi/app
   prune: true

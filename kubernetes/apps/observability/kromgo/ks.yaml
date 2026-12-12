@@ -6,6 +6,8 @@ metadata:
   name: kromgo
   namespace: &namespace observability
 spec:
+  sourceRef:
+    name: observability-kromgo
   interval: 1h
   path: ./kubernetes/apps/observability/kromgo/app
   prune: true

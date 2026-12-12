@@ -6,6 +6,8 @@ metadata:
   name: trivy-operator
   namespace: &namespace security
 spec:
+  sourceRef:
+    name: security-trivy-operator
   interval: 1h
   path: ./kubernetes/apps/security/trivy-operator/app
   prune: true

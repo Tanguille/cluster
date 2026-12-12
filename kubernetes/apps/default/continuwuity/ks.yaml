@@ -6,6 +6,8 @@ metadata:
   name: &app continuwuity
   namespace: &namespace default
 spec:
+  sourceRef:
+    name: default-continuwuity
   targetNamespace: *namespace
   path: ./kubernetes/apps/default/continuwuity/app
   prune: true

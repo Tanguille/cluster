@@ -6,6 +6,8 @@ metadata:
   name: fenrir
   namespace: &namespace games
 spec:
+  sourceRef:
+    name: games-fenrir
   interval: 1h
   path: ./kubernetes/apps/games/fenrir/app
   prune: true

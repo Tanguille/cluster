@@ -6,6 +6,8 @@ metadata:
   name: &app forgejo
   namespace: &namespace default
 spec:
+  sourceRef:
+    name: default-forgejo
   targetNamespace: *namespace
   path: ./kubernetes/apps/default/forgejo/app
   prune: true

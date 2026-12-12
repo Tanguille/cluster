@@ -6,6 +6,8 @@ metadata:
   name: obico
   namespace: &namespace maker
 spec:
+  sourceRef:
+    name: maker-obico
   targetNamespace: *namespace
   dependsOn:
     - name: dragonfly-cluster
@@ -22,6 +24,8 @@ metadata:
   name: moonraker-obico
   namespace: &namespace maker
 spec:
+  sourceRef:
+    name: maker-obico
   targetNamespace: *namespace
   dependsOn:
     - name: obico

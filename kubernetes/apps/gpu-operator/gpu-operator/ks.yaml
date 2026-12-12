@@ -6,6 +6,8 @@ metadata:
   name: gpu-operator
   namespace: &namespace gpu-operator
 spec:
+  sourceRef:
+    name: gpu-operator-gpu-operator
   interval: 1h
   path: ./kubernetes/apps/gpu-operator/gpu-operator/app
   prune: true

@@ -6,6 +6,8 @@ metadata:
   name: kguardian
   namespace: &namespace security
 spec:
+  sourceRef:
+    name: security-kguardian
   dependsOn:
     - name: cloudnative-pg-databases
       namespace: database

@@ -6,6 +6,8 @@ metadata:
   name: smtp-relay
   namespace: &namespace network
 spec:
+  sourceRef:
+    name: network-smtp-relay
   interval: 1h
   path: ./kubernetes/apps/network/smtp-relay/app
   prune: true

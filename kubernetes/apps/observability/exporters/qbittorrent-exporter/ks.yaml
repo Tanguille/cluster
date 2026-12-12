@@ -6,6 +6,8 @@ metadata:
   name: qbittorrent-exporter
   namespace: &namespace observability
 spec:
+  sourceRef:
+    name: observability-exporters
   targetNamespace: *namespace
   dependsOn:
     - name: qbittorrent

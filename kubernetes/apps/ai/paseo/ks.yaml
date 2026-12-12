@@ -6,6 +6,8 @@ metadata:
   name: &app paseo
   namespace: &namespace ai
 spec:
+  sourceRef:
+    name: ai-paseo
   interval: 30m
   path: ./kubernetes/apps/ai/paseo/app
   targetNamespace: *namespace

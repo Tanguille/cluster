@@ -6,6 +6,8 @@ metadata:
   name: cloudnative-pg
   namespace: &namespace database
 spec:
+  sourceRef:
+    name: database-cloudnative-pg
   targetNamespace: *namespace
   path: ./kubernetes/apps/database/cloudnative-pg/app
   prune: true
@@ -19,6 +21,8 @@ metadata:
   name: cloudnative-pg-barman-cloud
   namespace: &namespace database
 spec:
+  sourceRef:
+    name: database-cloudnative-pg
   targetNamespace: *namespace
   dependsOn:
     - name: cert-manager
@@ -35,6 +39,8 @@ metadata:
   name: cloudnative-pg-cluster
   namespace: &namespace database
 spec:
+  sourceRef:
+    name: database-cloudnative-pg
   targetNamespace: *namespace
   path: ./kubernetes/apps/database/cloudnative-pg/cluster
   dependsOn:
@@ -53,6 +59,8 @@ metadata:
   name: cloudnative-pg-databases
   namespace: &namespace database
 spec:
+  sourceRef:
+    name: database-cloudnative-pg
   targetNamespace: *namespace
   # App Database CRs live here, separate from the cluster Kustomization, so a DB provisioning
   # failure can't stall cloudnative-pg-cluster (wait: true). Apps depend on this one, so a bad

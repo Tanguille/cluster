@@ -6,6 +6,8 @@ metadata:
   name: tuppr
   namespace: &namespace system-upgrade
 spec:
+  sourceRef:
+    name: system-upgrade-tuppr
   interval: 1h
   path: ./kubernetes/apps/system-upgrade/tuppr/app
   prune: true
@@ -19,6 +21,8 @@ metadata:
   name: tuppr-upgrades
   namespace: &namespace system-upgrade
 spec:
+  sourceRef:
+    name: system-upgrade-tuppr
   dependsOn:
     - name: tuppr
   interval: 1h

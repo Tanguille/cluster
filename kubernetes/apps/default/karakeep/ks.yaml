@@ -6,6 +6,8 @@ metadata:
   name: &app karakeep
   namespace: &namespace default
 spec:
+  sourceRef:
+    name: default-karakeep
   path: ./kubernetes/apps/default/karakeep/app
   targetNamespace: *namespace
   prune: true

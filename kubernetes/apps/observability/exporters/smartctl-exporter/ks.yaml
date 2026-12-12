@@ -6,6 +6,8 @@ metadata:
   name: smartctl-exporter
   namespace: &namespace observability
 spec:
+  sourceRef:
+    name: observability-exporters
   targetNamespace: *namespace
   dependsOn:
     - name: prometheus-operator-crds

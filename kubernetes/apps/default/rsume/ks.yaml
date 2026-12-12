@@ -6,6 +6,8 @@ metadata:
   name: rsume
   namespace: &namespace default
 spec:
+  sourceRef:
+    name: default-rsume
   targetNamespace: *namespace
   path: ./kubernetes/apps/default/rsume/app
   prune: true

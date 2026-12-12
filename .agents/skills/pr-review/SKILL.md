@@ -104,11 +104,17 @@ repository root. `-p kubernetes` is required: a namespace directory alone
 finds no HelmRelease, because the `ks.yaml` paths start at the root.
 
 ```sh
-flate diff hr <name> -n <namespace> -p kubernetes --base origin/main --no-progress -o diff
+flate diff hr -n <namespace> -p kubernetes --base origin/main --no-progress -o diff
 ```
 
-- Run `flate build hr` with the same `-n` and `-p` (and
-  `--only-kinds <Kind>`) only to quote a field the diff does not show.
+Read the hunks of the HelmRelease you are reviewing.
+
+- To quote a field the diff does not show, run
+  `flate build all -n <namespace> -p kubernetes --only-kinds <Kind>`.
+- Never `flate diff hr <name>`, `flate build hr <name>` or `flate diff all -n
+  <namespace>`: the first two exit 1 with `no HelmRelease named`, the last
+  prints nothing with exit 0 for ExternalArtifact apps
+  (home-operations/flate#1771). Neither is "no change".
 - A change under `kubernetes/components/` moves every app that includes it
   (the `app-template` `OCIRepository` among them): render up to three that
   use different features, such as persistence, routes and several
@@ -117,9 +123,6 @@ flate diff hr <name> -n <namespace> -p kubernetes --base origin/main --no-progre
   compares against the latest `main`. When a render line is not in the PR's
   diff, rerun with `--base <merge-base-sha>` from
   `gh api repos/<owner>/<repo>/compare/<base-sha>...<head-sha> --jq .merge_base_commit.sha`.
-- A render that finds no such HelmRelease exits 1 with `no HelmRelease named
-  "<name>" in --path or --path-orig`. Check the name and namespace before
-  you read it as "no change".
 - A render that succeeds proves only that the tag exists and the values fit
   the schema, nothing about runtime. A failure the change caused is a
   finding: a value the chart schema rejects, a template that errors on these

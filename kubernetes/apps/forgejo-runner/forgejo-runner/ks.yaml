@@ -6,6 +6,8 @@ metadata:
   name: forgejo-runner
   namespace: &namespace forgejo-runner
 spec:
+  sourceRef:
+    name: forgejo-runner-forgejo-runner
   interval: 1h
   path: ./kubernetes/apps/forgejo-runner/forgejo-runner/app
   prune: true

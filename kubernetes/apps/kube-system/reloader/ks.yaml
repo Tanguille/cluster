@@ -6,6 +6,8 @@ metadata:
   name: reloader
   namespace: &namespace kube-system
 spec:
+  sourceRef:
+    name: kube-system-reloader
   interval: 1h
   path: ./kubernetes/apps/kube-system/reloader/app
   prune: true

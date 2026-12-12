@@ -6,6 +6,8 @@ metadata:
   name: cleanrr
   namespace: &namespace media
 spec:
+  sourceRef:
+    name: media-cleanrr
   interval: 1h
   path: ./kubernetes/apps/media/cleanrr/app
   prune: true

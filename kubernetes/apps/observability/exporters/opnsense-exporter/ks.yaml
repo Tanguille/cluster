@@ -6,6 +6,8 @@ metadata:
   name: opnsense-exporter
   namespace: &namespace observability
 spec:
+  sourceRef:
+    name: observability-exporters
   interval: 30m
   path: ./kubernetes/apps/observability/exporters/opnsense-exporter/app
   prune: true

@@ -6,6 +6,8 @@ metadata:
   name: crowdsec
   namespace: &namespace security
 spec:
+  sourceRef:
+    name: security-crowdsec
   components:
     - ../../../../components/crowdsec-wasm
   dependsOn:
@@ -24,6 +26,8 @@ metadata:
   name: crowdsec-agent-rbac
   namespace: security
 spec:
+  sourceRef:
+    name: security-crowdsec
   interval: 1h
   path: ./kubernetes/apps/security/crowdsec/agent-rbac
   prune: true
@@ -36,6 +40,8 @@ metadata:
   name: &app crowdsec-web-ui
   namespace: &namespace security
 spec:
+  sourceRef:
+    name: security-crowdsec
   dependsOn:
     - name: crowdsec
   components:
@@ -58,6 +64,8 @@ metadata:
   name: crowdsec-blocklist-import
   namespace: &namespace security
 spec:
+  sourceRef:
+    name: security-crowdsec
   dependsOn:
     - name: crowdsec
   interval: 1h

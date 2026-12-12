@@ -6,6 +6,8 @@ metadata:
   name: k8s-gateway
   namespace: &namespace network
 spec:
+  sourceRef:
+    name: network-k8s-gateway
   interval: 1h
   path: ./kubernetes/apps/network/k8s-gateway/app
   prune: true

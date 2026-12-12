@@ -6,6 +6,8 @@ metadata:
   name: drm-exporter
   namespace: &namespace observability
 spec:
+  sourceRef:
+    name: observability-exporters
   dependsOn:
     - name: generic-device-plugin
       namespace: kube-system

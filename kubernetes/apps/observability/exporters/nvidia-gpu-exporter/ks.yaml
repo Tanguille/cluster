@@ -6,6 +6,8 @@ metadata:
   name: nvidia-gpu-exporter
   namespace: &namespace observability
 spec:
+  sourceRef:
+    name: observability-exporters
   dependsOn:
     - name: gpu-operator
       namespace: gpu-operator

@@ -6,6 +6,8 @@ metadata:
   name: siren
   namespace: &namespace observability
 spec:
+  sourceRef:
+    name: observability-siren
   targetNamespace: *namespace
   path: ./kubernetes/apps/observability/siren/app
   prune: true

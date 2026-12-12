@@ -6,6 +6,8 @@ metadata:
   name: coredns
   namespace: &namespace kube-system
 spec:
+  sourceRef:
+    name: kube-system-coredns
   interval: 1h
   path: ./kubernetes/apps/kube-system/coredns/app
   prune: true

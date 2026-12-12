@@ -6,6 +6,8 @@ metadata:
   name: blackbox-exporter
   namespace: &namespace observability
 spec:
+  sourceRef:
+    name: observability-exporters
   interval: 1h
   path: ./kubernetes/apps/observability/exporters/blackbox-exporter/app
   prune: true

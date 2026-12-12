@@ -6,6 +6,8 @@ metadata:
   name: memini
   namespace: &namespace ai
 spec:
+  sourceRef:
+    name: ai-memini
   interval: 30m
   dependsOn:
     - name: agentgateway

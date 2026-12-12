@@ -6,6 +6,8 @@ metadata:
   name: recyclarr
   namespace: &namespace media
 spec:
+  sourceRef:
+    name: media-recyclarr
   path: ./kubernetes/apps/media/recyclarr/app
   targetNamespace: *namespace
   dependsOn:

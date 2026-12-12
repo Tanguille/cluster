@@ -6,6 +6,8 @@ metadata:
   name: victoria-metrics
   namespace: &namespace observability
 spec:
+  sourceRef:
+    name: observability-victoria-metrics
   dependsOn:
     - name: prometheus-operator-crds
     - name: rook-ceph-cluster

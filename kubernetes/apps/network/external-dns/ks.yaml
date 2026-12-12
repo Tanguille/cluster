@@ -6,6 +6,8 @@ metadata:
   name: external-dns
   namespace: &namespace network
 spec:
+  sourceRef:
+    name: network-external-dns
   interval: 1h
   path: ./kubernetes/apps/network/external-dns/app
   prune: true

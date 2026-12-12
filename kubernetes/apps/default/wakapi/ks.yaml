@@ -6,6 +6,8 @@ metadata:
   name: &app wakapi
   namespace: &namespace default
 spec:
+  sourceRef:
+    name: default-wakapi
   targetNamespace: *namespace
   path: ./kubernetes/apps/default/wakapi/app
   components:

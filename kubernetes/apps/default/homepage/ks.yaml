@@ -6,6 +6,8 @@ metadata:
   name: homepage
   namespace: &namespace default
 spec:
+  sourceRef:
+    name: default-homepage
   interval: 1h
   path: ./kubernetes/apps/default/homepage/app
   prune: true

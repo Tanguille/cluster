@@ -6,6 +6,8 @@ metadata:
   name: &app nextcloud
   namespace: &namespace default
 spec:
+  sourceRef:
+    name: default-nextcloud
   targetNamespace: *namespace
   components:
     - ../../../../components/kopiur
@@ -32,6 +34,8 @@ metadata:
   name: notify-push
   namespace: &namespace default
 spec:
+  sourceRef:
+    name: default-nextcloud
   targetNamespace: *namespace
   dependsOn:
     - name: nextcloud
@@ -46,6 +50,8 @@ metadata:
   name: harp
   namespace: &namespace default
 spec:
+  sourceRef:
+    name: default-nextcloud
   targetNamespace: *namespace
   path: ./kubernetes/apps/default/nextcloud/harp
   prune: true

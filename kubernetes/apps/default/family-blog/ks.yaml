@@ -6,6 +6,8 @@ metadata:
   name: family-blog
   namespace: &namespace default
 spec:
+  sourceRef:
+    name: default-family-blog
   targetNamespace: *namespace
   interval: 30m
   path: ./kubernetes/apps/default/family-blog/app

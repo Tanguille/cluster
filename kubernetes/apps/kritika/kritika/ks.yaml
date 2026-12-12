@@ -6,6 +6,8 @@ metadata:
   name: kritika
   namespace: &namespace kritika
 spec:
+  sourceRef:
+    name: kritika-kritika
   dependsOn:
     # kritika refuses to start without its three roles and the vchord/vector extensions.
     - name: cloudnative-pg-databases

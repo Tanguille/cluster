@@ -6,6 +6,8 @@ metadata:
   name: klipper-exporter
   namespace: &namespace observability
 spec:
+  sourceRef:
+    name: observability-exporters
   interval: 30m
   path: ./kubernetes/apps/observability/exporters/klipper-exporter/app
   prune: true
