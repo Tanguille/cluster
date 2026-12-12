@@ -40,6 +40,13 @@ spec:
             - list
             - watch
         - apiGroups:
+            - source.extensions.fluxcd.io
+          resources:
+            - artifactgenerators
+          verbs:
+            - list
+            - watch
+        - apiGroups:
             - toolhive.stacklok.dev
             - inference.llmkube.dev
           resources:
@@ -114,6 +121,20 @@ spec:
               metrics:
                 - name: resource_info
                   help: The current state of a Flux OCIRepository resource.
+                  each: *eachName
+                  labelsFromPath:
+                    exported_namespace: *namespacePath
+                    ready: *readyPath
+                    suspended: *suspendPath
+            # A failing generator freezes every app at its last revision while the Kustomizations stay Ready.
+            - groupVersionKind:
+                group: source.extensions.fluxcd.io
+                version: v1beta1
+                kind: ArtifactGenerator
+              metricNamePrefix: gotk
+              metrics:
+                - name: resource_info
+                  help: The current state of a Flux ArtifactGenerator resource.
                   each: *eachName
                   labelsFromPath:
                     exported_namespace: *namespacePath

@@ -47,3 +47,13 @@ spec:
               Kustomization {{ $labels.name }} in {{ $labels.exported_namespace }} is not ready
           labels:
             severity: critical
+
+        - alert: ArtifactGeneratorReconciliationFailure
+          expr: |-
+            max by (exported_namespace, name) (gotk_resource_info{customresource_kind="ArtifactGenerator", ready!="True"})
+          for: 15m
+          annotations:
+            summary: >-
+              ArtifactGenerator {{ $labels.name }} in {{ $labels.exported_namespace }} is not ready
+          labels:
+            severity: critical
