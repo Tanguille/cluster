@@ -57,7 +57,7 @@ spec:
             matchLabels:
               grafana.internal/instance: grafana
           datasources:
-            - datasourceName: VictoriaMetrics
+            - datasourceName: prometheus
               inputName: DS_PROMETHEUS
 
     # RWX on CephFS: the controller and the GPU services land on different nodes; read

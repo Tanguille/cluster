@@ -67,15 +67,10 @@ spec:
             matchLabels:
               grafana.internal/instance: grafana
           allowCrossNamespaceImport: true
+      # Grafana reads metrics through the read-only vmauth (prometheus datasource); a direct vmsingle
+      # datasource would let its proxy reach the write and admin paths.
       victoriametrics:
-        datasources:
-          - name: VictoriaMetrics
-            uid: victoriametrics
-            type: prometheus
-            access: proxy
-            jsonData:
-              queryTimeout: 60s
-              timeInterval: 20s
+        datasources: []
       alertmanager:
         datasources:
           - name: VictoriaMetrics Alertmanager
@@ -400,6 +395,9 @@ spec:
                   - /api/v1/series.*
                   - /api/v1/metadata.*
                   - /api/v1/label/.*
+                  - /api/v1/rules.*
+                  - /api/v1/alerts.*
+                  - /api/v1/status/buildinfo
               - crd:
                   kind: VLSingle
                   name: victoria-metrics
