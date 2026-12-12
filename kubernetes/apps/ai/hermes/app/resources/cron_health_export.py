@@ -9,11 +9,12 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
 
 HALT_PREFIX = "I stopped retrying because I kept running "
+_FALLBACK_NOTICE_RE = re.compile(r"\A⚠️ Provider fallback: [^\n]*\n\n")
 _PROMPT_FRAME_RE = re.compile(r"(?m)^\*\*Prompt Characters:\*\* (\d+)\n## Prompt\n\n")
 _RESPONSE_FRAME_RE = re.compile(r"(?m)^\*\*Response Characters:\*\* (\d+)\n")
 _RESPONSE_HEADING = "## Response\n\n"
@@ -37,43 +38,27 @@ def load_jobs(home):
     return jobs
 
 
-def wall_clock(value):
-    """Hermes-local naive time: ISO values drop their offset, epochs read as UTC."""
-    if not value:
-        return None
-    if isinstance(value, (int, float)):
-        return datetime.fromtimestamp(value, timezone.utc).replace(tzinfo=None)
-    return datetime.fromisoformat(value).replace(tzinfo=None)
-
-
 def loop_guard_halted(output, job):
     """Hermes records a run its tool loop guard halted as ok, with this reply as the report.
 
     Drop once https://github.com/NousResearch/hermes-agent/pull/160090 is in the image.
     """
-    last_run = wall_clock(job.get("last_run_at"))
+    last_run = timestamp(job.get("last_run_at"))
     if not last_run:
         return False
     # Only finish_completed_run records a run as ok, after _save_compose_deliver saved its output (Hermes
-    # v1.0.2), so the newest output stamped at or before last_run_at (Hermes-local save time) is that run's.
-    latest = None
+    # v1.0.2), so the newest output written by last_run_at is that run's. mtimes are absolute, so this
+    # also holds in the repeated hour after a DST change, where the local filename stamps do not sort.
     try:
-        for path in output.glob("*.md"):
-            try:
-                saved = datetime.strptime(path.stem, "%Y-%m-%d_%H-%M-%S")
-            except ValueError:
-                continue
-            if saved <= last_run and (latest is None or saved > latest[0]):
-                latest = (saved, path)
-    except OSError:
-        return False
-    if not latest:
-        return False
-    try:
+        saved = [(path.stat().st_mtime, path) for path in output.glob("*.md")]
+        latest = max(((mtime, path) for mtime, path in saved if mtime <= last_run), default=None)
+        if not latest:
+            return False
         reply = response_body(latest[1].read_text(errors="replace"))
     except OSError:
         return False
-    return reply is not None and reply.lstrip().startswith(HALT_PREFIX)
+    # A pre-agent provider switch puts its notice above the reply (cron/scheduler.py, run_job).
+    return reply is not None and _FALLBACK_NOTICE_RE.sub("", reply.lstrip(), count=1).startswith(HALT_PREFIX)
 
 
 def response_body(text):

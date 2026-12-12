@@ -106,6 +106,8 @@ class CronHealthTests(unittest.TestCase):
         for name, document, expected in (
             ("quoted heading after halt", framed(halt + "\n\n## Response\n\nAll good."), 0),
             ("quoted halt after report", framed("All good.\n\n## Response\n\n" + halt), 1),
+            ("halt under a provider fallback notice",
+             framed("⚠️ Provider fallback: openai/qwen-4 unavailable; using omniroute/free for this response.\n\n" + halt), 0),
             ("framed without heading", framed(halt, heading=False), 0),
         ):
             with self.subTest(name), tempfile.TemporaryDirectory() as directory:
@@ -115,6 +117,7 @@ class CronHealthTests(unittest.TestCase):
                     [{"id": "job", "last_run_at": last_run, "next_run_at": last_run + 3600,
                       "last_status": "ok"}]))
                 (output / "2026-01-01_00-00-00.md").write_text(document)
+                os.utime(output / "2026-01-01_00-00-00.md", (last_run - 1, last_run - 1))
                 self.assertIn(f'hermes_cron_last_status_ok{{profile="default",id="job",name="job"}} {expected}\n',
                               cron.render(cron.load_jobs(Path(directory)), last_run))
 
@@ -131,6 +134,10 @@ class CronHealthTests(unittest.TestCase):
             ("extra fire after a halt, next slot a minute away", {"next_run_at": last_run + 60},
              [("2025-12-31_23-00-00.md", 3600, "\n## Response\n\n" + halt),
               ("2025-12-31_23-59-50.md", 10, "\n## Response\n\nAll good.")], 1),
+            # The repeated hour after the DST change: the older halt's local stamp sorts after the newer reply's.
+            ("repeated DST hour", hourly,
+             [("2025-12-31_23-50-00.md", 1200, "\n## Response\n\n" + halt),
+              ("2025-12-31_23-45-00.md", 300, "\n## Response\n\nAll good.")], 1),
             ("halt finished just before the next slot", {"next_run_at": last_run + 5},
              [("2025-12-31_23-59-00.md", 60, "\n## Response\n\nAll good."),
               ("2025-12-31_23-59-50.md", 10, "\n## Response\n\n" + halt)], 0),
@@ -170,6 +177,7 @@ class CronHealthTests(unittest.TestCase):
             good = home / "cron/output/good"
             good.mkdir(parents=True)
             (good / "2026-01-01_00-00-00.md").write_text("\n## Response\n\n" + halt)
+            os.utime(good / "2026-01-01_00-00-00.md", (last_run - 1, last_run - 1))
             rendered = cron.render(cron.load_jobs(home), last_run)
             self.assertIn('hermes_cron_last_status_ok{profile="default",id="bad",name="bad"} 1\n', rendered)
             self.assertIn('hermes_cron_last_status_ok{profile="default",id="good",name="good"} 0\n', rendered)
