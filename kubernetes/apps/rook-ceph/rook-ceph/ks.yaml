@@ -6,8 +6,6 @@ metadata:
   name: rook-ceph
   namespace: &namespace rook-ceph
 spec:
-  sourceRef:
-    name: rook-ceph-rook-ceph
   interval: 1h
   path: ./kubernetes/apps/rook-ceph/rook-ceph/app
   prune: true
@@ -21,8 +19,6 @@ metadata:
   name: rook-ceph-csi
   namespace: &namespace rook-ceph
 spec:
-  sourceRef:
-    name: rook-ceph-rook-ceph
   dependsOn:
     - name: rook-ceph
   interval: 1h
@@ -38,8 +34,6 @@ metadata:
   name: rook-ceph-cluster
   namespace: &namespace rook-ceph
 spec:
-  sourceRef:
-    name: rook-ceph-rook-ceph
   dependsOn:
     - name: rook-ceph-csi
   healthChecks:

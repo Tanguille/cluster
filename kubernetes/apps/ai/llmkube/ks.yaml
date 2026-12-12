@@ -6,8 +6,6 @@ metadata:
   name: llmkube
   namespace: &namespace ai
 spec:
-  sourceRef:
-    name: ai-llmkube
   interval: 30m
   path: ./kubernetes/apps/ai/llmkube/app
   prune: true
@@ -21,8 +19,6 @@ metadata:
   name: llmkube-models
   namespace: &namespace ai
 spec:
-  sourceRef:
-    name: ai-llmkube
   interval: 30m
   dependsOn:
     - name: llmkube

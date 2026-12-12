@@ -12,12 +12,12 @@ spec:
       name: flux-system
   # All artifacts live in flux-system: a namespace added in the same commit does not exist yet, and the
   # first failed publish stops the rest.
-  pathPattern: "@repo/kubernetes/apps/{namespace}/{app}"
+  pathPattern: "@repo/kubernetes/apps/{namespace}"
   artifacts:
-    - name: "{namespace}-{app}"
+    - name: "{namespace}"
       originRevision: "@repo"
       copy:
-        - from: "@repo/kubernetes/apps/{namespace}/{app}/**"
-          to: "@artifact/kubernetes/apps/{namespace}/{app}/"
+        - from: "@repo/kubernetes/apps/{namespace}/**"
+          to: "@artifact/kubernetes/apps/{namespace}/"
         - from: "@repo/kubernetes/components/**"
           to: "@artifact/kubernetes/components/"

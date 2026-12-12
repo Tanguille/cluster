@@ -28,10 +28,11 @@ spec:
         kind: Secret
         optional: true
   patches:
-    # Child defaults. Scalars and lists (sourceRef kind and namespace, substituteFrom, patches,
-    # deletionPolicy, timeout, retryInterval) replace a child's own value, so children omit them; maps
-    # merge, so a child's postBuild.substitute still applies. Children set only sourceRef.name
-    # (<namespace>-<app>), so never set name here.
+    # Child defaults. Scalars and lists (sourceRef fields, substituteFrom, patches, deletionPolicy,
+    # timeout, retryInterval) replace a child's own value, so children omit them; maps merge, so a
+    # child's postBuild.substitute still applies. sourceRef.name, the namespace's ExternalArtifact, is
+    # set by kubernetes/components/common at build time, so never set it here. sourceRef is
+    # schema-required, so a trimmed ks.yaml fails standalone validation.
     - patch: |-
         apiVersion: kustomize.toolkit.fluxcd.io/v1
         kind: Kustomization

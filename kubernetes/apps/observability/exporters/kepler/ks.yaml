@@ -6,8 +6,6 @@ metadata:
   name: kepler
   namespace: &namespace observability
 spec:
-  sourceRef:
-    name: observability-exporters
   targetNamespace: *namespace
   path: ./kubernetes/apps/observability/exporters/kepler/app
   prune: true
@@ -21,8 +19,6 @@ metadata:
   name: kepler-power-monitor
   namespace: observability
 spec:
-  sourceRef:
-    name: observability-exporters
   dependsOn:
     - name: kepler
   path: ./kubernetes/apps/observability/exporters/kepler/powermonitor

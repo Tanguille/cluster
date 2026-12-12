@@ -6,8 +6,6 @@ metadata:
   name: agentgateway-crds
   namespace: &namespace network
 spec:
-  sourceRef:
-    name: network-agentgateway
   interval: 1h
   path: ./kubernetes/apps/network/agentgateway/crds
   # The chart ships its CRDs as templates: pruning the release would delete every Agentgateway* object.

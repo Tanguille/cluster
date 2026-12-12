@@ -6,8 +6,6 @@ metadata:
   name: &app mealie
   namespace: &namespace default
 spec:
-  sourceRef:
-    name: default-mealie
   dependsOn:
     - name: cloudnative-pg-databases
       namespace: database

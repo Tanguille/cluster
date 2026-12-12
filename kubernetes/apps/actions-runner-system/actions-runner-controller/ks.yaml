@@ -6,8 +6,6 @@ metadata:
   name: actions-runner-controller
   namespace: &namespace actions-runner-system
 spec:
-  sourceRef:
-    name: actions-runner-system-actions-runner-controller
   interval: 1h
   path: ./kubernetes/apps/actions-runner-system/actions-runner-controller/app
   prune: true
@@ -21,8 +19,6 @@ metadata:
   name: actions-runner-controller-runners
   namespace: &namespace actions-runner-system
 spec:
-  sourceRef:
-    name: actions-runner-system-actions-runner-controller
   dependsOn:
     - name: actions-runner-controller
   interval: 1h
@@ -43,8 +39,6 @@ metadata:
   name: actions-runner-controller-rsume-runners
   namespace: &namespace actions-runner-system
 spec:
-  sourceRef:
-    name: actions-runner-system-actions-runner-controller
   dependsOn:
     # Creates cluster-runner-secret, which rsume-runner borrows.
     - name: actions-runner-controller-runners

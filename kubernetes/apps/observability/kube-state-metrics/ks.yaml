@@ -6,8 +6,6 @@ metadata:
   name: kube-state-metrics
   namespace: &namespace observability
 spec:
-  sourceRef:
-    name: observability-kube-state-metrics
   dependsOn:
     - name: prometheus-operator-crds
   interval: 1h

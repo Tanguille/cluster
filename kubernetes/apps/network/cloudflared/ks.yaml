@@ -6,8 +6,6 @@ metadata:
   name: cloudflared
   namespace: &namespace network
 spec:
-  sourceRef:
-    name: network-cloudflared
   interval: 1h
   path: ./kubernetes/apps/network/cloudflared/app
   prune: true

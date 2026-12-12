@@ -6,8 +6,6 @@ metadata:
   name: envoy-gateway
   namespace: &namespace network
 spec:
-  sourceRef:
-    name: network-envoy-gateway
   components:
     - ../../../../components/crowdsec-wasm
   dependsOn:

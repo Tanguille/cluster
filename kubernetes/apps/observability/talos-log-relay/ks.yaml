@@ -6,8 +6,6 @@ metadata:
   name: talos-log-relay
   namespace: &namespace observability
 spec:
-  sourceRef:
-    name: observability-talos-log-relay
   dependsOn:
     - name: prometheus-operator-crds
   interval: 1h

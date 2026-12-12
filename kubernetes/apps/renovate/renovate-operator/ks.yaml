@@ -6,8 +6,6 @@ metadata:
   name: renovate-operator
   namespace: &namespace renovate
 spec:
-  sourceRef:
-    name: renovate-renovate-operator
   dependsOn:
     - name: dragonfly-cluster
       namespace: database
@@ -24,8 +22,6 @@ metadata:
   name: renovate-operator-jobs
   namespace: &namespace renovate
 spec:
-  sourceRef:
-    name: renovate-renovate-operator
   # RenovateJob CRD ships with the operator chart.
   dependsOn:
     - name: renovate-operator

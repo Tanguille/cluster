@@ -6,8 +6,6 @@ metadata:
   name: toolhive-operator-crds
   namespace: &namespace ai
 spec:
-  sourceRef:
-    name: ai-toolhive
   interval: 1h
   path: ./kubernetes/apps/ai/toolhive/crds
   prune: false
@@ -21,8 +19,6 @@ metadata:
   name: toolhive-operator
   namespace: &namespace ai
 spec:
-  sourceRef:
-    name: ai-toolhive
   dependsOn:
     - name: toolhive-operator-crds
   interval: 1h
@@ -38,8 +34,6 @@ metadata:
   name: toolhive
   namespace: &namespace ai
 spec:
-  sourceRef:
-    name: ai-toolhive
   dependsOn:
     - name: toolhive-operator
   interval: 1h

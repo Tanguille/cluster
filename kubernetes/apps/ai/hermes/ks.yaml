@@ -6,8 +6,6 @@ metadata:
   name: &app hermes
   namespace: &namespace ai
 spec:
-  sourceRef:
-    name: ai-hermes
   targetNamespace: *namespace
   interval: 30m
   path: ./kubernetes/apps/ai/hermes/app

@@ -6,8 +6,6 @@ metadata:
   name: prometheus-operator-crds
   namespace: &namespace observability
 spec:
-  sourceRef:
-    name: observability-prometheus-operator-crds
   interval: 1h
   path: ./kubernetes/apps/observability/prometheus-operator-crds/app
   prune: true

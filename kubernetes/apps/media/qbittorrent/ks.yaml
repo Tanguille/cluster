@@ -6,8 +6,6 @@ metadata:
   name: &app qbittorrent
   namespace: &namespace media
 spec:
-  sourceRef:
-    name: media-qbittorrent
   path: ./kubernetes/apps/media/qbittorrent/app
   targetNamespace: *namespace
   components:

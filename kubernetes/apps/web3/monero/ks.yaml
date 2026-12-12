@@ -6,8 +6,6 @@ metadata:
   name: monerod
   namespace: &namespace web3
 spec:
-  sourceRef:
-    name: web3-monero
   path: ./kubernetes/apps/web3/monero/monerod
   targetNamespace: *namespace
   prune: true
@@ -21,8 +19,6 @@ metadata:
   name: p2pool
   namespace: &namespace web3
 spec:
-  sourceRef:
-    name: web3-monero
   path: ./kubernetes/apps/web3/monero/p2pool
   targetNamespace: *namespace
   dependsOn:
@@ -38,8 +34,6 @@ metadata:
   name: guard
   namespace: &namespace web3
 spec:
-  sourceRef:
-    name: web3-monero
   path: ./kubernetes/apps/web3/monero/guard
   targetNamespace: *namespace
   wait: true
@@ -53,8 +47,6 @@ metadata:
   name: xmrig
   namespace: &namespace web3
 spec:
-  sourceRef:
-    name: web3-monero
   path: ./kubernetes/apps/web3/monero/xmrig
   targetNamespace: *namespace
   dependsOn:
@@ -70,8 +62,6 @@ metadata:
   name: dashboard
   namespace: &namespace web3
 spec:
-  sourceRef:
-    name: web3-monero
   path: ./kubernetes/apps/web3/monero/dashboard
   targetNamespace: *namespace
   dependsOn:

@@ -6,8 +6,6 @@ metadata:
   name: metrics-server
   namespace: &namespace kube-system
 spec:
-  sourceRef:
-    name: kube-system-metrics-server
   interval: 1h
   path: ./kubernetes/apps/kube-system/metrics-server/app
   prune: true

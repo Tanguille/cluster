@@ -6,8 +6,6 @@ metadata:
   name: nut-exporter
   namespace: &namespace observability
 spec:
-  sourceRef:
-    name: observability-exporters
   targetNamespace: *namespace
   interval: 30m
   path: ./kubernetes/apps/observability/exporters/nut-exporter/app

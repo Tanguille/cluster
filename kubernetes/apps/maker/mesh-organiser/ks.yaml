@@ -6,8 +6,6 @@ metadata:
   name: &app mesh-organiser
   namespace: &namespace maker
 spec:
-  sourceRef:
-    name: maker-mesh-organiser
   path: ./kubernetes/apps/maker/mesh-organiser/app
   targetNamespace: *namespace
   prune: true

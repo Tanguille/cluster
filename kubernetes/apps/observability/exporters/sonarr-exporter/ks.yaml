@@ -6,8 +6,6 @@ metadata:
   name: sonarr-exporter
   namespace: &namespace observability
 spec:
-  sourceRef:
-    name: observability-exporters
   targetNamespace: *namespace
   dependsOn:
     - name: sonarr

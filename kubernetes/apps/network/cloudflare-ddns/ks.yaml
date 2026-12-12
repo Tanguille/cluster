@@ -6,8 +6,6 @@ metadata:
   name: cloudflare-ddns
   namespace: &namespace network
 spec:
-  sourceRef:
-    name: network-cloudflare-ddns
   interval: 1h
   path: ./kubernetes/apps/network/cloudflare-ddns/app
   prune: true

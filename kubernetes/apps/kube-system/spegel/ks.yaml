@@ -6,8 +6,6 @@ metadata:
   name: spegel
   namespace: &namespace kube-system
 spec:
-  sourceRef:
-    name: kube-system-spegel
   interval: 1h
   path: ./kubernetes/apps/kube-system/spegel/app
   prune: true

@@ -6,8 +6,6 @@ metadata:
   name: node-exporter
   namespace: &namespace observability
 spec:
-  sourceRef:
-    name: observability-exporters
   dependsOn:
     - name: prometheus-operator-crds
   interval: 1h

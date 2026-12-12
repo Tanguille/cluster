@@ -6,8 +6,6 @@ metadata:
   name: &app satisfactory
   namespace: &namespace games
 spec:
-  sourceRef:
-    name: games-satisfactory
   path: ./kubernetes/apps/games/satisfactory/app
   targetNamespace: *namespace
   prune: true

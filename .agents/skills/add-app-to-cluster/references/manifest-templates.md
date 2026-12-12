@@ -13,13 +13,13 @@ metadata:
   name: &app <app-name>
   namespace: &namespace <namespace>
 spec:
-  # Name only: kind and namespace come from the cluster-apps defaults patch (see kubernetes/AGENTS.md).
-  sourceRef:
-    name: <namespace>-<app-name>
   targetNamespace: *namespace
   interval: 30m
   path: ./kubernetes/apps/<namespace>/<app-name>/app
   prune: true
+  # sourceRef comes from the cluster-apps defaults patch (kubernetes/flux/cluster/ks.yaml), which
+  # overwrites any value set here; it does the same to a plain GrafanaDashboard's instanceSelector
+  # and allowCrossNamespaceImport. Without sourceRef this file fails its $schema; that is expected.
   # dependsOn:
   #   - name: <other-app>
   # stateful apps: uncomment for kopiur-backed persistence — full var list in

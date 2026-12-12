@@ -6,8 +6,6 @@ metadata:
   name: descheduler
   namespace: &namespace kube-system
 spec:
-  sourceRef:
-    name: kube-system-descheduler
   interval: 1h
   path: ./kubernetes/apps/kube-system/descheduler/app
   prune: true

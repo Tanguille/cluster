@@ -6,8 +6,6 @@ metadata:
   name: node-problem-detector
   namespace: &namespace kube-system
 spec:
-  sourceRef:
-    name: kube-system-node-problem-detector
   interval: 1h
   path: ./kubernetes/apps/kube-system/node-problem-detector/app
   prune: true

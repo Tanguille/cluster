@@ -6,8 +6,6 @@ metadata:
   name: speedtest-exporter
   namespace: &namespace observability
 spec:
-  sourceRef:
-    name: observability-exporters
   targetNamespace: *namespace
   path: ./kubernetes/apps/observability/exporters/speedtest-exporter/app
   prune: true

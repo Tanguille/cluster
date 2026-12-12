@@ -6,8 +6,6 @@ metadata:
   name: kopiur
   namespace: &namespace kopiur-system
 spec:
-  sourceRef:
-    name: kopiur-system-kopiur
   dependsOn:
     - name: snapshot-controller
       namespace: kube-system
@@ -24,8 +22,6 @@ metadata:
   name: kopiur-repository
   namespace: &namespace kopiur-system
 spec:
-  sourceRef:
-    name: kopiur-system-kopiur
   dependsOn:
     - name: kopiur
   interval: 1h

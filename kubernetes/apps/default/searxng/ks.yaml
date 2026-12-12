@@ -6,8 +6,6 @@ metadata:
   name: searxng
   namespace: &namespace default
 spec:
-  sourceRef:
-    name: default-searxng
   path: ./kubernetes/apps/default/searxng/app
   targetNamespace: *namespace
   prune: true

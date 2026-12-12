@@ -6,8 +6,6 @@ metadata:
   name: &app jellyfin
   namespace: &namespace media
 spec:
-  sourceRef:
-    name: media-jellyfin
   targetNamespace: *namespace
   components:
     - ../../../../components/nfs-scaler

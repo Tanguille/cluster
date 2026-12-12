@@ -6,8 +6,6 @@ metadata:
   name: &app fileflows
   namespace: &namespace media
 spec:
-  sourceRef:
-    name: media-fileflows
   targetNamespace: *namespace
   dependsOn:
     - name: truenas-csi

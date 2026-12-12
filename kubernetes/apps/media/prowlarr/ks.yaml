@@ -6,8 +6,6 @@ metadata:
   name: &app prowlarr
   namespace: &namespace media
 spec:
-  sourceRef:
-    name: media-prowlarr
   dependsOn:
     - name: cloudnative-pg-databases
       namespace: database
