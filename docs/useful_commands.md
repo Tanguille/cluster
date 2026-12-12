@@ -15,14 +15,19 @@ just
 # Pull latest from Git and reconcile (preferred after config changes)
 just reconcile
 
-# Reconcile a single app Kustomization (its source is an ExternalArtifact, so no --with-source)
+# Reconcile a single app Kustomization (its source is an ExternalArtifact, so no --with-source;
+# flux-system apps stay on the GitRepository and still take it)
 flux reconcile kustomization <name> -n <namespace>
 
 # Reconcile GitRepository (refresh from remote); the ArtifactGenerator follows it
 flux reconcile source git flux-system
 
-# Force a rebuild of the per-app artifacts (e.g. after a source-watcher restart)
+# Force a rebuild of the per-namespace artifacts (e.g. after a source-watcher restart)
 flux reconcile artifact generator apps -n flux-system
+
+# Rollback of the generator: revert first, then delete it (kubernetes/flux/cluster is not pruned);
+# deleting it first leaves every app Kustomization on a missing ExternalArtifact
+kubectl -n flux-system delete artifactgenerator apps
 
 # Status overview
 flux get kustomizations -A

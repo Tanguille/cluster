@@ -61,8 +61,11 @@ Avoid `kubectl edit` except ephemeral tests.
 
 ```bash
 flux get all -A --status-selector ready=false
-just reconcile  # Git refresh; the per-app artifacts follow (no --with-source on app Kustomizations)
+just reconcile  # Git refresh; the per-namespace artifacts follow (no --with-source on app Kustomizations)
 flux reconcile kustomization <name> -n <namespace>
+# A failing generator leaves apps Ready on a stale artifact revision
+kubectl -n flux-system get artifactgenerator apps
+kubectl -n flux-system get externalartifact
 ```
 
 MCP when available: `get_flux_instance`, `reconcile_flux_resource`. ToolHive tools are group-prefixed in-session (e.g. `flux-operator_reconcile_flux_resource`); resolve the real name from the session tool list before calling.
