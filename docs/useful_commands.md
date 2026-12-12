@@ -98,6 +98,23 @@ flux resume ks cloudnative-pg-cluster -n database
 
 ---
 
+## Nextcloud: Pocket ID login
+
+`user_oidc` keeps its provider in the Nextcloud database, so it is registered once by hand. The `nextcloud-oidc` Kustomization creates the client and the `nextcloud-oidc-credentials` Secret. The client admits the Pocket ID group whose name (not its display name) is `admins`; create it in the Pocket ID admin UI first, or the client stays not Ready and no Secret appears. Your Pocket ID username must equal your Nextcloud user id: with `--unique-uid=0` the login lands on the existing account (soft auto-provisioning, on by default), and any other username creates a new account. The password login and app passwords keep working.
+
+```bash
+v() { kubectl -n default get secret nextcloud-oidc-credentials -o jsonpath="{.data.$1}" | base64 -d; }
+occ() { kubectl -n default exec deploy/nextcloud -c nextcloud -- su -s /bin/sh www-data -c "php occ $*"; }
+occ app:install user_oidc
+occ user_oidc:provider PocketID --clientid="$(v client_id)" --clientsecret="$(v client_secret)" \
+  --discoveryuri="$(v discovery_url)" --scope="'openid email profile'" \
+  --unique-uid=0 --mapping-uid=preferred_username --send-id-token-hint=0
+```
+
+Test in a private window while a password session stays open in another. To undo: `occ user_oidc:provider:delete PocketID`.
+
+---
+
 ## Orbit: first run, MCP and GitHub
 
 `orbit.<domain>` is LAN-only (`envoy-internal`). The only public path is the GitHub webhook, on its own host `orbit-webhook.<domain>` (`envoy-external`, exact path `/api/v1/integrations/github/webhook`). Data is in the `orbit` database on CNPG, attachments and Orbit's pre-migration backups on the 5Gi `orbit` PVC (kopiur); a restore needs both from the same point in time. Upstream reference: [operations](https://github.com/coollabsio/orbit/blob/main/docs/operations.md), [MCP](https://github.com/coollabsio/orbit/blob/main/docs/mcp.md), [GitHub](https://github.com/coollabsio/orbit/blob/main/docs/github.md).
