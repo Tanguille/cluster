@@ -6,6 +6,8 @@ kind: PocketIDOIDCClient
 metadata:
   name: nextcloud
 spec:
+  # Pocket ID's My apps lists a client before its first login only when it has a launch URL.
+  launchUrl: https://nextcloud.${SECRET_DOMAIN}
   callbackUrls:
     - https://nextcloud.${SECRET_DOMAIN}/apps/user_oidc/code
   skipConsent: true
