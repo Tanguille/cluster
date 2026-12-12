@@ -1,0 +1,13 @@
+---
+# user_oidc keeps its provider config in the Nextcloud database: the owner registers it once with occ,
+# reading the id and secret from nextcloud-oidc-credentials (docs/useful_commands.md).
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDOIDCClient
+metadata:
+  name: nextcloud
+spec:
+  callbackUrls:
+    - https://nextcloud.${SECRET_DOMAIN}/apps/user_oidc/code
+  skipConsent: true
+  allowedUserGroups:
+    - groupName: admins

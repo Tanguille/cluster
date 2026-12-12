@@ -14,10 +14,12 @@ spec:
     callout:
       # A url, not backendRef: v1.7 takes the callout path only from a url.
       url: http://decision.ai.svc.cluster.local:8080/v1/systemone
-      # Hermes appends recalled memory to the user message, which must not count. The first and last 1000
-      # characters bound the decision latency and keep a question asked after a pasted document.
+      # A list-shaped message (text and image parts) counts its text parts. Hermes appends recalled memory to the
+      # user message, which must not count. The first and last 1000 characters bound the decision latency and keep a
+      # question asked after a pasted document.
       body: >-
-        llmRequest.messages.filter(m, m.role == "user")[0].content.split("<memory-context>")[0].with(t, {
+        llmRequest.messages.filter(m, m.role == "user")[0].content.with(c, type(c) == string ? c :
+        c.filter(p, p.type == "text").map(p, p.text).join("\n")).split("<memory-context>")[0].with(t, {
         "state": size(t) > 2000 ? t.substring(0, 1000) + "\n...\n" + t.substring(size(t) - 1000) : t,
         "questions": {"effort": {"type": "choice",
         "instructions": "Pick the reasoning effort a strong assistant needs for the user's request.",
@@ -27,7 +29,9 @@ spec:
       cache:
         # Hashed, so a pasted document is not kept in memory.
         key:
-          - sha256.encode(bytes(llmRequest.messages.filter(m, m.role == "user")[0].content.split("<memory-context>")[0]))
+          - >-
+            sha256.encode(bytes(llmRequest.messages.filter(m, m.role == "user")[0].content.with(c, type(c) == string ? c :
+            c.filter(p, p.type == "text").map(p, p.text).join("\n")).split("<memory-context>")[0]))
         # Any other answer evaluates to null, which skips caching it.
         ttl: >-
           callout.body.answers.effort.choice in ["low", "medium", "xhigh"] ? duration("24h") : null

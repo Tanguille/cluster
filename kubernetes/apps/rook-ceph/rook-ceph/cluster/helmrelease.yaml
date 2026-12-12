@@ -81,10 +81,13 @@ spec:
           # Drop once ceph/ceph#72727 ships.
           mgr_map_cache_enabled: "false"
         osd:
-          # Default 1: a single slow op in 24h flips the cluster to HEALTH_WARN (BLUESTORE_SLOW_OP_ALERT).
+          # Default 1: a single slow op flips the cluster to HEALTH_WARN (BLUESTORE_SLOW_OP_ALERT).
           # osd.3 (shared PM983, also carries the ZIL + system disk) runs 0-1 normal slow ops/24h in steady
           # state, so 1 pages on routine contention. 5x the 14-day max (1); real degradation still crosses it.
           bluestore_slow_ops_warn_threshold: "5"
+          # Default 86400: one bulk write on control-1's vda (radiance prefix-cache save) held HEALTH_WARN for 24h.
+          # Below CephHealthWarning's 15m, so a lone burst clears unpaged; recurring slow ops keep it up.
+          bluestore_slow_ops_warn_lifetime: "600"
       cleanupPolicy:
         wipeDevicesFromOtherClusters: true
       # Off: duplicates stdout (VictoriaLogs has it); its 100Mi request left rook-ceph-exporter-control-2 unschedulable.

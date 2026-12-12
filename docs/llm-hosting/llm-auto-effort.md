@@ -8,8 +8,9 @@ llama.cpp's `/v1/systemone`. A `low` below 0.95 counts as `medium`. A surer `low
 `none`, which still produces [about 45 reasoning tokens](inkling2-mini-2026-11.md). Requests with tools stay at `low`. Every request goes to `inkling-2-mini`; the effort is merged into the
 client's `chat_template_kwargs`, since radiance lets the kwargs win over a top-level `reasoning_effort`. Written for
 qwen-3.8 (its former `-fast` split and the measurements below are qwen's). Flash answers with per-option probabilities in one forward pass instead
-of generating text. The decision reads the first user message, minus Hermes's appended `<memory-context>` block, and
-is cached on it for 24 hours, so a conversation keeps one effort and the model's prefix cache stays warm. If the callout
+of generating text. The decision reads the first user message, minus Hermes's appended `<memory-context>` block (a
+message sent as a list of parts counts its `text` parts, joined by newlines; since 2026-12-12, checked against
+agentgateway 1.8.1's CEL crates), and is cached on it for 24 hours, so a conversation keeps one effort and the model's prefix cache stays warm. If the callout
 fails, plain `inkling-2-mini` answers with the client's effort.
 
 The Kubernetes Service is `decision`. See the

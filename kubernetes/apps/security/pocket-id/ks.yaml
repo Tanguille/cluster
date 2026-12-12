@@ -10,6 +10,8 @@ spec:
   path: ./kubernetes/apps/security/pocket-id/app
   prune: true
   targetNamespace: *namespace
+  # <app>-oidc Kustomizations depend on it, so it counts as ready only once Pocket ID runs.
+  wait: true
   components:
     - ../../../../components/kopiur
   postBuild:
