@@ -20,7 +20,7 @@ metadata:
 spec:
   # Upstream's prebuilt radiance container (IQR-V4 experts, DFlash2 drafter, vision tower), not a checkpoint:
   # nothing to convert. Our 2.4.1-based radiance build serves Inkling only from this layout. Move the revision
-  # and the image (radiance.yaml) together, then the cache dir in resources/radiance.yaml (sha256 of this source, first 16 hex).
+  # and the image (radiance.yaml) together.
   source: hf://StillDeadcode/inkling-2-mini-iq4r-v4@e1eca628d2c9b855d82e0e402a0f1e2d1c54f49e
   format: custom
   quantization: IQR-V4
