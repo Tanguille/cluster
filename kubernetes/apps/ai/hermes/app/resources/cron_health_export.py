@@ -4,9 +4,9 @@ jobs.json is a current-state store. Deleted jobs and outcomes overwritten betwee
 The latest saved output is read only to spot runs the tool loop guard halted.
 """
 
-import argparse
 import json
 import os
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -59,7 +59,7 @@ def escape(value):
 
 
 def render(jobs, now):
-    lines = [f"hermes_cron_jobs_total {len(jobs)}", f"hermes_cron_export_timestamp {now}"]
+    lines = [f"hermes_cron_export_timestamp {now}"]
     for profile, job in jobs:
         labels = {"profile": profile, "id": job["id"], "name": job.get("name") or job["id"]}
         series = ",".join(f'{key}="{escape(value)}"' for key, value in labels.items())
@@ -81,7 +81,6 @@ def render(jobs, now):
 
         metrics = {
             "last_run_timestamp": last_run,
-            "next_run_timestamp": next_run,
             "last_status_ok": execution_ok,
             "delivery_failed": int(bool(last_run and (status == "delivery_failed" or delivery_error))),
             "enabled": int(enabled),
@@ -94,11 +93,8 @@ def render(jobs, now):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--print", action="store_true", help="render the current stores without pushing")
-    args = parser.parse_args()
     body = render(load_jobs(Path(os.environ.get("HERMES_HOME", "/opt/data"))), int(time.time()))
-    if args.print:
+    if "--print" in sys.argv:  # render the current stores without pushing
         print(body, end="")
         return
     base = os.environ.get("VM_URL", "http://vmsingle-victoria-metrics.observability.svc.cluster.local:8428")
