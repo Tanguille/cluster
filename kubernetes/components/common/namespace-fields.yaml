@@ -1,0 +1,8 @@
+---
+# The namespace transformer also names each Kustomization's source: the ExternalArtifact of its
+# namespace directory (kubernetes/flux/cluster/artifactgenerator.yaml).
+namespace:
+  - group: kustomize.toolkit.fluxcd.io
+    kind: Kustomization
+    path: spec/sourceRef/name
+    create: true

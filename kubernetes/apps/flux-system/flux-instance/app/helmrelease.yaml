@@ -14,6 +14,13 @@ spec:
   interval: 1h
   values:
     instance:
+      # Chart default plus source-watcher, which serves the per-app ExternalArtifacts.
+      components:
+        - source-controller
+        - kustomize-controller
+        - helm-controller
+        - notification-controller
+        - source-watcher
       distribution:
         # Pinned: the chart renders "" as null, which the FluxInstance CRD rejects; its default is :latest.
         artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.65.0

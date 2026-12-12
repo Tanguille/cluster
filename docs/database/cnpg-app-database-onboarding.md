@@ -96,7 +96,7 @@ secret by hand to match.
 - **Extensions.** Declare them in the input's `extensions:` list. `vchord` is Renovate-tracked with its extension
   image in `cluster.yaml`. The `vector` pin is manual and must equal the image's bundled `default_version`
   (`select default_version from pg_available_extensions where name='vector'`); the `pgvector pin matches
-  image` CI job checks it, and `PgvectorVersionDrift` fires if a database lags the image. A wrong pin
+  image` CI job checks it, and `ExtensionVersionDrift` fires if a database lags the image. A wrong pin
   makes CNPG mark the Database CR not-Ready and blocks every dependent Kustomization.
 - **Startup options and poolers.** PgBouncer drops the startup `options` parameter, so settings an app
   sends that way never arrive. Set them on the role instead (`ALTER ROLE <app> SET ...`), applied once as
