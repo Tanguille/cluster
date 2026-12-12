@@ -12,10 +12,11 @@ spec:
   oidc:
     provider:
       issuer: https://pocket-id.${SECRET_DOMAIN}
-      # Explicit, so the controller never needs discovery: a Pocket ID outage during an
+      # All explicit, so the controller never needs discovery: a Pocket ID outage during an
       # envoy-gateway restart can't invalidate the policy. From /.well-known/openid-configuration.
       authorizationEndpoint: https://pocket-id.${SECRET_DOMAIN}/authorize
       tokenEndpoint: https://pocket-id.${SECRET_DOMAIN}/api/oidc/token
+      endSessionEndpoint: https://pocket-id.${SECRET_DOMAIN}/api/oidc/end-session
     clientIDRef:
       name: ${APP}-oidc-credentials
     clientSecret:
