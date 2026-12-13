@@ -11,3 +11,23 @@ spec:
   prune: true
   targetNamespace: *namespace
   wait: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+# Pocket ID login in front of the route (kubernetes/components/gateway-oidc).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: flux-operator-oidc
+  namespace: &namespace flux-system
+spec:
+  dependsOn:
+    - name: pocket-id
+      namespace: security
+  interval: 1h
+  path: ./kubernetes/components/gateway-oidc
+  prune: true
+  targetNamespace: *namespace
+  postBuild:
+    substitute:
+      APP: flux-operator
+      HOST: flux
