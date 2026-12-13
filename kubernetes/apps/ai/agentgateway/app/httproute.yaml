@@ -16,7 +16,7 @@ spec:
           port: 4000
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.networking.k8s.io/httproute_v1.json
-# Trusted LAN only, without authentication: UI/configuration/log data is visible.
+# LAN only, behind the Pocket ID gateway login (agentgateway-ui-oidc): UI/configuration/log data is visible after login.
 # The UI serves assets at /ui but fetches data from /api and /config_dump.
 # Allow read requests and query-only POSTs, not config writes, cost refresh,
 # /logging, /quitquitquit, or the other debugging/admin endpoints.
@@ -59,6 +59,19 @@ spec:
             type: Exact
             value: /api/cel
           method: POST
+      backendRefs:
+        - name: agentgateway
+          port: 15000
+    # The login's callback and logout must match a rule for Envoy's OAuth2 filter to see them; it answers both itself.
+    - matches:
+        - path:
+            type: Exact
+            value: /oauth2/callback
+          method: GET
+        - path:
+            type: Exact
+            value: /oauth2/logout
+          method: GET
       backendRefs:
         - name: agentgateway
           port: 15000
