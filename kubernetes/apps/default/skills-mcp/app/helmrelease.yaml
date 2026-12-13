@@ -12,6 +12,65 @@ spec:
       ref:
         tag: 0.2.0
       url: oci://ghcr.io/exosomatic/charts/skills-mcp
+  # podLabels only reach the Deployment; the hook Jobs and gc CronJob also query
+  # Postgres, so give their pods the database-ingress-allowlist grant too.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Job
+              name: skills-mcp-migrate
+            patch: |-
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                name: not-used
+              spec:
+                template:
+                  metadata:
+                    labels:
+                      egress.home.arpa/postgres: allow
+          - target:
+              kind: Job
+              name: skills-mcp-bootstrap-key
+            patch: |-
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                name: not-used
+              spec:
+                template:
+                  metadata:
+                    labels:
+                      egress.home.arpa/postgres: allow
+          - target:
+              kind: Job
+              name: skills-mcp-sync
+            patch: |-
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                name: not-used
+              spec:
+                template:
+                  metadata:
+                    labels:
+                      egress.home.arpa/postgres: allow
+          - target:
+              kind: CronJob
+              name: skills-mcp-gc-content
+            patch: |-
+              apiVersion: batch/v1
+              kind: CronJob
+              metadata:
+                name: not-used
+              spec:
+                jobTemplate:
+                  spec:
+                    template:
+                      metadata:
+                        labels:
+                          egress.home.arpa/postgres: allow
   values:
     image:
       repository: ghcr.io/exosomatic/skills-mcp
@@ -20,6 +79,10 @@ spec:
     podLabels:
       # database-ingress-allowlist admits only labeled clients to pgbouncer.
       egress.home.arpa/postgres: allow
+    # Role password and DATABASE_URL rotate together; Reloader rolls the pods so the
+    # running Deployment picks up the new secret instead of keeping the old URL.
+    podAnnotations:
+      reloader.stakater.com/auto: "true"
     database:
       existingSecret: skills-mcp-secret
     auth:
