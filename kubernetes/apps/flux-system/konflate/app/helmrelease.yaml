@@ -39,12 +39,14 @@ spec:
               resource: requests.memory
     secret:
       existingSecret: konflate-secret
-    # The 1Gi chart default OOM-killed renders at 1.04 GiB RSS.
+    # 2Gi limit hit at render bursts (heap peaked 2.05 GiB on 2026-12-13): with GOMEMLIMIT=request=1Gi
+    # the GC thrashed until liveness probes timed out and kubelet killed the pod mid-render (3x/13h).
+    # GOMEMLIMIT follows requests.memory, so the request must clear the render peak as well.
     resources:
       requests:
-        memory: 1Gi
-      limits:
         memory: 2Gi
+      limits:
+        memory: 4Gi
     persistence:
       enabled: true
       storageClass: ceph-block
