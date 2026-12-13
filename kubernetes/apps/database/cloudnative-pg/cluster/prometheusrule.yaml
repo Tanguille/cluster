@@ -10,10 +10,10 @@ spec:
       rules:
         - alert: ExtensionVersionDrift
           annotations:
-            description: Database {{ $labels.datname }} runs an extension {{ $labels.extname }} version that differs from the one the image ships. For vector or vchord, bump the version pin in cloudnative-pg/databases/resourceset.yaml; for anything else (left behind by a major upgrade), run ALTER EXTENSION {{ $labels.extname }} UPDATE in that database.
+            description: Extension {{ $labels.extname }} in database {{ $labels.datname }} differs from the image's version. Bump its pin in cloudnative-pg/databases/resourceset.yaml if it has one; otherwise run ALTER EXTENSION {{ $labels.extname }} UPDATE there.
             summary: Installed extension differs from the image's version.
           expr: |-
-            max by (namespace, job, datname, extname) (cnpg_extensions_drifted) > 0
+            max by (namespace, job, datname, extname) (cnpg_extensions_drifted)
           for: 1h
           labels:
             severity: warning

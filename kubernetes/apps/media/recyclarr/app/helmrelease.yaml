@@ -9,12 +9,22 @@ spec:
     kind: OCIRepository
     spec:
       ref:
-        tag: 9.0.0
+        tag: 9.1.0
       url: oci://ghcr.io/recyclarr/charts/recyclarr
   interval: 30m
   values:
     apiKey:
       existingSecret: recyclarr-secret
+    # Web UI sign-in through Pocket ID. The pocket-id operator writes the Secret (../oidc), and the
+    # client there limits who gets in. The API key keeps working for API clients.
+    auth:
+      oidc:
+        issuer: https://pocket-id.${SECRET_DOMAIN}
+        clientId:
+          existingSecret: recyclarr-oidc-credentials
+        clientSecret:
+          existingSecret: recyclarr-oidc-credentials
+        redirectUrl: https://recyclarr.${SECRET_DOMAIN}/api/v1/auth/oidc/callback
     # The chart renders this into a configmap and rolls the pod when it changes.
     configs:
       files:
@@ -263,6 +273,14 @@ spec:
         value: ${RADARR_API_KEY}
       - name: SONARR_API_KEY
         value: ${SONARR_API_KEY}
+    # Exposes the 9.1.0 web UI, which works only at the root of its host.
+    httpRoute:
+      enabled: true
+      hostnames:
+        - "recyclarr.${SECRET_DOMAIN}"
+      parentRefs:
+        - name: envoy-internal
+          namespace: network
     serviceMonitor:
       enabled: true
       # State changes about once a day.

@@ -1,0 +1,17 @@
+---
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDOIDCClient
+metadata:
+  name: recyclarr
+spec:
+  launchUrl: https://recyclarr.${SECRET_DOMAIN}
+  callbackUrls:
+    - https://recyclarr.${SECRET_DOMAIN}/api/v1/auth/oidc/callback
+  skipConsent: true
+  allowedUserGroups:
+    - groupName: admins
+  # The chart's default key names.
+  secret:
+    keys:
+      clientID: client-id
+      clientSecret: client-secret

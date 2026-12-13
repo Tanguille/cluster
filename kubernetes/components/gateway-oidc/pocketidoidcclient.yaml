@@ -1,0 +1,22 @@
+---
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDOIDCClient
+metadata:
+  name: ${APP}
+spec:
+  launchUrl: https://${HOST:=${APP}}.${SECRET_DOMAIN}
+  callbackUrls:
+    - https://${HOST:=${APP}}.${SECRET_DOMAIN}/oauth2/callback
+  # Envoy's logout sends the host root as post_logout_redirect_uri; Pocket ID only honours registered ones.
+  logoutCallbackUrls:
+    - https://${HOST:=${APP}}.${SECRET_DOMAIN}/
+  # Envoy's OAuth2 filter always sends an S256 challenge.
+  pkceEnabled: true
+  skipConsent: true
+  allowedUserGroups:
+    - groupName: admins
+  # Envoy's SecurityPolicy reads these two key names.
+  secret:
+    keys:
+      clientID: client-id
+      clientSecret: client-secret
