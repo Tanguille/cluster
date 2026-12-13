@@ -15,7 +15,6 @@ spec:
   provider:
     type: Kubernetes
     kubernetes:
-      # Only stops new allocations; existing nodePorts must be patched out once by hand.
       envoyService:
         allocateLoadBalancerNodePorts: false
       envoyDaemonSet:
