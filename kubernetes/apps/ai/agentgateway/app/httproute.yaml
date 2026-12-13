@@ -62,3 +62,16 @@ spec:
       backendRefs:
         - name: agentgateway
           port: 15000
+    # The login's callback and logout must match a rule for Envoy's OAuth2 filter to see them; it answers both itself.
+    - matches:
+        - path:
+            type: Exact
+            value: /oauth2/callback
+          method: GET
+        - path:
+            type: Exact
+            value: /oauth2/logout
+          method: GET
+      backendRefs:
+        - name: agentgateway
+          port: 15000
