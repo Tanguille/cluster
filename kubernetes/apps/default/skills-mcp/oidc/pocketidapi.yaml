@@ -1,0 +1,19 @@
+---
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDAPI
+metadata:
+  name: skills
+spec:
+  # The audience skills-mcp accepts: the absolute URL of its MCP endpoint.
+  # Immutable once created.
+  resource: https://skills.${SECRET_DOMAIN}/mcp
+  permissions:
+    - key: skills:read
+      name: Read skills
+      description: Read skills and their content over MCP and the API.
+    - key: skills:write
+      name: Write skills
+      description: Create and update skills.
+    - key: skills:admin
+      name: Administer skills
+      description: Manage API keys and revoke sessions.
