@@ -15,14 +15,7 @@ spec:
   provider:
     type: Kubernetes
     kubernetes:
-      # Nothing relies on NodePorts for the LB services; stop allocating them.
-      # NOTE: the flag only stops NEW allocations — the nodePorts the 4 services already
-      # hold persist (the apiserver does not release them and Envoy Gateway's SSA does not
-      # prune them). Remove them once after this syncs:
-      #   kubectl -n network patch svc <svc> --type=json -p '[{"op":"remove","path":"/spec/ports/<i>/nodePort"}]'
-      # for each allocated port on envoy-external, envoy-external-probe, envoy-internal and
-      # envoy-internal-tls (or delete the services and let EG recreate them). Precedent:
-      # onedr0p/home-ops#12169.
+      # Only stops new allocations; existing nodePorts must be patched out once by hand.
       envoyService:
         allocateLoadBalancerNodePorts: false
       envoyDaemonSet:
