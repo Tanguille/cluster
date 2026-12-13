@@ -46,11 +46,13 @@ spec:
               # One wider than the recall limit of 3. codingagent_v1 on the 2070 (2026-11-20): pool 3/4/6/8 give R@1 65.1/65.7/65.1/65.1%
               # and R@3 86.1/88.0/88.0/88.0%; pool 12 and 24 gave no more (86.1% unranked).
               MEMINI_RERANK_POOL: "4"
-              # Hermes abandons a recall at 8s (_EXTERNAL_PREFETCH_TIMEOUT_S); the 2s default recall embed plus 2s here leaves room for the
+              # The Hermes provider caps its automatic recall at 6s; the 2s default recall embed plus 2s here leaves room for the
               # fused-order fallback. No MIN_SCORE gate: it dropped on-topic keyword-query results (logits -3..0).
               MEMINI_RERANK_TIMEOUT: "2s"
               # /rerank payload cap (512-char query + docs): 26000 keeps a limit-10 MCP recall of 2048-char docs in one call; the 6000 default fits 2.
               MEMINI_RERANK_MAX_BATCH_CHARS: "26000"
+              # Plain-text MCP read results instead of a second JSON copy; the vMCP hands that text block to the model.
+              MEMINI_MCP_COMPACT_TEXT: "true"
             probes:
               # Startup re-embed (MEMINI_REEMBED_ON_MODEL_CHANGE) blocks the listener; without this the 45s liveness window kills it mid-run.
               startup:
