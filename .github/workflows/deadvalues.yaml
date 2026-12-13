@@ -47,11 +47,11 @@ jobs:
           restore-keys: deadvalues-
 
       - name: Dead values
-        uses: guarnz/deadvalues@feac43f3d0c03046cc84c26cbac79c697ce841bf # v0.2.0-rc.1
+        uses: guarnz/deadvalues@bf976a16c96760c62ac6339a8a985231006777d9 # v0.2.0-rc.2
         with:
-          # A SHA-pinned action installs the latest release unless told otherwise; pin the binary to the same tag.
+          # Pin the binary to the same tag as the action.
           # renovate: datasource=github-releases depName=guarnz/deadvalues
-          version: v0.2.0-rc.1
+          version: v0.2.0-rc.2
           path: kubernetes/apps
           # Scan configured versions; migrations can remove values required by the old chart.
           mode: scan
