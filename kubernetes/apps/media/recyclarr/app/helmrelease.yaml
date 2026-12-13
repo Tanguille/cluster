@@ -87,7 +87,7 @@ spec:
                 # With do_not_prefer, repacks only upgrade through these scores (guide defaults 5/6/7).
                 - trash_ids:
                     - e7718d7a3ce595f289bfee26adc178f5 # Repack/Proper
-                    - ae43b294509409a6a13919dedd4764c4 # Repack2
+                    - ae43b294509403a6a13919dedd4764c4 # Repack2
                     - 5caaaa1c08c1742aa4342d8c4cc463f2 # Repack3
                   assign_scores_to:
                     - name: 3D
@@ -263,6 +263,14 @@ spec:
         value: ${RADARR_API_KEY}
       - name: SONARR_API_KEY
         value: ${SONARR_API_KEY}
+    # Exposes the 9.1.0 web UI, which works only at the root of its host.
+    httpRoute:
+      enabled: true
+      hostnames:
+        - "recyclarr.${SECRET_DOMAIN}"
+      parentRefs:
+        - name: envoy-internal
+          namespace: network
     serviceMonitor:
       enabled: true
       # State changes about once a day.
