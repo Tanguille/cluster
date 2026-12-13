@@ -3,7 +3,7 @@
 Bitmagnet is a DHT crawler; Prowlarr queries its Torznab API at
 `bitmagnet:3333/torznab`. The database `bitmagnet` lives on the shared CNPG
 cluster `postgres16`, reached through `pgbouncer-session`. The UI is on
-`envoy-internal` only and unauthenticated.
+`envoy-internal` only, behind the Pocket ID gateway login (`bitmagnet-oidc`).
 
 ## Operator notes
 
