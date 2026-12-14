@@ -31,6 +31,9 @@ spec:
           # v3 default, pinned: an open signup lets anyone on the internet create an account.
           userManagement:
             allowUserSignups: disabled
+            # Karakeep and Mealie link accounts by the email claim: users must not set their own email.
+            # Admins still edit users; passkeys stay self-service.
+            allowOwnAccountEdit: false
           encryptionKey:
             valueFrom:
               secretKeyRef:
