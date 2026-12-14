@@ -49,9 +49,14 @@ spec:
               ORBIT_SMTP_FROM: orbit@${SECRET_DOMAIN}
               # Renovate tracks releases.
               ORBIT_UPDATE_CHECK: "false"
+              # Pocket ID next to the password login. The first link needs a verified email and the Orbit password;
+              # ORBIT_OIDC_PROVISION stays unset (off), so a login never creates an account.
+              ORBIT_OIDC_DISPLAY_NAME: Pocket ID
             envFrom:
               - secretRef:
                   name: orbit-secret
+              - secretRef:
+                  name: orbit-oidc-credentials
             # The health paths are the only ones that answer plain HTTP.
             probes:
               liveness:
