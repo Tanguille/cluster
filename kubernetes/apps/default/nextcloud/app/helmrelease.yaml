@@ -249,7 +249,7 @@ spec:
             // config.php on the PVC keeps the install-time dbhost (the primary); this file overrides it.
             // Session pooler: the pgsql adapter reads inserted ids with a separate SELECT lastval(), which transaction pooling can route to another backend.
             'dbhost' => 'pgbouncer-session.database.svc.cluster.local:5432',
-            // Plain auto only purges when the quota runs short.
+            // Purge under space pressure as plain auto does, and delete anything older than 30 days.
             'trashbin_retention_obligation' => 'auto, 30',
           );
         performance.config.php: |-
