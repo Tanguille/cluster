@@ -38,9 +38,16 @@ spec:
               # Transaction pooling is safe: psycopg2 has no prepared statements and the trigram SET runs in the search transaction.
               DB_ENGINE: postgres
               POSTGRES_SERVER: pgbouncer-rw.database.svc.cluster.local
+              # Pocket ID next to the password login. It lands on the account whose username or email matches
+              # the email claim, and refuses an unverified email; never sign up new users this way.
+              OIDC_AUTH_ENABLED: "true"
+              OIDC_PROVIDER_NAME: Pocket ID
+              OIDC_SIGNUP_ENABLED: "false"
             envFrom:
               - secretRef:
                   name: mealie-secret
+              - secretRef:
+                  name: mealie-oidc-credentials
             probes:
               liveness:
                 enabled: true

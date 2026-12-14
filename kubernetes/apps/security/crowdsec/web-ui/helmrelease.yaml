@@ -44,9 +44,14 @@ spec:
               CONFIG_INSTANCES_0_METRICS_1_URL: http://crowdsec-agent-service.security.svc.cluster.local:6060/metrics
               CONFIG_INSTANCES_0_METRICS_2_NAME: AppSec
               CONFIG_INSTANCES_0_METRICS_2_URL: http://crowdsec-appsec-service.security.svc.cluster.local:6060/metrics
+              # Pocket ID next to the password login; link it once under Settings, Profile, Single sign-on.
+              CONFIG_AUTH_OIDC_SCOPE: openid profile email groups
+              CONFIG_AUTH_OIDC_ADMIN_GROUPS_0: admins
             envFrom:
               - secretRef:
                   name: crowdsec-web-ui
+              - secretRef:
+                  name: crowdsec-web-ui-oidc-credentials
             # /api/health is static and the only path that doesn't count as user activity;
             # anything else keeps the LAPI sync on its 1m active interval instead of 10m idle.
             probes:

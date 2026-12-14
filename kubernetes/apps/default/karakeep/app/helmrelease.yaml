@@ -69,6 +69,10 @@ spec:
                     name: karakeep-secret
                     key: encryption_key
               NEXTAUTH_URL: https://karakeep.${SECRET_DOMAIN}
+              # Pocket ID next to the password login. Linking by email is safe while only the admins group
+              # can use the client; DISABLE_SIGNUPS still refuses an email with no account.
+              OAUTH_PROVIDER_NAME: Pocket ID
+              OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING: "true"
               DISABLE_NEW_RELEASE_CHECK: true
               # OpenAI-compatible endpoint (via agentgateway); must match /v1/models ids.
               OPENAI_BASE_URL: http://agentgateway.ai.svc.cluster.local:4000/v1
@@ -86,6 +90,9 @@ spec:
               EMBEDDING_ENABLE_AUTO_INDEXING: "true"
               EMBEDDING_TEXT_MODEL: embeddinggemma-2
               EMBEDDING_DIMENSIONS: "768"
+            envFrom:
+              - secretRef:
+                  name: karakeep-oidc-credentials
             probes:
               liveness:
                 enabled: true
