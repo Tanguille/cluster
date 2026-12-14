@@ -111,6 +111,5 @@ browsable there. To restore it through Kopiur, bring back `clusterrepository-nas
 (`git log -S 'mountPath: /repo'`). Then use a `Restore` naming `spec.repository` and a raw
 `source.identity`, as in [the restore guide](kopiur-restore.md).
 
-The TanguilleServer ZFS snapshot task (daily, 14 days, recursive) should hold freed blobs,
-so read kopia statistics, not dataset `used`, when checking cleanup. It had not snapshotted
-this dataset yet on 2026-11-06, so confirm it does before relying on it.
+ZFS snapshot task `11` (daily, 3 days) holds freed blobs, so read kopia statistics, not
+dataset `used`, when checking cleanup. The recursive TanguilleServer task excludes this dataset.
