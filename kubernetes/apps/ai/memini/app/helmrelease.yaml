@@ -51,8 +51,6 @@ spec:
               MEMINI_RERANK_TIMEOUT: "2s"
               # /rerank payload cap (512-char query + docs): 26000 keeps a limit-10 MCP recall of 2048-char docs in one call; the 6000 default fits 2.
               MEMINI_RERANK_MAX_BATCH_CHARS: "26000"
-              # Plain-text MCP read results instead of a second JSON copy; the vMCP hands that text block to the model.
-              MEMINI_MCP_COMPACT_TEXT: "true"
             probes:
               # Startup re-embed (MEMINI_REEMBED_ON_MODEL_CHANGE) blocks the listener; without this the 45s liveness window kills it mid-run.
               startup:
