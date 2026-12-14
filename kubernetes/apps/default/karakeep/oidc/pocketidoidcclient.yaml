@@ -7,6 +7,7 @@ spec:
   launchUrl: https://karakeep.${SECRET_DOMAIN}
   callbackUrls:
     - https://karakeep.${SECRET_DOMAIN}/api/auth/callback/custom
+  pkceEnabled: true
   skipConsent: true
   allowedUserGroups:
     - groupName: admins
