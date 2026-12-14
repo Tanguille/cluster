@@ -54,7 +54,7 @@ jobs:
           rewrite='s/kind: ExternalArtifact/kind: GitRepository/'
           grep -q 'kind: ExternalArtifact' "$file"
           sed -i "$rewrite" "$file"
-          # The base tree (HEAD^1) is read with `git archive`, which honours replace refs. Without
+          # The base tree (normally HEAD^1) is read with `git archive`, which honours replace refs. Without
           # this every app counts as changed.
           base=$(git rev-parse "HEAD^1:$file")
           git replace "$base" "$(git cat-file blob "$base" | sed "$rewrite" | git hash-object -w --stdin)"
