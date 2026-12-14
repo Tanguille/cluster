@@ -53,6 +53,9 @@ jobs:
           file=kubernetes/flux/cluster/ks.yaml
           grep -q 'kind: ExternalArtifact' "$file"
           sed -i 's/kind: ExternalArtifact/kind: GitRepository/' "$file"
+          # The base tree is read with `git archive`, which honours replace refs. Without this every
+          # app counts as changed.
+          git replace "$(git rev-parse "HEAD:$file")" "$(git hash-object -w "$file")"
 
       - name: Dead values
         uses: guarnz/deadvalues@bf976a16c96760c62ac6339a8a985231006777d9 # v0.2.0-rc.2
