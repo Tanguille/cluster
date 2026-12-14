@@ -8,18 +8,15 @@ spec:
   groups:
     - name: memini.rules
       rules:
-        # memini's own view of its dependencies: the agentgateway and LLMKube alerts miss a broken path from memini
-        # (netpol, wrong MEMINI_EMBED_DIMS). An open breaker retries every 20s, so a min over 15m means it never closed.
+        # The agentgateway and LLMKube alerts miss a broken path from memini (netpol, wrong MEMINI_EMBED_DIMS).
+        # Not the chart's prometheusRule: it fires on a single embed timeout (3 times in the week to 2026-12-14).
         - alert: MeminiRecallDependencySkipped
           expr: |-
-            min_over_time(memini_recall_breaker_state[15m]) > 0
+            memini_recall_breaker_state > 0
+          for: 15m
           annotations:
             summary: >-
-              memini has skipped its {{ $labels.dependency }} for 15m; recall is
-              {{ if eq $labels.dependency "embedder" }}keyword-only{{ else }}unreranked{{ end }}
-            description: >-
-              Check the memini log for the dependency error and the
-              {{ $labels.dependency }} backend behind it.
+              memini is skipping its {{ $labels.dependency }}; recall runs without it
           labels:
             severity: warning
 
@@ -29,10 +26,19 @@ spec:
           for: 30m
           annotations:
             summary: >-
-              {{ $value }} memini memories have been stored without vectors for 30m
+              {{ $value }} memini memories are stored without vectors
             description: >-
-              memini repairs vectorless writes within a minute of the embedder answering
-              again, so the embedder has been unreachable from memini or is rejecting its
-              requests.
+              Repair runs within a minute of the embedder recovering, so it is unreachable
+              from memini or rejecting requests.
+          labels:
+            severity: warning
+
+        - alert: MeminiMetricsAbsent
+          expr: |-
+            absent(memini_recall_breaker_state)
+          for: 15m
+          annotations:
+            summary: >-
+              memini metrics are missing, so the memini alerts cannot fire
           labels:
             severity: warning
