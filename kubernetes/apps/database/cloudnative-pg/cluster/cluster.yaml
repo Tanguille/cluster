@@ -7,7 +7,7 @@ metadata:
   annotations:
     cnpg.io/skipEmptyWalArchiveCheck: enabled
 spec:
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:1bc76135bc5d85412cac6b921aa18999a65fc95ffb5e7232b4c60046c94f52ff
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:9955fe9f9b675c4c4ac3891b96ea58a69dc7e029211c9d6a6cd1b2b68deb57c9
   instances: 3
   # An image and a parameter change in one apply is refused under switchover; split them, or use restart for a major upgrade.
   # pg_upgrade leaves extensions at their old versions and CNPG doesn't update them: afterwards run ALTER EXTENSION ... UPDATE
