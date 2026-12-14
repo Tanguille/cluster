@@ -10,9 +10,10 @@ spec:
       rules:
         # The agentgateway and LLMKube alerts miss a broken path from memini (netpol, wrong MEMINI_EMBED_DIMS).
         # Not the chart's prometheusRule: it fires on a single embed timeout (3 times in the week to 2026-12-14).
+        # Aggregated so a pod replaced mid-outage keeps the for: timer running.
         - alert: MeminiRecallDependencySkipped
           expr: |-
-            memini_recall_breaker_state > 0
+            max by (dependency) (memini_recall_breaker_state) > 0
           for: 15m
           annotations:
             summary: >-
@@ -22,7 +23,7 @@ spec:
 
         - alert: MeminiWritesWithoutVectors
           expr: |-
-            memini_embed_backfill_pending > 0
+            max(memini_embed_backfill_pending) > 0
           for: 30m
           annotations:
             summary: >-
