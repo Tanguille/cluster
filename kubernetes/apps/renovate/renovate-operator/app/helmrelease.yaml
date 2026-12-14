@@ -43,7 +43,7 @@ spec:
         memory: 64Mi
       limits:
         memory: 128Mi
-    # UI can trigger runs and has no auth; internal gateway only.
+    # UI can trigger runs and has no auth of its own: internal gateway only, behind Pocket ID.
     route:
       enabled: true
       hostnames: ["renovate.${SECRET_DOMAIN}"]

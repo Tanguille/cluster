@@ -15,3 +15,60 @@ spec:
   prune: true
   wait: true
   targetNamespace: *namespace
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vmalert-victoria-metrics-oidc
+  namespace: &namespace observability
+spec:
+  dependsOn:
+    - name: pocket-id
+      namespace: security
+  interval: 1h
+  path: ./kubernetes/components/gateway-oidc
+  prune: true
+  targetNamespace: *namespace
+  postBuild:
+    substitute:
+      APP: vmalert-victoria-metrics
+      HOST: vmalert
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vmalertmanager-victoria-metrics-oidc
+  namespace: &namespace observability
+spec:
+  dependsOn:
+    - name: pocket-id
+      namespace: security
+  interval: 1h
+  path: ./kubernetes/components/gateway-oidc
+  prune: true
+  targetNamespace: *namespace
+  postBuild:
+    substitute:
+      APP: vmalertmanager-victoria-metrics
+      HOST: vmalertmanager
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vlsingle-victoria-metrics-oidc
+  namespace: &namespace observability
+spec:
+  dependsOn:
+    - name: pocket-id
+      namespace: security
+  interval: 1h
+  path: ./kubernetes/components/gateway-oidc
+  prune: true
+  targetNamespace: *namespace
+  postBuild:
+    substitute:
+      APP: vlsingle-victoria-metrics
+      HOST: logs

@@ -1,0 +1,44 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: memini-rules
+spec:
+  groups:
+    - name: memini.rules
+      rules:
+        # The agentgateway and LLMKube alerts miss a broken path from memini (netpol, wrong MEMINI_EMBED_DIMS).
+        # Not the chart's prometheusRule: it fires on a single embed timeout (3 times in the week to 2026-12-14).
+        # Aggregated so a pod replaced mid-outage keeps the for: timer running.
+        # Open (1) lasts 20s per failed probe, so == 1 cannot hold 15m; half-open (2) means no recall has succeeded since.
+        - alert: MeminiRecallDependencySkipped
+          expr: |-
+            max by (dependency) (memini_recall_breaker_state) > 0
+          for: 15m
+          annotations:
+            summary: >-
+              memini's {{ $labels.dependency }} breaker has not closed; recalls skip or probe it
+          labels:
+            severity: warning
+
+        # On Postgres the repair queue replaces the backfill loop, so memini_embed_backfill_pending never moves.
+        - alert: MeminiRepairBacklog
+          expr: |-
+            max by (state) (memini_repair_oldest_age_seconds{state=~"pending|failed"}) > 1800
+          for: 15m
+          annotations:
+            summary: >-
+              memini has had {{ $labels.state }} vector repairs for over 30m
+          labels:
+            severity: warning
+
+        - alert: MeminiMetricsAbsent
+          expr: |-
+            absent(memini_recall_breaker_state) or absent(memini_repair_oldest_age_seconds)
+          for: 15m
+          annotations:
+            summary: >-
+              memini metrics are missing, so the memini alerts cannot fire
+          labels:
+            severity: warning
