@@ -1,0 +1,38 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: memini-rules
+spec:
+  groups:
+    - name: memini.rules
+      rules:
+        # memini's own view of its dependencies: the agentgateway and LLMKube alerts miss a broken path from memini
+        # (netpol, wrong MEMINI_EMBED_DIMS). An open breaker retries every 20s, so a min over 15m means it never closed.
+        - alert: MeminiRecallDependencySkipped
+          expr: |-
+            min_over_time(memini_recall_breaker_state[15m]) > 0
+          annotations:
+            summary: >-
+              memini has skipped its {{ $labels.dependency }} for 15m; recall is
+              {{ if eq $labels.dependency "embedder" }}keyword-only{{ else }}unreranked{{ end }}
+            description: >-
+              Check the memini log for the dependency error and the
+              {{ $labels.dependency }} backend behind it.
+          labels:
+            severity: warning
+
+        - alert: MeminiWritesWithoutVectors
+          expr: |-
+            memini_embed_backfill_pending > 0
+          for: 30m
+          annotations:
+            summary: >-
+              {{ $value }} memini memories have been stored without vectors for 30m
+            description: >-
+              memini repairs vectorless writes within a minute of the embedder answering
+              again, so the embedder has been unreachable from memini or is rejecting its
+              requests.
+          labels:
+            severity: warning
