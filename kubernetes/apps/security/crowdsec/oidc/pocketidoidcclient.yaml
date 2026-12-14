@@ -7,6 +7,7 @@ spec:
   launchUrl: https://crowdsec.${SECRET_DOMAIN}
   callbackUrls:
     - https://crowdsec.${SECRET_DOMAIN}/api/auth/oidc/callback
+  pkceEnabled: true
   skipConsent: true
   allowedUserGroups:
     - groupName: admins
