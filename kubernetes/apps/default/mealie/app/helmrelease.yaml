@@ -39,7 +39,8 @@ spec:
               DB_ENGINE: postgres
               POSTGRES_SERVER: pgbouncer-rw.database.svc.cluster.local
               # Pocket ID next to the password login. It lands on the account whose username or email matches
-              # the email claim, and refuses an unverified email; never sign up new users this way.
+              # the verified email claim, so Pocket ID users must not be able to set their own email.
+              # Never sign up new users this way.
               OIDC_AUTH_ENABLED: "true"
               OIDC_PROVIDER_NAME: Pocket ID
               OIDC_SIGNUP_ENABLED: "false"

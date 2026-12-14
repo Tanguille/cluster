@@ -45,6 +45,7 @@ spec:
               CONFIG_INSTANCES_0_METRICS_2_NAME: AppSec
               CONFIG_INSTANCES_0_METRICS_2_URL: http://crowdsec-appsec-service.security.svc.cluster.local:6060/metrics
               # Pocket ID next to the password login; link it once under Settings, Profile, Single sign-on.
+              # Only admins get a role: the unmatched role defaults to deny.
               CONFIG_AUTH_OIDC_SCOPE: openid profile email groups
               CONFIG_AUTH_OIDC_ADMIN_GROUPS_0: admins
             envFrom:
