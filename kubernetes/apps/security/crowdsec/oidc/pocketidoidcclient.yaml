@@ -1,0 +1,19 @@
+---
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDOIDCClient
+metadata:
+  name: crowdsec-web-ui
+spec:
+  launchUrl: https://crowdsec.${SECRET_DOMAIN}
+  callbackUrls:
+    - https://crowdsec.${SECRET_DOMAIN}/api/auth/oidc/callback
+  pkceEnabled: true
+  skipConsent: true
+  allowedUserGroups:
+    - groupName: admins
+  # Renamed to the web UI's own variables, so its envFrom loads them.
+  secret:
+    keys:
+      clientID: CONFIG_AUTH_OIDC_CLIENT_ID
+      clientSecret: CONFIG_AUTH_OIDC_CLIENT_SECRET
+      issuerUrl: CONFIG_AUTH_OIDC_ISSUER_URL

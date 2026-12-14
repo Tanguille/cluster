@@ -10,7 +10,7 @@ spec:
     kind: OCIRepository
     spec:
       ref:
-        tag: 1.0.1
+        tag: 1.1.0
       url: oci://ghcr.io/aclerici38/charts/pocket-id-operator
   values:
     metrics:
@@ -31,6 +31,9 @@ spec:
           # v3 default, pinned: an open signup lets anyone on the internet create an account.
           userManagement:
             allowUserSignups: disabled
+            # Karakeep and Mealie link accounts by the email claim: users must not set their own email.
+            # Admins still edit users; passkeys stay self-service.
+            allowOwnAccountEdit: false
           encryptionKey:
             valueFrom:
               secretKeyRef:

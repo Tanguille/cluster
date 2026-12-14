@@ -70,14 +70,14 @@ spec:
           gethomepage.dev/group: Status
           gethomepage.dev/icon: kopia.png
           gethomepage.dev/widget.type: kopia
-          gethomepage.dev/widget.url: https://kopia.${SECRET_DOMAIN}
+          gethomepage.dev/widget.url: http://kopia.kopiur-system.svc.cluster.local
         hostnames: ["{{ .Release.Name }}.${SECRET_DOMAIN}"]
         parentRefs:
           - name: envoy-internal
             namespace: network
     networkpolicies:
       app:
-        # Ingress only from envoy-internal (the route the homepage widget also uses).
+        # Ingress only from envoy-internal and the homepage widget, which skips the route's Pocket ID login.
         policyTypes:
           - Ingress
         rules:
@@ -89,6 +89,12 @@ spec:
                   podSelector:
                     matchLabels:
                       gateway.networking.k8s.io/gateway-name: envoy-internal
+                - namespaceSelector:
+                    matchLabels:
+                      kubernetes.io/metadata.name: default
+                  podSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: homepage
     configMaps:
       config:
         data:

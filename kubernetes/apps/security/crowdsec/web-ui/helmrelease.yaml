@@ -30,7 +30,7 @@ spec:
           app:
             image:
               repository: ghcr.io/theduffman85/crowdsec-web-ui
-              tag: 2026.12.5
+              tag: 2026.12.6
             env:
               CONFIG_INSTANCE_LAPI_URL: https://crowdsec-service.security.svc.cluster.local:8080
               # crowdsec-root-secret (Certificate crowdsec-ca) is the LAPI chain's CA
@@ -44,9 +44,15 @@ spec:
               CONFIG_INSTANCES_0_METRICS_1_URL: http://crowdsec-agent-service.security.svc.cluster.local:6060/metrics
               CONFIG_INSTANCES_0_METRICS_2_NAME: AppSec
               CONFIG_INSTANCES_0_METRICS_2_URL: http://crowdsec-appsec-service.security.svc.cluster.local:6060/metrics
+              # Pocket ID next to the password login; link it once under Settings, Profile, Single sign-on.
+              # Only admins get a role: the unmatched role defaults to deny.
+              CONFIG_AUTH_OIDC_SCOPE: openid profile email groups
+              CONFIG_AUTH_OIDC_ADMIN_GROUPS_0: admins
             envFrom:
               - secretRef:
                   name: crowdsec-web-ui
+              - secretRef:
+                  name: crowdsec-web-ui-oidc-credentials
             # /api/health is static and the only path that doesn't count as user activity;
             # anything else keeps the LAPI sync on its 1m active interval instead of 10m idle.
             probes:

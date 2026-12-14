@@ -121,6 +121,19 @@ occ user_oidc:provider PocketID --clientid="$(v client_id)" --clientsecret="$(v 
 
 Test in a private window while a password session stays open in another. To undo: `occ user_oidc:provider:delete PocketID`.
 
+## Forgejo: Pocket ID login
+
+Forgejo keeps auth sources in its database, so the source is added once by hand. The `forgejo-oidc` Kustomization creates the client and the `forgejo-oidc-credentials` Secret; the name `pocket-id` is part of the registered callback. Leave `--admin-group` out: with it, every login rewrites the admin flag from the groups claim. On the first Pocket ID login Forgejo asks for your existing username and password once to link the account (`ACCOUNT_LINKING=login`, the default); registration stays off, so no new account can appear. Passwords, tokens and `git` over HTTPS keep working.
+
+```bash
+v() { kubectl -n default get secret forgejo-oidc-credentials -o jsonpath="{.data.$1}" | base64 -d; }
+kubectl -n default exec deploy/forgejo -c app -- forgejo admin auth add-oauth --name pocket-id --provider openidConnect \
+  --key "$(v client_id)" --secret "$(v client_secret)" --auto-discover-url "$(v discovery_url)" \
+  --scopes openid --scopes email --scopes profile
+```
+
+To undo: Site administration, Authentication sources, `pocket-id`, Delete.
+
 ---
 
 ## Orbit: first run, MCP and GitHub

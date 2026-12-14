@@ -82,6 +82,15 @@ spec:
       config:
         headers:
           "Strict-Transport-Security": "max-age=15552000; includeSubDomains"
+        # Extra log line for requests of 1 s or more: the stock format has no timing. Loads after default.conf (zz-custom.conf),
+        # so the server block cannot use this format; a second http-level log is inherited instead.
+        custom: |
+          map $request_time $slow_request {
+            ~^0\. 0;
+            default 1;
+          }
+          log_format slow 'slow $request_time s $status "$request" "$http_user_agent"';
+          access_log /var/log/nginx/access.log slow if=$slow_request;
         serverBlockCustom: |
           client_max_body_size 10G;
           client_body_timeout 300s;
@@ -197,8 +206,9 @@ spec:
           pm = dynamic
           ; php-fpm ini: only ';' comments are valid here, '#' fails the parser
           ; 4 workers starved /status.php past the 5s probe under a thumbnail burst; ~175MB RSS/worker measured
-          ; 6 filled up on unified search (~15 parallel provider requests), clients gave up with 499s; 12 x 175MB fits the 4Gi limit
-          pm.max_children = 12
+          ; 6 filled up on unified search (~15 parallel provider requests), clients gave up with 499s
+          ; 12 filled up on a Memories video session (each transcode segment holds a worker); 20 x 175MB fits the 4Gi limit
+          pm.max_children = 20
           pm.start_servers = 4
           pm.min_spare_servers = 2
           pm.max_spare_servers = 6
@@ -423,6 +433,7 @@ spec:
         cpu: 10m
         memory: 192Mi
       limits:
-        cpu: 4
+        # 4 throttled 10-30% of periods in ffmpeg and preview bursts at under 1 core average
+        cpu: 8
         # 30d max WSS 1.22GiB, 0 OOM; imagick previews allocate outside memory_limit (preview_max_memory 1024)
         memory: 4Gi
