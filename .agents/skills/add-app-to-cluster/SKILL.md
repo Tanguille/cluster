@@ -27,7 +27,7 @@ Deploy applications using FluxCD GitOps patterns in this repository.
 
 Use [k8s-at-home-research](../k8s-at-home-research/SKILL.md) to find exemplar manifests — prefers kubesearch MCP when available. Spawn a subagent with the app name and namespace; return the best values and adaptation notes.
 
-Confirm before scaffolding: image + tag (plain upstream tag — Renovate pins digests, never invent one), port, route internal/external, persistence (→ kopiur component), secrets (→ `secret.sops.yaml`), config files (→ configMapGenerator), Flux `dependsOn`.
+Confirm before scaffolding: image + tag (plain upstream tag — Renovate pins digests, never invent one), port, route internal/external, login (Pocket ID native OIDC or gateway), persistence (→ kopiur component), secrets (→ `secret.sops.yaml`), config files (→ configMapGenerator), Flux `dependsOn`.
 
 ### 2. Create worktree
 
@@ -70,6 +70,10 @@ Scaffold YAML: [references/manifest-templates.md](references/manifest-templates.
 - Hostname: `{{ .Release.Name }}.${SECRET_DOMAIN}`
 - Internal routes: parentRef `envoy-internal` in namespace `network`
 - External routes: parentRef `envoy-external` in namespace `network` (same shape, only the parentRef name changes)
+
+### 6b. Login: Pocket ID
+
+Every app with a browser UI goes on Pocket ID by default: native OIDC if the app supports it, otherwise an entry in the gateway-oidc ResourceSet. Skip it only when non-browser clients call the hostname. How and the exceptions: [docs/pocket-id.md](../../../docs/pocket-id.md). Ask about the login in the research step.
 
 ### 7. Namespace kustomization
 
