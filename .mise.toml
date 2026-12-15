@@ -30,7 +30,9 @@ oxfmt = "0.80.0"
 "aqua:mvdan/sh" = "3.15.0"
 "aqua:hadolint/hadolint" = "2.16.1"
 "aqua:derailed/k9s" = "0.60.0"
-"npm:markdownlint-cli2" = "0.24.2"
+# Skips dependency releases younger than 3 days (a fresh fastq without provenance broke installs). Fuzzy on purpose:
+# mise ignores minimum_release_age for exact versions; mise.lock still pins the tool.
+"npm:markdownlint-cli2" = { version = "0", minimum_release_age = "3d" }
 "aqua:kubescape/kubescape" = "4.0.21"
 "github:home-operations/flate" = "v0.8.2"
 
