@@ -89,11 +89,16 @@ def dist(values: list) -> dict:
     return {"median": statistics.median(v), "p90": v[math.ceil(0.9 * len(v)) - 1]} if v else {}
 
 
-def specs() -> dict:
-    """Morgan's tests by zero-padded id, from the pinned release."""
+def morgan() -> dict:
+    """Morgan's parsed release (sessions, facts, tests) from the pinned clone."""
     sys.path.insert(0, str(ROOT))
     from harness.submission import read_release
-    return {str(s["id"]).zfill(3): s for s in read_release(ROOT)["morgan"]["tests"]}
+    return read_release(ROOT)["morgan"]
+
+
+def specs(release: dict | None = None) -> dict:
+    """Morgan's tests by zero-padded id."""
+    return {str(s["id"]).zfill(3): s for s in (release or morgan())["tests"]}
 
 
 def memory_use(messages: list) -> tuple[bool, collections.Counter]:
@@ -278,7 +283,9 @@ def main() -> None:
     summary = {
         "arms": rates({a: results[a] for a in ARMS + ["B-rerun"] if a in results}), "paired": compare(results, PAIRS),
         "noise_floor_B_vs_rerun": noise, **extra,
-        "sensitivity_exclude_interrupted": {"arms": rates(results, interrupted),
+        # Real arms only: B-both/B-either are derived from B and B-rerun, whose interruptions they inherit.
+        "sensitivity_exclude_interrupted": {"arms": rates({a: results[a] for a in ARMS + ["B-rerun"] if a in results},
+                                                          interrupted),
                                             "paired": compare(results, PAIRS, interrupted)},
         "sensitivity_interrupted_pass": {"arms": rates(as_pass), "paired": compare(as_pass, PAIRS)},
         "interrupted_regrade": checks, "judge_failures": judge_failures,

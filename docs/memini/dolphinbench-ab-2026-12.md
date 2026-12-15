@@ -251,7 +251,9 @@ same config, code and frozen ingestion. `analyze.py` reads both from those folde
 The kit is in [`dolphinbench-ab/`](dolphinbench-ab/): the harness patch against DolphinBench `81cb6f84`,
 launcher, arm configs, the profile template (`profile.yaml` and `SOUL.md`, without the plugin; its header lists
 the B and C changes), and scripts. `$BENCH` is the bench
-workspace outside this repository; it holds the run evidence. Copy the scripts to the paths below.
+workspace outside this repository; it holds the run evidence. `LLM_BASE_URL` must use a dotted DNS host: pinned Hermes
+reads the agent's key from a variable named after the host's second-level label (the patch exports it), and it
+ignores IP and single-label hosts such as `localhost`, where the agent would run without a key. Copy the scripts to the paths below.
 
 | Numbers | Command |
 |---|---|

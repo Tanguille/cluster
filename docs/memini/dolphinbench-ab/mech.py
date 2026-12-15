@@ -1,16 +1,16 @@
 """Mechanism check: recall the A-fail/B-pass facts from a scratch copy of A's frozen memini. No LLM calls."""
 import json, os, shutil, socket, subprocess, sys, time, urllib.request
 from pathlib import Path
-import yaml
 B = Path(__file__).resolve().parents[1]
 D = B / "dolphinbench"
 sys.path[:0] = [str(D), str(D / "bench")]
-from analyze import specs as release_specs
+from analyze import morgan, specs as release_specs
 from harness.adapters.hermes_memini import SERVER_ENV, TEST_ENV
 from harness.environment import load_environment
 env = load_environment(B / "env")
-specs = release_specs()
-facts = {f["id"]: f for f in yaml.safe_load((D / "registry/personas/morgan/facts.yaml").read_text())["facts"]}
+release = morgan()
+specs = release_specs(release)
+facts = release["facts"]  # parsed by the release loader, keyed by int id
 ids = json.loads((B / "results/summary.json").read_text())["paired"]["A vs B"]["only_second_ids"]
 work = B / "scratch/mech"
 shutil.rmtree(work, ignore_errors=True); work.mkdir()
