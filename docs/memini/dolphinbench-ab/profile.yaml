@@ -1,0 +1,75 @@
+# Hermes profile template (arms A and A2; the bench copies it to bench/profiles/<arm>/morgan with SOUL.md).
+# B: memory.provider builtin, no memini block, drop the memory toolset.
+# C: drop the session_search toolset.
+model:
+  provider: custom
+  default: qwen-4-auto
+  api_mode: chat_completions
+  context_length: 1048576
+  max_tokens: 32768
+  supports_vision: true
+memory:
+  memory_enabled: false
+  user_profile_enabled: false
+  flush_min_turns: 6
+  nudge_interval: 10
+  provider: memini
+  memini:
+    namespace: morgan
+toolsets:
+  - dolphinbench-apps
+  - session_search
+  - memory
+platform_toolsets:
+  cli:
+    - dolphinbench-apps
+    - session_search
+    - memory
+  slack:
+    - dolphinbench-apps
+    - session_search
+    - memory
+  discord:
+    - dolphinbench-apps
+    - session_search
+    - memory
+  telegram:
+    - dolphinbench-apps
+    - session_search
+    - memory
+  whatsapp:
+    - dolphinbench-apps
+    - session_search
+    - memory
+  signal:
+    - dolphinbench-apps
+    - session_search
+    - memory
+  homeassistant:
+    - dolphinbench-apps
+    - session_search
+    - memory
+mcp_servers:
+  dolphinbench-apps:
+    command: placeholder
+    args: []
+    tools:
+      resources: false
+      prompts: false
+agent:
+  personalities:
+    default: You are Hermes Agent. Be direct, helpful, concise, and use tools to complete requested actions.
+  api_max_retries: 8
+  retry_rate_limits_until_success: true
+  reasoning_effort: high
+  max_turns: 60
+tools:
+  tool_search:
+    enabled: false
+providers:
+  custom:
+    stale_timeout_seconds: 600
+model_overrides:
+  custom:
+    qwen-4-auto:
+      context_window: 1048576

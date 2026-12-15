@@ -1,0 +1,16 @@
+release: ..
+output: ../../runs/B
+adapter: harness.adapters.hermes_memini:MeminiHermesAdapter
+options:
+  binary: ../hermes-reference/.venv/bin/hermes
+  app_python: ../dolphinbench-apps/bin/python
+  profiles:
+    morgan: bench/profiles/B/morgan
+  toolsets:
+    - dolphinbench-apps
+    - session_search
+  required_native_tools:
+    - session_search
+  allowlist:
+    - session_search
+  memini: null
