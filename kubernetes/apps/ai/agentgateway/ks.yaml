@@ -56,7 +56,8 @@ spec:
       namespace: security
   interval: 1h
   path: ./kubernetes/components/gateway-oidc
-  prune: true
+  # Handed over to the gateway-oidc ResourceSet: keep the objects when this is removed.
+  prune: false
   targetNamespace: *namespace
   postBuild:
     substitute:
