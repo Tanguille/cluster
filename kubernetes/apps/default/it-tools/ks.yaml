@@ -10,3 +10,21 @@ spec:
   interval: 30m
   path: ./kubernetes/apps/default/it-tools/app
   prune: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: it-tools-oidc
+  namespace: &namespace default
+spec:
+  dependsOn:
+    - name: pocket-id
+      namespace: security
+  interval: 1h
+  path: ./kubernetes/components/gateway-oidc
+  prune: true
+  targetNamespace: *namespace
+  postBuild:
+    substitute:
+      APP: it-tools
