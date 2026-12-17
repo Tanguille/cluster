@@ -1,0 +1,26 @@
+release: ..
+output: ../../runs/A2
+adapter: harness.adapters.hermes_memini:MeminiHermesAdapter
+options:
+  binary: ../hermes-reference/.venv/bin/hermes
+  app_python: ../dolphinbench-apps/bin/python
+  profiles:
+    morgan: bench/profiles/A2/morgan
+  toolsets:
+    - dolphinbench-apps
+    - session_search
+    - memory
+  required_native_tools:
+    - session_search
+  allowlist:
+    - session_search
+    - memory_recall
+    - memory_briefing
+    - memory_list
+    - memory_remember
+    - memory_status
+    - memory_forget
+  memini:
+    binary: ../bin/memini
+    port: 18102
+    client_defaults_file: null
