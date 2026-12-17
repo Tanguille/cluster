@@ -9,11 +9,6 @@ spec:
   # name: the HTTPRoute (and client) name; namespace: the route's; host: the hostname prefix;
   # section (optional): gate only that named route rule.
   # No wait: a client is not Ready while Pocket ID is down, and that must not fail the set.
-  # The annotation stops a removed <app>-oidc Kustomization (deletionPolicy WaitForTermination from the
-  # cluster defaults) deleting these objects; the ResourceSet's own pruning ignores it.
-  commonMetadata:
-    annotations:
-      kustomize.toolkit.fluxcd.io/prune: disabled
   inputs:
     - name: agentgateway-ui
       namespace: ai
