@@ -1,6 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/database_v1.json
-# Not a resourceset.yaml input: Orbit refuses any database that is not builtin C.UTF-8 (code-point order, Unicode case folding), and the locale is create-time only.
+# Its Database is not rendered by resourceset.yaml: Orbit refuses one that is not builtin C.UTF-8, and the locale is create-time only.
 apiVersion: postgresql.cnpg.io/v1
 kind: Database
 metadata:
