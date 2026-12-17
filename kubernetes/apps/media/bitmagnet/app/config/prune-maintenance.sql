@@ -19,6 +19,8 @@ drop index concurrently if exists torrents_torrent_sources_created_at_idx;
 drop index concurrently if exists torrents_torrent_sources_seeders_idx;
 drop index concurrently if exists torrents_torrent_sources_leechers_idx;
 drop index concurrently if exists torrents_torrent_sources_import_id_idx;
+-- Every seeder update changes updated_at, so this one also blocks HOT updates.
+drop index concurrently if exists torrents_torrent_sources_updated_at_idx;
 drop index concurrently if exists torrent_contents_size_idx;
 drop index concurrently if exists torrent_contents_episodes_idx;
 drop index concurrently if exists torrent_contents_release_group_idx;

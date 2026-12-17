@@ -54,8 +54,8 @@ spec:
       wal_buffers: 32MB
       # Many small DBs: more aggressive autovacuum + freeze than defaults.
       autovacuum_vacuum_scale_factor: "0.02"
-      autovacuum_analyze_scale_factor: "0.01"
-      autovacuum_analyze_threshold: "25"
+      # At 0.01, ANALYZE took 2,500s in 5 days, 5% of all database CPU.
+      autovacuum_analyze_scale_factor: "0.05"
       autovacuum_vacuum_insert_scale_factor: "0.05"
       # Higher limit / lower delay than defaults to finish autovacuum sooner on NVMe.
       autovacuum_vacuum_cost_limit: "2000"

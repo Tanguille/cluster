@@ -13,7 +13,7 @@ spec:
             description: Extension {{ $labels.extname }} in database {{ $labels.datname }} differs from the image's version. Bump its pin in cloudnative-pg/databases/resourceset.yaml if it has one; otherwise run ALTER EXTENSION {{ $labels.extname }} UPDATE there.
             summary: Installed extension differs from the image's version.
           expr: |-
-            max by (namespace, job, datname, extname) (cnpg_extensions_drifted)
+            max by (namespace, job, datname, extname) (cnpg_pg_extensions_update_available) == 1
           for: 1h
           labels:
             severity: warning
