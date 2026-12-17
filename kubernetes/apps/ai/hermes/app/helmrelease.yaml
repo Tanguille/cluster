@@ -156,6 +156,21 @@ spec:
         rules:
           - backendRefs:
               - port: webapp
+      # Outside hermes-webapp-oidc: the Android app opens /api/ws from its native client, which has no
+      # gateway session, so Envoy redirected it to Pocket ID. Hermes still demands a ws-ticket here.
+      ws:
+        annotations:
+          gatus.home-operations.com/enabled: "false"
+        hostnames:
+          - "{{ .Release.Name }}.${SECRET_DOMAIN}"
+        parentRefs: *parentRefs
+        rules:
+          - matches:
+              - path:
+                  type: Exact
+                  value: /api/ws
+            backendRefs:
+              - port: webapp
 
     # Agent volumes mount into app only: google-digest holds the token and shares nothing writable with the agents.
     persistence:
