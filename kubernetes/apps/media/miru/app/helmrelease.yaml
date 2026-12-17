@@ -9,7 +9,7 @@ spec:
     kind: OCIRepository
     spec:
       ref:
-        tag: 2.6.0
+        tag: 2.7.0
       url: oci://ghcr.io/hononeko/charts/miru
   interval: 30m
   values:
@@ -23,6 +23,9 @@ spec:
       egress.home.arpa/postgres: allow
     server:
       trustProxyHeaders: true
+    integrations:
+      seerr:
+        enabled: true
     auth:
       cookieSecure: always
     httpRoute:
