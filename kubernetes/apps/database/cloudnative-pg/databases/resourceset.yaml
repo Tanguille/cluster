@@ -10,29 +10,21 @@ spec:
   inputs:
     - name: bazarr
     - name: bitmagnet
-      extensions:
-        # Must equal the cluster.yaml image's vector default_version (checked in pgvector-pin.yaml).
-        - &vector
-          name: vector
-          version: "1.0.0"
     - name: crowdsec
-      extensions:
-        - *vector
     - name: gatus
     - name: ghostfolio
-      extensions:
-        - *vector
     - name: grafana
     - name: kguardian
-      extensions:
-        - *vector
     - name: kritik
       extensions:
         # Both must exist before kritika's first start; vchord is already in shared_preload_libraries.
         - &vchord
           name: vchord
           version: "1.5.0"
-        - *vector
+        # Must equal the cluster.yaml image's vector default_version (checked in pgvector-pin.yaml).
+        - &vector
+          name: vector
+          version: "1.0.0"
     - name: mealie
       extensions:
         - name: pg_trgm

@@ -171,7 +171,7 @@ Live test on the card (12-03): two 30K-word conversations, 4.18 GiB saved in 7.0
 
 ## Outside git
 
-Clients configured on PVCs or in apps name the model themselves. The clients in git use `qwen-4-auto` since 2026-12-04 (Hermes managed config, Karakeep, kguardian, Kritika's fallback). Still on `inkling-2-mini-auto`, which keeps working but swaps Inkling onto the card: Hermes profile configs on the PVC, OpenCode, and Home Assistant's assist agent (its key may call either `-auto` name, `agentgateway/app/clients.yaml`).
+Clients configured on PVCs or in apps name the model themselves. The clients in git use `qwen-4-auto` since 2026-12-04 (Hermes managed config, Karakeep, kguardian, Kritika's fallback). `inkling-2-mini-auto` was removed on 2026-12-17; a client that still names it gets a 404. Home Assistant's key may call only `qwen-4-auto` (`agentgateway/app/clients.yaml`).
 
 ## Rollback
 
