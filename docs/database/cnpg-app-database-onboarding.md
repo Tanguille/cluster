@@ -63,8 +63,8 @@ password into the app's own Secret.
 
 ### Gotchas
 
-- **Who may connect.** Only the owner, the roles in `connect:` and the metrics exporter can; `PUBLIC` is
-  revoked. Another role gets `permission denied for database` until it is listed.
+- **Who may connect.** Only the owner, the roles in `connect:`, the metrics exporter and the nightly
+  reindex job can; `PUBLIC` is revoked. Another role gets `permission denied for database` until it is listed.
 - **Owner ALTER.** If the live database is owned by `postgres` rather than the app role, the
   `Database` CR's `owner:` triggers a one-time, idempotent `ALTER DATABASE … OWNER TO <role>` on
   first reconcile, then converges. `owner:` is required and stays as declarative state — there is

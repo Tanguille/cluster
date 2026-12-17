@@ -1,0 +1,70 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/batch/cronjob_v1.json
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-reindex
+spec:
+  # Clear of the midnight base backup and bitmagnet prune.
+  schedule: "30 3 * * *"
+  timeZone: ${TIMEZONE}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      # A kept failed Job holds KubeJobFailed until it is deleted (same as etcd-defrag).
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 26
+            runAsGroup: 26
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: psql
+              # The postgres16 cluster's image: already on every node.
+              image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:9955fe9f9b675c4c4ac3891b96ea58a69dc7e029211c9d6a6cd1b2b68deb57c9
+              command:
+                - sh
+                - -euc
+                - |
+                  dbs=$(psql -d postgres -XAtc "select datname from pg_database where not datistemplate")
+                  for db in $dbs; do
+                    echo "$db"
+                    psql -d "$db" -XqAt -v ON_ERROR_STOP=1 -f /sql/reindex.sql
+                  done
+              env:
+                - name: PGHOST
+                  value: pgbouncer-session
+                - name: PGSSLMODE
+                  value: require
+                - name: PGUSER
+                  value: maintenance
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: maintenance-password
+                      key: password
+              volumeMounts:
+                - name: sql
+                  mountPath: /sql
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+          volumes:
+            - name: sql
+              configMap:
+                name: postgres-reindex

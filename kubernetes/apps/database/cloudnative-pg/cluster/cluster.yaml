@@ -44,6 +44,8 @@ spec:
       max_parallel_workers: "4"
       min_wal_size: 2GB
       max_wal_size: 8GB
+      # Unlimited by default, so a dead replica's slot would fill the node disk; past this it catches up from the R2 archive.
+      max_slot_wal_keep_size: 20GB
       # Checkpoints here are time-driven, and each one restarts full-page images in the WAL shipped to R2.
       checkpoint_timeout: 1h
       checkpoint_warning: "60"
