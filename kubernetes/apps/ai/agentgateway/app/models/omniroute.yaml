@@ -25,7 +25,7 @@ spec:
                   path: /anthropic/v1/messages
             policies:
               # Some models think only when asked; client-set values win. high, not max: max spent kritika's whole
-              # 16384-token step cap on reasoning. No include_reasoning: any value made Logfare's DeepSeek 1017 answer 400.
+              # 16384-token step cap on reasoning.
               ai:
                 defaults:
                   - field: reasoning_effort
