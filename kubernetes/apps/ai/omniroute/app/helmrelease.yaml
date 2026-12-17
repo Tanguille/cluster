@@ -79,6 +79,22 @@ spec:
         parentRefs:
           - name: envoy-internal
             namespace: network
+        # Rule names are targeted by omniroute-oidc (ks.yaml).
+        rules:
+          - name: api
+            matches:
+              - path:
+                  type: PathPrefix
+                  value: /v1
+            backendRefs:
+              - identifier: app
+          - name: dashboard
+            matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            backendRefs:
+              - identifier: app
     persistence:
       data:
         existingClaim: omniroute
