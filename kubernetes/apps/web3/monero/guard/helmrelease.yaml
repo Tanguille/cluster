@@ -20,9 +20,6 @@ spec:
               repository: python
               tag: 3.15.3-slim-trixie@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
             command: [python3, /config/controller.py]
-            ports:
-              - name: http
-                containerPort: 8080
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -35,14 +32,14 @@ spec:
                 spec:
                   httpGet:
                     path: /healthz
-                    port: http
+                    port: &port 8080
               readiness:
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
                     path: /readyz
-                    port: http
+                    port: *port
             resources:
               requests:
                 cpu: 10m
@@ -72,7 +69,7 @@ spec:
       app:
         ports:
           http:
-            port: 8080
+            port: *port
     serviceMonitor:
       app:
         endpoints:
