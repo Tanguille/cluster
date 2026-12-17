@@ -56,8 +56,9 @@ password into the app's own Secret.
    `<app>-db` with `username`/`password` (the app's existing DB credentials), and label
    `cnpg.io/reload: "true"`. SOPS-encrypt it.
 2. Reference it in `cloudnative-pg/databases/kustomization.yaml` (`- roles/<app>.sops.yaml`).
-3. Add an `inputs` entry in `cloudnative-pg/databases/resourceset.yaml`: `name` is both the role and the
-   database, `extensions:` if the DB uses any, `connect:` for any other role that must reach it.
+3. Add an `inputs` entry in `cloudnative-pg/databases/resourceset.yaml`: `name` is the database and the Secret
+   prefix, and the role with `-` replaced by `_` (`paperless-ngx` logs in as `paperless_ngx`). Add `extensions:`
+   if the DB uses any, `connect:` for any other role that must reach it.
 
 ### Gotchas
 
