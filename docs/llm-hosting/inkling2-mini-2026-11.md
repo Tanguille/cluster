@@ -148,6 +148,20 @@ Back to `tip-only` with 32 slots if the needle gate fails or neither ratio drops
 - The claim stays 28.37 GiB.
 - Not tested: long agent sessions. BFCL went 365 to 360 of 400 in the full run and stayed at 35 of 40 in the quick one; upstream reports -4 points on it (25 prompts).
 
+### qwen-4 draft depth (2026-12-17)
+
+Radiance 2.9.0, the 1215 container, one run each with live traffic on top. BetterBench aggregate tok/s, prodshape at 8 sessions, QualityBench quick (IFEval, MMLU-Pro, HumanEval+, MBPP+, BFCL, LiveCodeBench):
+
+| | depth 7 (container) | depth 3 | load-aware depth |
+| --- | --- | --- | --- |
+| BetterBench 1 / 8 / 16 | 203 / 557 / 701 | 202 / 614 / 748 | 196 / 667 / 798 |
+| prodshape tok/s (TTFT p50) | 343 (1.25 s) | 366 (1.01 s) | 319 (1.25 s) |
+| QualityBench quick | 46/81/17/30/36/13 | 48/80/17/28/36/12 | 45/80/17/30/36/11 |
+
+- Needles 3/3. The 1215 card recommends 3 for 2x R9700.
+- Load-aware depth (`draft-depth-load`, needs `spechub` in `server.kernels`) wins on BetterBench's short prompts and loses on prodshape's long ones.
+- `RADIANCE_HC_WRITE_READ=0` on top of depth 3: no gain at 8 or 16 sessions (594 / 755, prodshape 358).
+
 ### qwen-3.8 against Inkling (2026-11-27, same build, same card)
 
 BetterBench 20 passes a category; QualityBench quick, thinking on at effort medium, on the same items (Inkling's run on `attnrel-495db507`).
