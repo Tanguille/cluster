@@ -12,3 +12,16 @@ spec:
         tag: 34.0.0
       url: oci://ghcr.io/prometheus-community/charts/prometheus-operator-crds
   interval: 1h
+  values:
+    # Kept: the kinds VictoriaMetrics reads (PrometheusRule, ServiceMonitor, PodMonitor, Probe, ScrapeConfig).
+    crds:
+      alertmanagerconfigs:
+        enabled: false
+      alertmanagers:
+        enabled: false
+      prometheusagents:
+        enabled: false
+      prometheuses:
+        enabled: false
+      thanosrulers:
+        enabled: false
