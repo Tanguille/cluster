@@ -19,3 +19,18 @@ spec:
       APP: *app
       PVC_CAPACITY: 1Gi
       KOPIUR_PUID: "65534"
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gateway-oidc
+  namespace: &namespace security
+spec:
+  # Separate from the apps: a Pocket ID outage only takes the logins down, never an app or its dependents.
+  dependsOn:
+    - name: pocket-id
+  interval: 1h
+  path: ./kubernetes/apps/security/pocket-id/gateway-oidc
+  prune: true
+  targetNamespace: *namespace
