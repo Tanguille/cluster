@@ -10,4 +10,6 @@ Pocket ID (`security/pocket-id`, public at `pocket-id.${SECRET_DOMAIN}`, `/api/a
 
 One login per host: an app behind the gateway login has its own login switched off (`none`, `External` or anonymous), so its namespace's ingress allowlist decides which pods reach it without a login, and it never also gets native OIDC. Repair-critical UIs (Rook) and apps whose own login guards secrets from in-cluster pods (omniroute, unpackerr) keep theirs.
 
+The LAN is trusted: the `mcp` host and Grafana (anonymous viewer) have no login, so any LAN device can call the MCP tools and read metrics and cluster logs through them.
+
 A gated app's Homepage widget must use the in-cluster Service URL; add a NetworkPolicy peer for Homepage when the app only admits envoy.
