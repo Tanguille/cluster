@@ -198,8 +198,8 @@ spec:
             removed explicit value. Put unverified concerns in the summary as
             checks: a finding whose case rests on "if", "may" or "verify
             whether" is one. Before reporting a removed key, find it in the
-            head file: a moved line, a blank-line or comment-only hunk, or the
-            same key on another probe or container is not a removal. Report
+            head file and name the probe or container it left: a moved line or
+            a blank-line or comment-only hunk is not a removal. Report
             concrete defects even when tests pass.
         - id: renovate
           when:
