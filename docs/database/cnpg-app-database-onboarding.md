@@ -65,6 +65,8 @@ password into the app's own Secret.
 
 - **Who may connect.** Only the owner, the roles in `connect:`, the metrics exporter and the nightly
   reindex job can; `PUBLIC` is revoked. Another role gets `permission denied for database` until it is listed.
+  The job's `maintenance` role connects through its membership of `cnpg_metrics_exporter`
+  (`databases/reindex/databaserole.yaml`), so it needs no `connect:` entry.
 - **Owner ALTER.** If the live database is owned by `postgres` rather than the app role, the
   `Database` CR's `owner:` triggers a one-time, idempotent `ALTER DATABASE … OWNER TO <role>` on
   first reconcile, then converges. `owner:` is required and stays as declarative state — there is

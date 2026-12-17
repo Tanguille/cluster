@@ -33,11 +33,15 @@ spec:
                 - sh
                 - -euc
                 - |
-                  dbs=$(psql -d postgres -XAtc "select datname from pg_database where not datistemplate")
+                  dbs=$(psql -d postgres -XAtc "select datname from pg_database
+                    where not datistemplate and datallowconn and has_database_privilege(datname, 'connect') order by 1")
+                  # One failing database must not stop the rest; the job still fails and names it.
+                  failed=""
                   for db in $dbs; do
                     echo "$db"
-                    psql -d "$db" -Xq -v ON_ERROR_STOP=1 -f /sql/reindex.sql
+                    psql -d "$db" -Xq -v ON_ERROR_STOP=1 -f /sql/reindex.sql || failed="$failed $db"
                   done
+                  [ -z "$failed" ] || { echo "reindex failed in:$failed"; exit 1; }
               env:
                 - name: PGHOST
                   value: pgbouncer-session

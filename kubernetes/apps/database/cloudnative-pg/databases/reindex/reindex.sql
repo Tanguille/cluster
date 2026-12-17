@@ -19,9 +19,13 @@ where i.relnamespace::regnamespace::text !~ '^pg_'
   and pg_relation_size(i.oid) > greatest(8 * 1024 * 1024, 3 * i.reltuples * (k.width + 16) / 0.9)
 \gexec
 
--- A failed concurrent rebuild leaves an invalid copy that still takes writes; only the table's owner can drop it.
+-- A failed concurrent build leaves an invalid copy that still takes writes; only the table's owner can drop it.
+-- Builds still running are invalid too, so skip those.
 do $$
-declare bad text := (select string_agg(indexrelid::regclass::text, ', ') from pg_index where not indisvalid);
+declare bad text := (
+  select string_agg(indexrelid::regclass::text, ', ') from pg_index
+  where not indisvalid and indexrelid not in (select index_relid from pg_stat_progress_create_index)
+);
 begin
   if bad is not null then raise exception 'invalid indexes in %: %', current_database(), bad; end if;
 end $$;
