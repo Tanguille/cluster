@@ -5,7 +5,8 @@ kind: CiliumNetworkPolicy
 metadata:
   name: postgres-workbench-backend-egress
 spec:
-  # Only the stdio workload: it holds a read-all role, so it may reach Postgres and DNS and nothing else.
+  # Only the stdio workload: it holds a read-all role. An egress section turns on Cilium's
+  # egress default-deny for the selected pod, so it reaches pgbouncer-session and DNS only.
   endpointSelector:
     matchLabels:
       toolhive-basename: postgres-workbench
@@ -13,8 +14,7 @@ spec:
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: database
-            cnpg.io/cluster: postgres16
-            cnpg.io/podRole: instance
+            cnpg.io/poolerName: pgbouncer-session
       toPorts:
         - ports:
             - port: "5432"
