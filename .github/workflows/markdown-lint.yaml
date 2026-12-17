@@ -6,23 +6,11 @@ on:
   push:
     branches: ["main"]
     paths:
-      [
-        "**/*.md",
-        ".markdownlint.json",
-        ".github/workflows/markdown-lint.yaml",
-        ".mise.toml",
-        "mise.lock"
-      ]
+      ["**/*.md", ".markdownlint.json", ".github/workflows/markdown-lint.yaml"]
   pull_request:
     branches: ["main"]
     paths:
-      [
-        "**/*.md",
-        ".markdownlint.json",
-        ".github/workflows/markdown-lint.yaml",
-        ".mise.toml",
-        "mise.lock"
-      ]
+      ["**/*.md", ".markdownlint.json", ".github/workflows/markdown-lint.yaml"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
@@ -41,11 +29,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-        with:
-          # Save from main only; PR-scoped copies crowd the Actions cache quota.
-          cache_save: ${{ github.event_name == 'push' }}
-          install_args: npm:markdownlint-cli2
-
+      # Ships its own dependencies; installing the linter through mise resolves them fresh on every run.
       - name: Lint
-        run: markdownlint-cli2 '**/*.md'
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+        with:
+          globs: "**/*.md"
