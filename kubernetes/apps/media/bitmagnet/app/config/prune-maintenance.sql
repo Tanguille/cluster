@@ -40,4 +40,7 @@ drop index concurrently if exists content_popularity_idx;
 \echo 'bitmagnet schema is not version 20: index drops skipped, re-check prune-maintenance.sql'
 \endif
 
+-- A failed concurrent rebuild leaves an invalid copy that still takes writes; only the owner can drop it.
+select format('drop index concurrently %s', indexrelid::regclass) from pg_index
+where indrelid = 'torrent_files'::regclass and not indisvalid \gexec
 \set ON_ERROR_STOP on

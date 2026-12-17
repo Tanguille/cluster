@@ -20,11 +20,11 @@ where i.relnamespace::regnamespace::text !~ '^pg_'
 \gexec
 
 -- A failed concurrent build leaves an invalid copy that still takes writes; only the table's owner can drop it.
--- Builds still running are invalid too, so skip those.
+-- A running build leaves invalid indexes on its table until it ends, so skip tables with one in progress.
 do $$
 declare bad text := (
   select string_agg(indexrelid::regclass::text, ', ') from pg_index
-  where not indisvalid and indexrelid not in (select index_relid from pg_stat_progress_create_index)
+  where not indisvalid and indrelid not in (select relid from pg_stat_progress_create_index)
 );
 begin
   if bad is not null then raise exception 'invalid indexes in %: %', current_database(), bad; end if;
