@@ -5,6 +5,9 @@ apiVersion: pocketid.internal/v1alpha1
 kind: PocketIDOIDCClient
 metadata:
   name: nextcloud
+  annotations:
+    # Keeps the client and its credentials when it moves to another Kustomization.
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   # Pocket ID's My apps lists a client before its first login only when it has a launch URL.
   launchUrl: https://nextcloud.${SECRET_DOMAIN}

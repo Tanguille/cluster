@@ -3,6 +3,9 @@ apiVersion: pocketid.internal/v1alpha1
 kind: PocketIDOIDCClient
 metadata:
   name: mealie
+  annotations:
+    # Keeps the client and its credentials when it moves to another Kustomization.
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   launchUrl: https://mealie.${SECRET_DOMAIN}
   callbackUrls:
