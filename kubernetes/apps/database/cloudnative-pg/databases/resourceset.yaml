@@ -54,6 +54,10 @@ spec:
     # Role only: its Database needs its own locale (orbit.yaml).
     - name: orbit
       database: disabled
+    # Role only: the postgres-workbench MCP reads statistics from the postgres database.
+    - name: postgres-workbench
+      database: disabled
+      inRoles: [pg_monitor, pg_read_all_data]
     - name: prowlarr
     - name: radarr
     - name: sonarr
@@ -69,6 +73,7 @@ spec:
           name: postgres16
         name: << inputs.name | replace "-" "_" >>
         login: true
+        inRoles: << dig "inRoles" list inputs | toYaml | nindent 10 >>
         # Must equal the password in the app's own Secret; nothing syncs the two.
         password:
           mode: secret

@@ -27,7 +27,7 @@ Deploy applications using FluxCD GitOps patterns in this repository.
 
 Use [k8s-at-home-research](../k8s-at-home-research/SKILL.md) to find exemplar manifests — prefers kubesearch MCP when available. Spawn a subagent with the app name and namespace; return the best values and adaptation notes.
 
-Confirm before scaffolding: image + tag (plain upstream tag — Renovate pins digests, never invent one), port, route internal/external, persistence (→ kopiur component), secrets (→ `secret.sops.yaml`), config files (→ configMapGenerator), Flux `dependsOn`.
+Confirm before scaffolding: image + tag (plain upstream tag — Renovate pins digests, never invent one), port, route internal/external, login (Pocket ID native OIDC or gateway), persistence (→ kopiur component), secrets (→ `secret.sops.yaml`), config files (→ configMapGenerator), Flux `dependsOn`.
 
 ### 2. Create worktree
 
@@ -71,6 +71,10 @@ Scaffold YAML: [references/manifest-templates.md](references/manifest-templates.
 - Internal routes: parentRef `envoy-internal` in namespace `network`
 - External routes: parentRef `envoy-external` in namespace `network` (same shape, only the parentRef name changes)
 
+### 6b. Login: Pocket ID
+
+Browser-UI apps go on Pocket ID: native OIDC, else a gateway-oidc ResourceSet entry. Details and exceptions: [docs/pocket-id.md](../../../docs/pocket-id.md).
+
 ### 7. Namespace kustomization
 
 Add `./<app-name>/ks.yaml` to `kubernetes/apps/<namespace>/kustomization.yaml`. Keep alphabetical order if the file uses it; otherwise append near related apps.
@@ -88,6 +92,6 @@ Or run the full local PR check: `bash .agents/skills/pr-review/scripts/validate-
 ### 9. PR (ask before push)
 
 Show the user the created files and get confirmation before committing. Stage the new app
-directory and the namespace `kustomization.yaml` by path, commit as
+directory, the namespace `kustomization.yaml` and, for a gateway login, `kubernetes/apps/security/pocket-id/gateway-oidc/resourceset.yaml` by path, commit as
 `feat(<namespace>): add <app-name>`, then push and open the PR per the
 [atomic finish rule](../handoff/SKILL.md#the-atomic-finish-rule).
