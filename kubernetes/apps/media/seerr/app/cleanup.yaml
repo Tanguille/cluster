@@ -37,8 +37,8 @@ spec:
               SEERR_API_KEY: ${SEERR_API_KEY}
               # Requests still pending approval after this many days are deleted.
               MAX_AGE_DAYS: "182"
-              # Report only; flip to "false" once a run's list looks right.
-              DRY_RUN: "true"
+              # Any other value only reports.
+              DRY_RUN: "false"
             command:
               - python3
               - -c
