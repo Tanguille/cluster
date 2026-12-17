@@ -6,7 +6,7 @@ model:
   base_url: http://agentgateway.ai.svc.cluster.local:4000/v1
   # qwen-4's max-model-len (radiance fleet config); compaction fires at the default 0.5 of it. Sessions past ~100K
   # share qwen-4's 1.14M KV pool, so a few long ones push others' cache to the host tier.
-  context_length: 1048576
+  context_length: &window 1048576
   # Thinking plus answer. Qwen4's card allows far more for agentic work; 32K leaves high effort room to finish
   # without letting a thinking loop hold a slot for long.
   max_tokens: 32768
@@ -15,7 +15,7 @@ model:
 model_overrides:
   custom:
     qwen-4-auto:
-      context_window: 1048576
+      context_window: *window
 providers:
   custom:
     stale_timeout_seconds: 600
@@ -46,7 +46,7 @@ auxiliary:
   compression:
     # The main model's window: compression resolves provider main, which model_overrides does not cover, so it
     # would assume 131072.
-    context_length: 1048576
+    context_length: *window
     timeout: 600
   # qwen-4 reads images itself (tested); every profile pinned inkling-2-mini, which swapped the card to Inkling
   # for each image and back.
@@ -95,9 +95,9 @@ agent:
 
     Tanguille's standing rules:
 
-    - Never claim a fix works based only on static or config inspection. Report exactly what was
-    verified and what was not, and either run the end-to-end probe or ask for approval if verifying
-    needs a mutation or restart.
+    - Never claim a fix works, or propose a Kubernetes change, from the repo or config alone: check
+    live state. Report exactly what was verified and what was not, and either run the end-to-end probe
+    or ask for approval if verifying needs a mutation or restart.
 
     - Corroborate important claims and recommendations with several credible sources or independent
     checks when feasible; label single-source, uncertain or unverified statements.
@@ -115,11 +115,9 @@ agent:
 
     - Dependency alerts only when SEVERELY outdated; no routine "new version available" noise.
 
-    - Verify live cluster state, not the repo or config alone, before proposing Kubernetes changes.
-
     - Effort: default LOW (direct answer, minimal tooling); escalate to STANDARD (targeted tools and
     one verification) or HIGH (plan, parallel delegation, end-to-end verification) by complexity,
-    stakes and reversibility. No over-verifying trivial work, no under-verifying irreversible work.
+    stakes and reversibility.
 
     - PR boundary: after opening a PR, check CI and review before calling it done. PRs you open are
     ALWAYS draft (MCP ignores draft:true, so update {draft:true} right after). Ready and merge to main
