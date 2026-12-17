@@ -9,7 +9,6 @@ spec:
   schedule: "30 3 * * *"
   timeZone: ${TIMEZONE}
   concurrencyPolicy: Forbid
-  successfulJobsHistoryLimit: 1
   jobTemplate:
     spec:
       backoffLimit: 1
@@ -37,7 +36,7 @@ spec:
                   dbs=$(psql -d postgres -XAtc "select datname from pg_database where not datistemplate")
                   for db in $dbs; do
                     echo "$db"
-                    psql -d "$db" -XqAt -v ON_ERROR_STOP=1 -f /sql/reindex.sql
+                    psql -d "$db" -Xq -v ON_ERROR_STOP=1 -f /sql/reindex.sql
                   done
               env:
                 - name: PGHOST
