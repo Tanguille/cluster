@@ -9,6 +9,8 @@
   ],
   ignorePaths: ["**/*.sops.*", "**/resources/**"],
   "helm-values": {
+    // The flux manager already reads HelmRelease values; extracting them twice doubles each image's count towards minimumGroupSize.
+    ignorePaths: ["**/helmrelease.yaml"],
     managerFilePatterns: ["/(^|/)resourceset\\.ya?ml$/"]
   },
   dependencyDashboard: {
@@ -91,16 +93,6 @@
       datasourceTemplate: "github-tags"
     },
     {
-      description: "CNPG Database vchord version pin; moves with the extension image so ALTER EXTENSION UPDATE runs",
-      customType: "regex",
-      managerFilePatterns: ["/cloudnative-pg/databases/resourceset\\.yaml$/"],
-      matchStrings: [
-        'name: vchord\\n\\s+version: "(?<currentValue>\\d+\\.\\d+\\.\\d+)"'
-      ],
-      depNameTemplate: "ghcr.io/home-operations/vchord",
-      datasourceTemplate: "docker"
-    },
-    {
       description: "Digest-pinned oci:// references",
       customType: "regex",
       managerFilePatterns: ["/\\.ya?ml(?:\\.j2)?$/"],
@@ -112,11 +104,11 @@
   ],
   packageRules: [
     {
-      description: "Title OCI chart updates as charts instead of images",
-      matchDatasources: ["docker"],
-      matchFileNames: ["**/ocirepository.yaml"],
-      semanticCommitScope: "helm",
-      commitMessageTopic: "chart {{depName}}"
+      description: "Point the cnpg preset's vchord Database pin at the home-operations image, whose tags are bare semver; keep above the rules that match the new name",
+      matchPackageNames: ["ghcr.io/tensorchord/vchord-scratch"],
+      overrideDepName: "ghcr.io/home-operations/vchord",
+      overridePackageName: "ghcr.io/home-operations/vchord",
+      extractVersion: "^(?<version>.+)$"
     },
     {
       description: "Auto-merge patch and digest bumps once they have aged 3 days",
@@ -145,8 +137,8 @@
       automerge: true
     },
     {
-      description: "Never auto-merge kritika: pre-1.0, its chart values change between patches",
-      matchPackageNames: ["/kritika/"],
+      description: "Never auto-merge opencode, or kritika: pre-1.0, its chart values change between patches",
+      matchPackageNames: ["ghcr.io/joryirving/opencode", "/kritika/"],
       automerge: false
     },
     {
@@ -163,7 +155,6 @@
         "/external-dns/",
         "/cert-manager/",
         "/spegel/",
-        "/rook/",
         "/ceph/",
         "/openebs/",
         "/kopiur/",
@@ -171,7 +162,7 @@
         "/sig-storage/",
         "/cloudnative-pg/",
         "/postgres/",
-        "/vchord",
+        "/vchord/",
         "/dragonfly/",
         "/flux/",
         "/radiance/",
@@ -181,7 +172,7 @@
       automerge: false
     },
     {
-      description: "Never auto-merge the .rad revisions: each moves with the radiance image and its bench gates",
+      description: "Never auto-merge the radiance model revisions (.rad and control vectors): each moves with radiance.yaml and its bench gates",
       matchDatasources: ["git-refs"],
       matchFileNames: [
         "kubernetes/apps/ai/llmkube/models/inkling2-mini.yaml",
@@ -189,30 +180,29 @@
       ],
       automerge: false
     },
+    // Groups. minimumGroupSize counts pins, not packages: set it to every pin of a lockstep
+    // release, and leave it off groups whose members move independently.
     {
       matchPackageNames: ["docker.io/stilldeadcode/radiance"],
-      groupName: "radiance"
+      groupName: "radiance",
+      // 2.10.0 empties greedy replies (radiance #1339); 2.10.1 refuses qwen-4's IQR experts on gfx1201 (#1343)
+      allowedVersions: "!/^2\\.10\\.[01]$/"
     },
     {
       description: "flate Group: mise, the workflow action and .kritika.yaml must render with one version",
       groupName: "flate",
-      matchPackageNames: ["/home-operations/flate/"]
+      matchPackageNames: ["/home-operations/flate/"],
+      minimumGroupSize: 3
     },
     {
-      matchPackageNames: ["ghcr.io/joryirving/opencode"],
-      automerge: false
-    },
-    {
-      description: "Actions Runner Controller Group",
+      description: "Actions Runner Controller Group: the controller and both runner sets",
       groupName: "actions-runner-controller",
-      matchDatasources: ["docker"],
       matchPackageNames: ["/gha-runner-scale-set/"],
-      minimumGroupSize: 2
+      minimumGroupSize: 3
     },
     {
       description: "Forgejo runner k8s plugin Group",
       groupName: "forgejo-runner-k8s-plugin",
-      matchDatasources: ["docker"],
       matchPackageNames: [
         "/eleboucher/charts/forgejo-runner/",
         "/eleboucher/runner-k8s-plugin/"
@@ -220,32 +210,23 @@
       minimumGroupSize: 2
     },
     {
-      description: "Flux Operator Group",
-      groupName: "flux-operator",
-      matchPackageNames: ["/flux-operator/", "/flux-instance/"],
-      minimumGroupSize: 2
-    },
-    {
-      description: "Talos Group",
+      description: "Talos Group: talosctl and the tuppr upgrade; kubelet follows Kubernetes releases instead. semver, as semver-coerced reads an rc as the final release and never offers it",
       groupName: "talos",
-      matchPackageNames: ["/siderolabs/"],
+      matchPackageNames: ["siderolabs/talos"],
+      versioning: "semver",
       minimumGroupSize: 2
     },
     {
       description: "Rook-Ceph Group",
       groupName: "rook-ceph",
-      matchDatasources: ["docker"],
       matchPackageNames: ["/rook-ceph/"],
       minimumGroupSize: 2
     },
     {
       description: "ToolHive operator, CRDs and Grafana dashboard URL",
       groupName: "toolhive",
-      matchPackageNames: [
-        "/stacklok\\/toolhive\\/toolhive-operator/",
-        "stacklok/toolhive"
-      ],
-      minimumGroupSize: 2
+      matchPackageNames: ["/stacklok/toolhive/"],
+      minimumGroupSize: 3
     },
     {
       description: "ToolHive MCP server images group",
@@ -254,12 +235,54 @@
       matchFileNames: ["kubernetes/apps/ai/toolhive/mcp/**"]
     },
     {
-      description: "Agentgateway chart and CRDs",
-      groupName: "agentgateway",
-      matchPackageNames: ["/cr.agentgateway.dev/"]
+      description: "Flux Operator Group: both charts, the manifests artifact, two dashboard URLs and the MCP server; keep below toolhive-mcp to override it",
+      groupName: "flux-operator",
+      matchPackageNames: ["/flux-operator/", "/flux-instance/"],
+      minimumGroupSize: 6
     },
     {
-      description: "VectorChord CNPG images and Memini database version",
+      description: "Karakeep and its MCP server; keep below toolhive-mcp to override it",
+      groupName: "karakeep",
+      matchPackageNames: [
+        "ghcr.io/karakeep-app/karakeep",
+        "ghcr.io/karakeep-app/karakeep-mcp"
+      ],
+      minimumGroupSize: 2
+    },
+    {
+      description: "Memini chart and its opencode plugin",
+      groupName: "memini",
+      matchPackageNames: [
+        "/eleboucher/charts/memini/",
+        "@eleboucher/opencode-memini-v2"
+      ],
+      minimumGroupSize: 2
+    },
+    {
+      description: "KEDA chart and its Grafana dashboard URL",
+      groupName: "keda",
+      matchPackageNames: ["kedacore/keda", "/charts-mirror/keda$/"],
+      minimumGroupSize: 2
+    },
+    {
+      description: "kubectl in mise and its three container image pins",
+      groupName: "kubectl",
+      matchDepNames: ["aqua:kubernetes/kubectl", "registry.k8s.io/kubectl"],
+      minimumGroupSize: 4
+    },
+    {
+      description: "The python image under both its short and full name",
+      groupName: "python",
+      matchPackageNames: ["python", "library/python"]
+    },
+    {
+      description: "Agentgateway chart and CRDs",
+      groupName: "agentgateway",
+      matchPackageNames: ["/cr.agentgateway.dev/"],
+      minimumGroupSize: 2
+    },
+    {
+      description: "VectorChord extension image and the CNPG Database version pin",
       groupName: "vectorchord",
       matchPackageNames: ["ghcr.io/home-operations/vchord"]
     },
@@ -277,9 +300,7 @@
     {
       description: "nginx sidecar images group",
       groupName: "nginx",
-      matchDatasources: ["docker"],
-      matchPackageNames: ["nginx"],
-      minimumGroupSize: 2
+      matchPackageNames: ["nginx"]
     },
     {
       matchPackageNames: ["quay.io/ceph/ceph"],
@@ -288,7 +309,6 @@
     },
     {
       description: "Mixed-segment tags (p2pool v4.15/v4.15.1); docker versioning skips patch bumps",
-      matchDatasources: ["docker"],
       matchPackageNames: ["ghcr.io/sethforprivacy/p2pool"],
       versioning: "loose"
     },
@@ -320,9 +340,12 @@
       addLabels: ["renovate/grafana-dashboard"]
     },
     {
-      description: "deadvalues action SHA and its pinned binary version move together",
+      description: "deadvalues action SHA and its pinned binary version move together; the stock action preset drops rc tags, so both overrides are needed while it is on an rc",
+      groupName: "deadvalues",
       matchPackageNames: ["guarnz/deadvalues"],
-      groupName: "deadvalues"
+      versioning: "semver",
+      extractVersion: "^(?<version>.+)$",
+      minimumGroupSize: 2
     },
     {
       matchManagers: ["github-actions"],
