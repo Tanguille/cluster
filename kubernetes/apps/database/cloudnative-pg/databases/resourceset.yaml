@@ -6,33 +6,33 @@ metadata:
   name: cloudnative-pg-databases
 spec:
   wait: true
-  # db: only when the physical database name differs from the app name.
+  # name is the role (- becomes _), its database and the prefix of its <name>-db Secret.
   inputs:
     - name: bazarr
     - name: bitmagnet
-      extensions:
-        # Must equal the cluster.yaml image's vector default_version (checked in pgvector-pin.yaml).
-        - &vector
-          name: vector
-          version: "1.0.0"
     - name: crowdsec
-      extensions:
-        - *vector
     - name: gatus
     - name: ghostfolio
-      extensions:
-        - *vector
     - name: grafana
     - name: kguardian
-      extensions:
-        - *vector
     - name: kritik
+      connect:
+        - name: kritik_app
+        - name: kritik_runner
       extensions:
         # Both must exist before kritika's first start; vchord is already in shared_preload_libraries.
         - &vchord
           name: vchord
           version: "1.5.0"
-        - *vector
+        # Must equal the cluster.yaml image's vector default_version (checked in pgvector-pin.yaml).
+        - &vector
+          name: vector
+          version: "1.0.0"
+    # Role only. kritika needs separate owner (kritik, migrations), app (owns no table, so RLS applies) and runner roles.
+    - name: kritik-app
+      database: disabled
+    - name: kritik-runner
+      database: disabled
     - name: mealie
       extensions:
         - name: pg_trgm
@@ -43,21 +43,49 @@ spec:
         - *vector
     - name: miru
     - name: nextcloud
+    # Role only: its Database needs its own locale (orbit.yaml).
+    - name: orbit
+      database: disabled
+    # Role only: the postgres-workbench MCP reads statistics from the postgres database.
+    - name: postgres-workbench
+      database: disabled
+      inRoles: [pg_monitor, pg_read_all_data]
     - name: prowlarr
     - name: radarr
     - name: sonarr
     - name: spoolman
   resources:
     - apiVersion: postgresql.cnpg.io/v1
-      kind: Database
+      kind: DatabaseRole
       metadata:
         name: << inputs.name >>
         namespace: database
       spec:
         cluster:
           name: postgres16
-        name: << dig "db" inputs.name inputs >>
-        owner: << inputs.name >>
+        name: << inputs.name | replace "-" "_" >>
+        login: true
+        inRoles: << dig "inRoles" list inputs | toYaml | nindent 10 >>
+        # Must equal the password in the app's own Secret; nothing syncs the two.
+        password:
+          mode: secret
+          secret: << inputs.name >>-db
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Database
+      metadata:
+        name: << inputs.name >>
+        namespace: database
+        annotations:
+          # disabled leaves the object out of the render.
+          fluxcd.controlplane.io/reconcile: << dig "database" "enabled" inputs >>
+      spec:
+        cluster:
+          name: postgres16
+        name: << inputs.name >>
+        owner: << inputs.name | replace "-" "_" >>
         # Adopted live DBs; never drop on prune.
         databaseReclaimPolicy: retain
+        # Grants before the PUBLIC revoke; cnpg_metrics_exporter runs the per-database queries.
+        permissions:
+          connect: << concat (dig "connect" list inputs) (list (dict "name" "cnpg_metrics_exporter") (dict "name" "public" "type" "revoke")) | toYaml | nindent 12 >>
         extensions: << dig "extensions" list inputs | toYaml | nindent 10 >>

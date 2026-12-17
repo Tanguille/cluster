@@ -10,7 +10,7 @@ spec:
     spec:
       interval: 1h
       ref:
-        tag: 0.7.2
+        tag: 0.7.3
       url: oci://ghcr.io/home-operations/charts/konflate
   interval: 30m
   values:
@@ -29,7 +29,7 @@ spec:
       helmApiVersions: '{{ join "," .Capabilities.APIVersions }}'
       # No push endpoint yet, so this is the only refresh besides head-SHA changes seen on the PR list.
       refreshInterval: 5m
-      # 2 peaked at 1.6 GiB of heap; under 40 jobs per 3h, so serial renders cost no latency.
+      # Under 40 jobs per 3h, so serial renders cost no latency.
       maxDiffConcurrency: 1
       # GC target follows the request; automemlimit's 90% of the limit let the heap idle at ~600 MiB.
       extraEnv:

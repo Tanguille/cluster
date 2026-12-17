@@ -26,8 +26,20 @@ spec:
     integrations:
       seerr:
         enabled: true
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+      grafanaOperator:
+        enabled: true
+        allowCrossNamespaceImport: true
+        instanceSelector:
+          matchLabels:
+            grafana.internal/instance: grafana
+    # The gateway login (security/pocket-id gateway-oidc) is the only one. Like sonarr and qui, any pod in the
+    # namespaces media-ingress-allowlist admits (media, default, observability, network) reaches Miru without a login.
     auth:
-      cookieSecure: always
+      mode: none
     httpRoute:
       enabled: true
       annotations:

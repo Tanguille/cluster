@@ -13,12 +13,8 @@ spec:
       url: oci://ghcr.io/crowdsecurity/helm-charts/crowdsec
   interval: 1h
   install:
-    # The chart's values.schema.json only knows the k8s-audit webhook for `source: kubernetes`;
-    # the native pod-log kubernetes source is valid CrowdSec config the schema would reject.
-    # The chart renders additionalAcquisition verbatim, so the schema check is dead weight here.
-    # v2 API location: a top-level spec.disableSchemaValidation is a v1 field that Flux prunes.
+    # The chart schema rejects the native `source: kubernetes`; Flux reads install and upgrade separately.
     disableSchemaValidation: true
-  # The release already exists, so reconciles are upgrades, which read spec.upgrade, not spec.install.
   upgrade:
     disableSchemaValidation: true
   # Chart's CA renews with the leaves (day 60) and cert-manager >=1.18 rotates its key, so leaves

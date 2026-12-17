@@ -26,13 +26,6 @@ spec:
               tag: 2026.12.16-8394d4f5b@sha256:dd79ab04f65f3a68b5fcf5530b6fb51958b2e1e965c9e771318571e600fcd5f2
             env:
               SEARXNG_BASE_URL: https://search.${SECRET_DOMAIN}
-              DRAGONFLY_PASSWORD:
-                valueFrom:
-                  secretKeyRef:
-                    name: dragonfly-auth
-                    key: password
-              # Limiter needs valkey (Redis-compatible); same Dragonfly, own db. Env, not settings.yml, keeps the password out of the ConfigMap.
-              SEARXNG_VALKEY_URL: valkey://:$(DRAGONFLY_PASSWORD)@dragonfly.database.svc.cluster.local:6379/11
             envFrom:
               - secretRef:
                   name: searxng-secret
@@ -74,8 +67,6 @@ spec:
                 memory: 1Gi
     defaultPodOptions:
       priorityClassName: homelab-critical
-      labels:
-        egress.home.arpa/dragonfly: allow
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -112,9 +103,6 @@ spec:
         globalMounts:
           - path: /etc/searxng/settings.yml
             subPath: settings.yml
-            readOnly: true
-          - path: /etc/searxng/limiter.toml
-            subPath: limiter.toml
             readOnly: true
       tmp:
         type: emptyDir

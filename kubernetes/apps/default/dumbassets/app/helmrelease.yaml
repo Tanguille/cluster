@@ -13,8 +13,6 @@ spec:
   values:
     controllers:
       app:
-        annotations:
-          reloader.stakater.com/auto: "true"
         containers:
           main:
             image:
@@ -26,9 +24,6 @@ spec:
               BASE_URL: "https://dumbassets.${SECRET_DOMAIN}"
               CURRENCY_CODE: "EUR"
               CURRENCY_LOCALE: "nl-BE"
-            envFrom:
-              - secretRef:
-                  name: dumbassets-secret
 
             resources:
               requests:

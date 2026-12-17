@@ -13,7 +13,7 @@ spec:
             description: Extension {{ $labels.extname }} in database {{ $labels.datname }} differs from the image's version. Bump its pin in cloudnative-pg/databases/resourceset.yaml if it has one; otherwise run ALTER EXTENSION {{ $labels.extname }} UPDATE there.
             summary: Installed extension differs from the image's version.
           expr: |-
-            max by (namespace, job, datname, extname) (cnpg_extensions_drifted)
+            max by (namespace, job, datname, extname) (cnpg_pg_extensions_update_available) == 1
           for: 1h
           labels:
             severity: warning
@@ -53,15 +53,6 @@ spec:
           for: 1m
           labels:
             severity: warning
-        - alert: SlowQuery
-          annotations:
-            description: Query on pod {{ $labels.pod }} has been running for more than 30 seconds
-            summary: A query is taking longer than 30 seconds to execute
-          expr: |-
-            cnpg_backends_max_tx_duration_seconds{application_name!="barman_cloud_backup"} > 30
-          for: 1m
-          labels:
-            severity: info
         - alert: VerySlowQuery
           annotations:
             description: Query on pod {{ $labels.pod }} has been running for more than 60 seconds
@@ -90,7 +81,6 @@ spec:
           for: 15m
           labels:
             severity: critical
-        # method: plugin leaves last_available at 0, so alert on a failed attempt and on WAL archiving stalling.
         - alert: CNPGBackupFailed
           annotations:
             description: The last-failed timestamp moved within the last 2h, so a backup attempt failed. Check `kubectl get backups -n database` for the newest failed Backup, and the barman-cloud plugin logs if it recurs.

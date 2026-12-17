@@ -54,9 +54,7 @@ metadata:
   namespace: &namespace database
 spec:
   targetNamespace: *namespace
-  # App Database CRs live here, separate from the cluster Kustomization, so a DB provisioning
-  # failure can't stall cloudnative-pg-cluster (wait: true). Apps depend on this one, so a bad
-  # Database CR blocks their applies (not their running pods).
+  # Separate from the cluster Kustomization so a failing role or database can't stall it; apps depend on this one.
   path: ./kubernetes/apps/database/cloudnative-pg/databases
   dependsOn:
     - name: cloudnative-pg-cluster

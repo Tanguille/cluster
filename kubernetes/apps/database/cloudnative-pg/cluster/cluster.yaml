@@ -4,15 +4,16 @@ apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: postgres16
-  annotations:
-    cnpg.io/skipEmptyWalArchiveCheck: enabled
 spec:
   imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:9955fe9f9b675c4c4ac3891b96ea58a69dc7e029211c9d6a6cd1b2b68deb57c9
   instances: 3
   # An image and a parameter change in one apply is refused under switchover; split them, or use restart for a major upgrade.
-  # pg_upgrade leaves extensions at their old versions and CNPG doesn't update them: afterwards run ALTER EXTENSION ... UPDATE
-  # for every outdated extension in every database (ExtensionVersionDrift lists them).
+  # pg_upgrade keeps old extension versions: after a major upgrade, follow the ExtensionVersionDrift alert.
   primaryUpdateMethod: switchover
+  # Resource-only changes resize the running pods; the default recreates them with a switchover.
+  resourcesUpdateStrategy: inPlace
+  # Poolers never disconnect by themselves, so the stored pre-1.31 default only adds 180s to every shutdown.
+  smartShutdownTimeout: 0
   # Hostpath PVs pin each instance; a preempted one never returns and deadlocks drains.
   priorityClassName: homelab-critical
   storage:
@@ -21,97 +22,11 @@ spec:
   superuserSecret:
     name: cloudnative-pg-secret
   enableSuperuserAccess: true
-  # CNPG enforces the basic-auth Secret password, so the app's DATABASE_URL must match; nothing re-syncs them, so rotation is off.
-  managed:
-    roles:
-      - name: bitmagnet
-        login: true
-        passwordSecret:
-          name: bitmagnet-db
-      - name: radarr
-        login: true
-        passwordSecret:
-          name: radarr-db
-      - name: bazarr
-        login: true
-        passwordSecret:
-          name: bazarr-db
-      - name: sonarr
-        login: true
-        passwordSecret:
-          name: sonarr-db
-      - name: prowlarr
-        login: true
-        passwordSecret:
-          name: prowlarr-db
-      - name: memini
-        login: true
-        passwordSecret:
-          name: memini-db
-      - name: spoolman
-        login: true
-        passwordSecret:
-          name: spoolman-db
-      - name: gatus
-        login: true
-        passwordSecret:
-          name: gatus-db
-      - name: nextcloud
-        login: true
-        # Preserve the role's existing CREATEDB privilege; CNPG reconciles every
-        # unspecified attribute to its default (NOCREATEDB) when adopting a role.
-        createdb: true
-        passwordSecret:
-          name: nextcloud-db
-      - name: grafana
-        login: true
-        passwordSecret:
-          name: grafana-db
-      - name: crowdsec
-        login: true
-        passwordSecret:
-          name: crowdsec-db
-      - name: ghostfolio
-        login: true
-        passwordSecret:
-          name: ghostfolio-db
-      - name: kguardian
-        login: true
-        passwordSecret:
-          name: kguardian-db
-      # kritika refuses to start unless owner (migrations, not superuser), app (owns no table, so RLS
-      # applies) and runner are separate roles; names keep the old kritik prefix.
-      - name: kritik
-        login: true
-        # CREATEDB kept as an unneeded legacy grant; CNPG creates the Database CR over the superuser connection.
-        createdb: true
-        passwordSecret:
-          name: kritik-db
-      - name: kritik_app
-        login: true
-        passwordSecret:
-          name: kritik-app-db
-      - name: kritik_runner
-        login: true
-        passwordSecret:
-          name: kritik-runner-db
-      - name: mealie
-        login: true
-        passwordSecret:
-          name: mealie-db
-      - name: miru
-        login: true
-        passwordSecret:
-          name: miru-db
-      - name: orbit
-        login: true
-        passwordSecret:
-          name: orbit-db
   postgresql:
     parameters:
       # CNPG defaults to logical; nothing here uses logical replication and replica writes less WAL.
       wal_level: replica
-      # Pool ceilings are per database and user (rw 3x20, session 2x20 each), so they sum above this across ~19 databases; demand bounds it (30d peak 104 backends).
+      # Pools are per database and user, so they can sum above this; the observed 30d peak is 104 backends.
       max_connections: "150"
       # nextcloud hot set is ~3GB; at 1GB the hit ratio sat at 99.1-99.4%.
       shared_buffers: 2GB
@@ -129,7 +44,7 @@ spec:
       max_parallel_workers: "4"
       min_wal_size: 2GB
       max_wal_size: 8GB
-      # None is WAL-driven (10 days of logs); requested ones come from promotions, shutdowns and replica joins. Each checkpoint restarts full-page images in the WAL shipped to R2.
+      # Checkpoints here are time-driven, and each one restarts full-page images in the WAL shipped to R2.
       checkpoint_timeout: 1h
       checkpoint_warning: "60"
       # on would also pick zstd in this image; explicit avoids a silent fallback on a build without zstd.
@@ -139,8 +54,8 @@ spec:
       wal_buffers: 32MB
       # Many small DBs: more aggressive autovacuum + freeze than defaults.
       autovacuum_vacuum_scale_factor: "0.02"
-      autovacuum_analyze_scale_factor: "0.01"
-      autovacuum_analyze_threshold: "25"
+      # At 0.01, ANALYZE took 2,500s in 5 days, 5% of all database CPU.
+      autovacuum_analyze_scale_factor: "0.05"
       autovacuum_vacuum_insert_scale_factor: "0.05"
       # Higher limit / lower delay than defaults to finish autovacuum sooner on NVMe.
       autovacuum_vacuum_cost_limit: "2000"
@@ -158,6 +73,12 @@ spec:
       track_io_timing: "on"
       track_wal_io_timing: "on"
       # log_lock_waits (default on since 19) covers slow lock waits; not log_min_duration_statement, it ships literals into logs.
+    # A commit waits for one replica's flush, so a failover can't lose it; preferred keeps writes going when no replica is up.
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
+      failoverQuorum: true
     shared_preload_libraries:
       - "vchord.so"
     # pgvector is bundled in the image; a mounted copy would be shadowed ($system leads extension_control_path).
@@ -185,20 +106,10 @@ spec:
       - name: cnpg-custom-queries
         key: queries.yaml
   plugins:
-    - name: &plugin barman-cloud.cloudnative-pg.io
+    - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true
-      parameters: &barmanParameters
+      parameters:
         barmanObjectName: r2
         # Bump on a major upgrade or when restoring from an existing CNPG cluster (new logical server id for backups).
         serverName: postgres19
-  # Recovery from prior cluster: set previousCluster, uncomment bootstrap + externalClusters, align serverName.
-  # bootstrap:
-  #   recovery:
-  #     source: &previousCluster postgres18
-  # externalClusters:
-  #   - name: *previousCluster
-  #     plugin:
-  #       enabled: true
-  #       isWALArchiver: false
-  #       name: *plugin
-  #       parameters: *barmanParameters
+  # Recovery: bootstrap.recovery plus an externalClusters entry with the old serverName.

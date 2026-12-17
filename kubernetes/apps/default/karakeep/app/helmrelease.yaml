@@ -69,9 +69,8 @@ spec:
                     name: karakeep-secret
                     key: encryption_key
               NEXTAUTH_URL: https://karakeep.${SECRET_DOMAIN}
-              # Pocket ID next to the password login. Linking trusts any email Pocket ID sends: safe only while
-              # its client admits just the admins group and users can't edit their own email there.
-              # DISABLE_SIGNUPS still refuses an email with no account.
+              # Pocket ID next to the password login. Linking trusts its email claim: safe only with an admins-only
+              # client and pocket-id's allowOwnAccountEdit: false.
               OAUTH_PROVIDER_NAME: Pocket ID
               OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING: "true"
               DISABLE_NEW_RELEASE_CHECK: true

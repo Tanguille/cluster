@@ -47,10 +47,6 @@ spec:
             type: Exact
             value: /config_dump
           method: GET
-      backendRefs:
-        - name: agentgateway
-          port: 15000
-    - matches:
         - path:
             type: PathPrefix
             value: /api/logs
@@ -59,11 +55,7 @@ spec:
             type: Exact
             value: /api/cel
           method: POST
-      backendRefs:
-        - name: agentgateway
-          port: 15000
-    # The login's callback and logout must match a rule for Envoy's OAuth2 filter to see them; it answers both itself.
-    - matches:
+        # The login's callback and logout must match a rule for Envoy's OAuth2 filter to see them; it answers both itself.
         - path:
             type: Exact
             value: /oauth2/callback

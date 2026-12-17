@@ -6,8 +6,6 @@ metadata:
   name: node-exporter
   namespace: &namespace observability
 spec:
-  dependsOn:
-    - name: prometheus-operator-crds
   interval: 1h
   path: ./kubernetes/apps/observability/exporters/node-exporter/app
   prune: true

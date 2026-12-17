@@ -5,24 +5,6 @@ metadata:
   name: cnpg-custom-queries
 data:
   queries.yaml: |
-    extensions:
-      # One row per extension whose installed version lags the image's; pg_upgrade never updates them.
-      query: >-
-        SELECT pg_catalog.current_database() AS datname, name AS extname, 1 AS drifted FROM pg_available_extensions
-        WHERE installed_version IS NOT NULL AND installed_version <> default_version
-      target_databases: ["*"]
-      # Extension versions replicate; standbys would only repeat the primary.
-      primary: true
-      metrics:
-        - datname:
-            usage: LABEL
-            description: Database name
-        - extname:
-            usage: LABEL
-            description: Extension name
-        - drifted:
-            usage: GAUGE
-            description: 1 if the installed extension differs from the image's default version
     pg_stat_lock:
       # PostgreSQL 19+. Waits count only past deadlock_timeout; fastpath_exceeded sizes max_locks_per_transaction.
       query: >-

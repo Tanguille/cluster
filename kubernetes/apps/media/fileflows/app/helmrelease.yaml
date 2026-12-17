@@ -38,21 +38,6 @@ spec:
 
     controllers:
       fileflows:
-        initContainers:
-          init-dirs:
-            image:
-              repository: busybox
-              tag: 1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
-            command:
-              - sh
-              - -c
-              - |
-                mkdir -p /app/Data /temp
-                chown -R 0:0 /app /temp
-            securityContext:
-              runAsUser: 0
-              allowPrivilegeEscalation: false
-
         containers:
           app:
             image:
