@@ -205,9 +205,7 @@ spec:
           listen = 127.0.0.1:9000
           pm = dynamic
           ; php-fpm ini: only ';' comments are valid here, '#' fails the parser
-          ; 4 workers starved /status.php past the 5s probe under a thumbnail burst; ~175MB RSS/worker measured
-          ; 6 filled up on unified search (~15 parallel provider requests), clients gave up with 499s
-          ; 12 filled up on a Memories video session (each transcode segment holds a worker); 20 x 175MB fits the 4Gi limit
+          ; 12 filled up on a Memories video session (each transcode segment holds a worker); 20 x ~175MB RSS fits the 4Gi limit
           pm.max_children = 20
           pm.start_servers = 4
           pm.min_spare_servers = 2
@@ -275,9 +273,7 @@ spec:
             ),
             'preview_max_x' => 2048,
             'preview_max_y' => 2048,
-            'preview_max_scale_factor' => 1,
             'preview_concurrency_all' => 4,
-            'jpeg_quality' => 60,
           );
 
     deploymentAnnotations:
@@ -385,8 +381,7 @@ spec:
       enabled: true
       type: cronjob
       cronjob:
-        # Keeps a window of silent skips visible; failedJobsHistoryLimit stays at the
-        # chart default (5), an explicit value is flagged redundant by deadvalues.
+        # Keeps a window of silent skips visible.
         successfulJobsHistoryLimit: 10
         affinity:
           podAffinity:

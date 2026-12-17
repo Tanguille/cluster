@@ -139,16 +139,6 @@ spec:
               the active port of bond0 (cat /proc/net/bonding/bond0, journalctl -t br0-uplink)
           labels:
             severity: warning
-        - alert: TrueNASUplinkBackupDown
-          # Nothing else notices a dead backup port until the USB adapter hangs and there is no failover.
-          expr: |-
-            node_network_up{job="node-exporter", nodename="truenas", device="enp36s0"} == 0
-          for: 5m
-          annotations:
-            summary: >-
-              TrueNAS backup uplink enp36s0 has no link; a hang of the USB adapter now takes the host offline
-          labels:
-            severity: warning
         - alert: OPNsenseCPUTemperatureHigh
           # 30-day peak is ~42C, so 80C is a cooling fault, not load; root disk fill is NodeFilesystemAlmostOutOfSpace.
           expr: |-

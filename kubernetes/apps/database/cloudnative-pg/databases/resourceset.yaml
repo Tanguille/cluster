@@ -10,22 +10,11 @@ spec:
   inputs:
     - name: bazarr
     - name: bitmagnet
-      extensions:
-        # Must equal the cluster.yaml image's vector default_version (checked in pgvector-pin.yaml).
-        - &vector
-          name: vector
-          version: "1.0.0"
     - name: crowdsec
-      extensions:
-        - *vector
     - name: gatus
     - name: ghostfolio
-      extensions:
-        - *vector
     - name: grafana
     - name: kguardian
-      extensions:
-        - *vector
     - name: kritik
       connect:
         - name: kritik_app
@@ -35,7 +24,10 @@ spec:
         - &vchord
           name: vchord
           version: "1.5.0"
-        - *vector
+        # Must equal the cluster.yaml image's vector default_version (checked in pgvector-pin.yaml).
+        - &vector
+          name: vector
+          version: "1.0.0"
     # Role only. kritika needs separate owner (kritik, migrations), app (owns no table, so RLS applies) and runner roles.
     - name: kritik-app
       database: disabled

@@ -76,11 +76,9 @@ spec:
             summary: |-
               TrueNAS host {{ $labels.instance }} does not answer ping; control-1, Home Assistant and the NAS shares are off the network with it
         - alert: LanProbeFailed
-          # Not LB IPs (LoadBalancerIPUnreachable) or the TrueNAS ping (TrueNASHostDown); `on(service)` because the probe and self-monitor series differ in job and instance
+          # Not LB IPs (LoadBalancerIPUnreachable) or the TrueNAS ping (TrueNASHostDown)
           expr: |-
-            probe_success{service="blackbox-exporter",job!="probe/observability/loadbalancer-ips",instance!="${TRUENAS_IP}"} == 0
-            and on(service)
-            up{service="blackbox-exporter"} == 1
+            probe_success{job!="probe/observability/loadbalancer-ips",instance!="${TRUENAS_IP}"} == 0
           for: 15m
           labels:
             severity: critical

@@ -103,13 +103,6 @@ spec:
       dashboard:
         ssl: false
         prometheusEndpoint: http://vmsingle-victoria-metrics.observability.svc.cluster.local:8428
-      mgr:
-        modules:
-          # Active mgr holds 4Gi vs 189Mi on the standby; both optional modules dropped
-          - name: diskprediction_local
-            enabled: false
-          - name: insights
-            enabled: false
       network:
         provider: host
         addressRanges:

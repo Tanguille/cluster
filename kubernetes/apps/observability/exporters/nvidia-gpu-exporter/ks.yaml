@@ -9,7 +9,6 @@ spec:
   dependsOn:
     - name: gpu-operator
       namespace: gpu-operator
-    - name: prometheus-operator-crds
   interval: 1h
   path: ./kubernetes/apps/observability/exporters/nvidia-gpu-exporter/app
   prune: true

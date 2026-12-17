@@ -61,7 +61,7 @@ box has no `gh`/`GITHUB_TOKEN`, so there it is the only route.
 
 ## Flux
 
-- Flux `postBuild.substituteFrom` replaces `${...}` in rendered manifests. Escape literals with Flux/Kustomize `$$` patterns, or Flux may empty unintended matches.
+- Flux `postBuild.substituteFrom` replaces `${...}` in rendered manifests. Escape literals with Flux/Kustomize `$$` patterns, or an undefined variable fails the build.
 - The cluster-apps patch (`kubernetes/flux/cluster/ks.yaml`) gives every child Kustomization `substituteFrom` cluster-settings and cluster-secrets, so `${SECRET_DOMAIN}` resolves in all child output, `configMapGenerator` data included.
 
 ## app-template
@@ -77,7 +77,7 @@ box has no `gh`/`GITHUB_TOKEN`, so there it is the only route.
 ## CNPG
 
 - CNPG ignores `priorityClassName` in its pod diff; roll it out with the `kubectl.kubernetes.io/restartedAt` annotation on the Cluster. Flux strips a kubectl-set annotation within minutes; the suspend/annotate/resume sequence is in `docs/useful_commands.md` § PostgreSQL (CNPG).
-- CloudNativePG postgres16 and the barman-cloud plugin run in namespace `database`. The plugin Deployment is `barman-cloud-plugin-barman-cloud`; its Service is `barman-cloud`. To re-add an instance after its join job was deleted, delete its PVC and force-reconcile.
+- CloudNativePG postgres16 and the barman-cloud plugin run in namespace `database`. The plugin Deployment is `barman-cloud-plugin-barman-cloud`; its Service is `barman-cloud`.
 
 ## Operations
 

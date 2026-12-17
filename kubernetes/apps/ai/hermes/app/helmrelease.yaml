@@ -55,9 +55,9 @@ spec:
               # Profile subprocesses get their own HOME; one cache root keeps uv/HF/pnpm off the PVC.
               XDG_CACHE_HOME: /opt/data/.cache
               # Pocket ID sign-in for the webapp and the dashboard (the self_hosted dashboard-auth
-              # plugin). The gateway wall in front of these routes only proves the browser to Envoy;
-              # this is the app's own OIDC. The hermes-oidc Kustomization creates the credentials
-              # Secret and the app Kustomization dependsOn it, so the Secret exists before this rollout.
+              # plugin); no gateway login, since the mobile app calls these hosts with its own client.
+              # The hermes-oidc Kustomization creates the credentials Secret and the app Kustomization
+              # dependsOn it, so the Secret exists before this rollout.
               HERMES_DASHBOARD_OIDC_ISSUER: https://pocket-id.${SECRET_DOMAIN}
               HERMES_DASHBOARD_OIDC_CLIENT_ID:
                 valueFrom:
@@ -69,9 +69,6 @@ spec:
                   secretKeyRef:
                     name: hermes-oidc-credentials
                     key: client_secret
-            envFrom:
-              - secretRef:
-                  name: hermes-secret
             probes:
               startup:
                 enabled: true

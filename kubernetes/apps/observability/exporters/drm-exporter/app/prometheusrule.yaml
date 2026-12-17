@@ -11,13 +11,13 @@ spec:
         - alert: GpuFanStalled
           # Fan floor is 30% PWM (~1650rpm), so <1000 at >100W is a stall, not idle.
           expr: |-
-            max by (kubernetes_node) (drm_fan_speed_rpm) < 1000
+            max by (node) (drm_fan_speed_rpm) < 1000
             and
-            max by (kubernetes_node) (drm_power_watts) > 100
+            max by (node) (drm_power_watts) > 100
           for: 5m
           annotations:
             summary: >-
-              {{ $labels.kubernetes_node }} GPU fan has stalled under load —
+              {{ $labels.node }} GPU fan has stalled under load —
               card has no thermal margin without it, power off the GPU workload
           labels:
             severity: critical
