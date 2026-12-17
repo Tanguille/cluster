@@ -13,7 +13,7 @@ spec:
       url: oci://ghcr.io/prometheus-community/charts/prometheus-operator-crds
   interval: 1h
   values:
-    # VictoriaMetrics reads only the monitors, probes, scrape configs and rules.
+    # Kept: the kinds VictoriaMetrics reads (PrometheusRule, ServiceMonitor, PodMonitor, Probe, ScrapeConfig).
     crds:
       alertmanagerconfigs:
         enabled: false
