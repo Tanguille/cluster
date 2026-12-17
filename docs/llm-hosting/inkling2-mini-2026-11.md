@@ -171,9 +171,10 @@ Method: one R9700 at 210 W, live traffic on top, one run each. Each build served
 | StillDeadcode IQ4R 1215 | 202 / 614 / 748 | 366 (1.01 s) | 128/48/80/17/28/36/12 |
 | davetha Swift IQ4R | 165 / 631 / 711 | 393 (1.14 s) | 124/45/83/17/30/35/8 |
 | VND3200 Unbound v1.4 IQR-V4 (uncensored) | 212 / 626 / 798 | 401 (1.18 s) | 128/49/75/17/29/36/7 |
+| NeuralNotwerk Heretic-v2 IQ4R attn8 e4m3 (uncensored) | 216 / 348 / 423 | 376 (1.27 s) | 126/48/80/17/30/37/12 |
 
 - Swift on 2026-12-15 (depth 7, against the pre-1215 IQ4R): 618 / 748 at 8 / 16 against 600 / 758, prodshape 343 against 346, LiveCodeBench 12 against 11 of 18, and about a third of the tokens (IFEval 1,575 against 6,635 a reply, MMLU-Pro 829 against 2,205).
-- Swift and Unbound beat the base on prodshape (+7%, +10%) and lose on LiveCodeBench; Unbound also on MMLU-Pro. Finalists get the full QualityBench before any switch.
+- Swift and Unbound beat the base on prodshape (+7%, +10%) and lose on LiveCodeBench; Unbound also on MMLU-Pro. Heretic-v2 keeps the quality but loses 43% at 8 sessions on BetterBench (prodshape +3%). Finalists get the full QualityBench before any switch.
 
 KTQ (keptn's `ktq-v1` trellis format through the radiance-ktq plugins, Apache-2.0, on the stock image) on 2026-12-11, radiance 2.9.0 + r0.6.6, m401 against the IQ4R of that day (depth 7):
 
