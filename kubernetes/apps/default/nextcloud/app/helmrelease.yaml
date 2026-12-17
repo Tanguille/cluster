@@ -58,7 +58,7 @@ spec:
                     - control-1
     image:
       repository: nextcloud
-      tag: 35.0.4-fpm@sha256:7c58b50ccab5ac65a948dc2a2f5cc4319135aebe28daa09c661e0f32ed853c06
+      tag: 35.0.4-fpm@sha256:418a857f2bc7e89fc74043f34f270d4a29b3ddeed5d3e746c60843efa0a53c6c
 
     lifecycle:
       postStartCommand:
@@ -249,6 +249,8 @@ spec:
             // config.php on the PVC keeps the install-time dbhost (the primary); this file overrides it.
             // Session pooler: the pgsql adapter reads inserted ids with a separate SELECT lastval(), which transaction pooling can route to another backend.
             'dbhost' => 'pgbouncer-session.database.svc.cluster.local:5432',
+            // Purge under space pressure as plain auto does, and delete anything older than 30 days.
+            'trashbin_retention_obligation' => 'auto, 30',
           );
         performance.config.php: |-
           <?php

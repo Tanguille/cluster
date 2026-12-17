@@ -11,7 +11,7 @@ spec:
     spec:
       interval: 1h
       ref:
-        tag: v0.7.43
+        tag: v0.7.47
       url: oci://registry.erwanleboucher.dev/eleboucher/charts/memini
   values:
     controllers:
@@ -28,8 +28,8 @@ spec:
             env:
               TZ: ${TIMEZONE}
               MEMINI_BACKEND: "postgres"
-              MEMINI_EMBED_BASE_URL: "http://agentgateway.ai.svc.cluster.local:4000/v1"
-              MEMINI_EMBED_API_KEY: ${LLM_API_KEY}
+              # Direct and without a key: since 0.7.46 memini refuses to send one over plain HTTP.
+              MEMINI_EMBED_BASE_URL: "http://embeddinggemma-2.ai.svc.cluster.local:8080/v1"
               MEMINI_EMBED_MODEL: "embeddinggemma-2"
               # Native width; fixed at store creation (changing it needs export/import).
               MEMINI_EMBED_DIMS: "768"

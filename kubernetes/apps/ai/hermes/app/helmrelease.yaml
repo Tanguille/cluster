@@ -33,7 +33,7 @@ spec:
           app:
             image: &image
               repository: nousresearch/hermes-agent
-              tag: v1.0.4@sha256:d4d5a7ccb8970eb225a094b96e310c3ab72f7ce271d79e9c54e91b5e7bf2bd7b
+              tag: v1.0.6@sha256:31757ca295c4f050a47c2712bf9f2dcb5bc5d0ce3478c9709aa730d81388638b
             # The image entrypoint starts as root for s6/permission setup, then
             # drops gateway execution to the non-root hermes user.
             securityContext:
@@ -54,6 +54,21 @@ spec:
               GATEWAY_MULTIPLEX_PROFILES: "true"
               # Profile subprocesses get their own HOME; one cache root keeps uv/HF/pnpm off the PVC.
               XDG_CACHE_HOME: /opt/data/.cache
+              # Pocket ID sign-in for the webapp and the dashboard (the self_hosted dashboard-auth
+              # plugin). The gateway wall in front of these routes only proves the browser to Envoy;
+              # this is the app's own OIDC. The hermes-oidc Kustomization creates the credentials
+              # Secret and the app Kustomization dependsOn it, so the Secret exists before this rollout.
+              HERMES_DASHBOARD_OIDC_ISSUER: https://pocket-id.${SECRET_DOMAIN}
+              HERMES_DASHBOARD_OIDC_CLIENT_ID:
+                valueFrom:
+                  secretKeyRef:
+                    name: hermes-oidc-credentials
+                    key: client_id
+              HERMES_DASHBOARD_OIDC_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: hermes-oidc-credentials
+                    key: client_secret
             envFrom:
               - secretRef:
                   name: hermes-secret
@@ -140,6 +155,21 @@ spec:
         parentRefs: *parentRefs
         rules:
           - backendRefs:
+              - port: webapp
+      # Outside hermes-webapp-oidc: the Android app opens /api/ws from its native client, which has no
+      # gateway session, so Envoy redirected it to Pocket ID. Hermes still demands a ws-ticket here.
+      ws:
+        annotations:
+          gatus.home-operations.com/enabled: "false"
+        hostnames:
+          - "{{ .Release.Name }}.${SECRET_DOMAIN}"
+        parentRefs: *parentRefs
+        rules:
+          - matches:
+              - path:
+                  type: Exact
+                  value: /api/ws
+            backendRefs:
               - port: webapp
 
     # Agent volumes mount into app only: google-digest holds the token and shares nothing writable with the agents.

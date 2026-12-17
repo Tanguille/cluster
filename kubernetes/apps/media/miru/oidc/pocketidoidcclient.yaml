@@ -1,0 +1,20 @@
+---
+# Miru's own Pocket ID sign-in, next to the gateway login (client miru): without it Miru still asks for
+# its local password after Pocket ID. No launchUrl, so My apps keeps the single gateway tile.
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDOIDCClient
+metadata:
+  name: miru-sso
+spec:
+  callbackUrls:
+    - https://miru.${SECRET_DOMAIN}/api/v1/auth/oidc/callback
+  pkceEnabled: true
+  skipConsent: true
+  allowedUserGroups:
+    - groupName: admins
+  # Renamed to Miru's own variables, so its extraEnvFrom loads them.
+  secret:
+    keys:
+      issuerUrl: OIDC_ISSUER_URL
+      clientID: OIDC_CLIENT_ID
+      clientSecret: OIDC_CLIENT_SECRET

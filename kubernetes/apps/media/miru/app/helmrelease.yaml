@@ -9,7 +9,7 @@ spec:
     kind: OCIRepository
     spec:
       ref:
-        tag: 2.5.0
+        tag: 2.7.0
       url: oci://ghcr.io/hononeko/charts/miru
   interval: 30m
   values:
@@ -23,8 +23,22 @@ spec:
       egress.home.arpa/postgres: allow
     server:
       trustProxyHeaders: true
+    integrations:
+      seerr:
+        enabled: true
     auth:
       cookieSecure: always
+      # Pocket ID next to the password login. A first sign-in creates a separate SSO account; its role
+      # comes from the groups on every login, and a user in no listed group is refused.
+      oidc:
+        enabled: true
+        redirectUri: https://miru.${SECRET_DOMAIN}/api/v1/auth/oidc/callback
+        displayName: Pocket ID
+        adminGroups: admins
+    # Issuer, client id and secret, under the names Miru reads (miru-sso in ks.yaml).
+    extraEnvFrom:
+      - secretRef:
+          name: miru-sso-oidc-credentials
     httpRoute:
       enabled: true
       annotations:

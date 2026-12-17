@@ -6,6 +6,10 @@ metadata:
   name: &app hermes
   namespace: &namespace ai
 spec:
+  # The webapp's own Pocket ID sign-in reads the hermes-oidc client's credentials Secret: apply that first.
+  dependsOn:
+    - name: hermes-oidc
+      namespace: *namespace
   targetNamespace: *namespace
   interval: 30m
   path: ./kubernetes/apps/ai/hermes/app
@@ -58,3 +62,21 @@ spec:
     substitute:
       APP: hermes-app
       HOST: hermes-admin
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: hermes-oidc
+  namespace: &namespace ai
+spec:
+  dependsOn:
+    - name: pocket-id
+      namespace: security
+  interval: 1h
+  path: ./kubernetes/apps/ai/hermes/oidc
+  prune: true
+  # Ready only once the client reconciles and its credentials Secret exists: the hermes app
+  # Kustomization dependsOn this, and the Deployment reads the Secret at pod start.
+  wait: true
+  targetNamespace: *namespace
