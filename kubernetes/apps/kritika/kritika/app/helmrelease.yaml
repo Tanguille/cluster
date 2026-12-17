@@ -197,7 +197,10 @@ spec:
             rendered output. Cite evidence of changed behavior, not just a
             removed explicit value. Put unverified concerns in the summary as
             checks: a finding whose case rests on "if", "may" or "verify
-            whether" is one. Report concrete defects even when tests pass.
+            whether" is one. Before reporting a removed key, find it in the
+            head file and name the probe or container it left: a moved line or
+            a blank-line or comment-only hunk is not a removal. Report
+            concrete defects even when tests pass.
         - id: renovate
           when:
             - expr: pr.headRef.startsWith("renovate/")
@@ -382,6 +385,7 @@ spec:
           - "*.kernel.org"
           - doc.rust-lang.org
           - pypi.org
+          - files.pythonhosted.org
           # SQLite documentation, shadcn docs/assets, and Flathub metadata.
           - www.sqlite.org
           - shadcn-svelte.com
@@ -393,6 +397,8 @@ spec:
           - rustsec.org
           - fluxcd.io
           - schemas.fluxoperator.dev
+          - fluxoperator.dev
+          - cert-manager.io
           - kubernetes.io
           - www.talos.dev
           - docs.cilium.io
@@ -402,6 +408,13 @@ spec:
           - forgejo.org
           - docs.gitea.com
           - www.debian.org
+          - www.postgresql.org
+          - www.python.org
+          - docs.python.org
+          - docs.aws.amazon.com
+          - docs.searxng.org
+          - v2.tauri.app
+          - www.w3.org
           - security-tracker.debian.org
           - docs.zizmor.sh
           - docs.deepsource.com
