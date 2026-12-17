@@ -26,6 +26,16 @@ spec:
     integrations:
       seerr:
         enabled: true
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
+      grafanaOperator:
+        enabled: true
+        allowCrossNamespaceImport: true
+        instanceSelector:
+          matchLabels:
+            grafana.internal/instance: grafana
     auth:
       cookieSecure: always
       # Pocket ID next to the password login. A first sign-in creates a separate SSO account; its role
