@@ -12,6 +12,11 @@ spec:
   name: orbit
   owner: orbit
   databaseReclaimPolicy: retain
+  permissions:
+    connect:
+      - name: cnpg_metrics_exporter
+      - name: public
+        type: revoke
   template: template0
   encoding: UTF8
   localeProvider: builtin

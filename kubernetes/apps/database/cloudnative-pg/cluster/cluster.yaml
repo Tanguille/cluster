@@ -4,8 +4,6 @@ apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: postgres16
-  annotations:
-    cnpg.io/skipEmptyWalArchiveCheck: enabled
 spec:
   imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:9955fe9f9b675c4c4ac3891b96ea58a69dc7e029211c9d6a6cd1b2b68deb57c9
   instances: 3
@@ -13,6 +11,10 @@ spec:
   # pg_upgrade leaves extensions at their old versions and CNPG doesn't update them: afterwards run ALTER EXTENSION ... UPDATE
   # for every outdated extension in every database (ExtensionVersionDrift lists them).
   primaryUpdateMethod: switchover
+  # Resource-only changes resize the running pods; the default recreates them with a switchover.
+  resourcesUpdateStrategy: inPlace
+  # Poolers never disconnect by themselves, so the stored pre-1.31 default only adds 180s to every shutdown.
+  smartShutdownTimeout: 0
   # Hostpath PVs pin each instance; a preempted one never returns and deadlocks drains.
   priorityClassName: homelab-critical
   storage:
@@ -21,92 +23,6 @@ spec:
   superuserSecret:
     name: cloudnative-pg-secret
   enableSuperuserAccess: true
-  # CNPG enforces the basic-auth Secret password, so the app's DATABASE_URL must match; nothing re-syncs them, so rotation is off.
-  managed:
-    roles:
-      - name: bitmagnet
-        login: true
-        passwordSecret:
-          name: bitmagnet-db
-      - name: radarr
-        login: true
-        passwordSecret:
-          name: radarr-db
-      - name: bazarr
-        login: true
-        passwordSecret:
-          name: bazarr-db
-      - name: sonarr
-        login: true
-        passwordSecret:
-          name: sonarr-db
-      - name: prowlarr
-        login: true
-        passwordSecret:
-          name: prowlarr-db
-      - name: memini
-        login: true
-        passwordSecret:
-          name: memini-db
-      - name: spoolman
-        login: true
-        passwordSecret:
-          name: spoolman-db
-      - name: gatus
-        login: true
-        passwordSecret:
-          name: gatus-db
-      - name: nextcloud
-        login: true
-        # Preserve the role's existing CREATEDB privilege; CNPG reconciles every
-        # unspecified attribute to its default (NOCREATEDB) when adopting a role.
-        createdb: true
-        passwordSecret:
-          name: nextcloud-db
-      - name: grafana
-        login: true
-        passwordSecret:
-          name: grafana-db
-      - name: crowdsec
-        login: true
-        passwordSecret:
-          name: crowdsec-db
-      - name: ghostfolio
-        login: true
-        passwordSecret:
-          name: ghostfolio-db
-      - name: kguardian
-        login: true
-        passwordSecret:
-          name: kguardian-db
-      # kritika refuses to start unless owner (migrations, not superuser), app (owns no table, so RLS
-      # applies) and runner are separate roles; names keep the old kritik prefix.
-      - name: kritik
-        login: true
-        # CREATEDB kept as an unneeded legacy grant; CNPG creates the Database CR over the superuser connection.
-        createdb: true
-        passwordSecret:
-          name: kritik-db
-      - name: kritik_app
-        login: true
-        passwordSecret:
-          name: kritik-app-db
-      - name: kritik_runner
-        login: true
-        passwordSecret:
-          name: kritik-runner-db
-      - name: mealie
-        login: true
-        passwordSecret:
-          name: mealie-db
-      - name: miru
-        login: true
-        passwordSecret:
-          name: miru-db
-      - name: orbit
-        login: true
-        passwordSecret:
-          name: orbit-db
   postgresql:
     parameters:
       # CNPG defaults to logical; nothing here uses logical replication and replica writes less WAL.
@@ -158,6 +74,12 @@ spec:
       track_io_timing: "on"
       track_wal_io_timing: "on"
       # log_lock_waits (default on since 19) covers slow lock waits; not log_min_duration_statement, it ships literals into logs.
+    # A commit waits for one replica's flush, so a failover can't lose it; preferred keeps writes going when no replica is up.
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
+      failoverQuorum: true
     shared_preload_libraries:
       - "vchord.so"
     # pgvector is bundled in the image; a mounted copy would be shadowed ($system leads extension_control_path).
