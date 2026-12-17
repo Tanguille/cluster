@@ -109,7 +109,6 @@ spec:
         requests:
           cpu: 50m
           memory: 128Mi
-      # No networkPolicy: the rendered ingress-only policy blackholes the broker's egress to ClusterIPs on Cilium (nc to the pgbouncer/postgres VIPs times out until it is deleted).
       metrics:
         serviceMonitor:
           enabled: true

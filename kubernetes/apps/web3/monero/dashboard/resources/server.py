@@ -2,7 +2,7 @@
 """
 P2Pool Data Logger & HTTP Server
 
-This script fetches real-time mining stats from xmrig, pool, and monerod, logs
+This script fetches real-time mining stats from xmrig and p2pool, logs
 them in two rolling in-memory tiers (10s samples for 24h, 5-minute means for
 90d), serves them via HTTP endpoints, and fetches XMR prices from multiple
 sources with fallback.
@@ -14,7 +14,6 @@ import json
 import math
 import os
 import re
-import shutil
 import urllib.request
 import time
 import argparse
@@ -60,7 +59,6 @@ SERIES = ("myHash", "poolHash", "netHash", "price")
 # Headless Service: one A record per running miner, none when all are gated off
 XMRIG_MINERS_HOST = "xmrig-miners.web3.svc.cluster.local"
 XMRIG_API_PORT = 42000
-MONEROD_RPC_URL = "http://monerod.web3.svc.cluster.local:18089/json_rpc"
 
 def num(v):
     """Coerce a series value to a finite float.
@@ -88,14 +86,6 @@ log_lock = threading.Lock()
 # APIs (CoinGecko) rate-limit well below 6 req/min sustained.
 PRICE_CACHE_TTL = 300
 _price_cache = {"value": 0.0, "ts": 0.0}
-
-def monerod_get_info_request():
-    """get_info RPC request for the logger thread."""
-    return urllib.request.Request(
-        MONEROD_RPC_URL,
-        data=json.dumps({"jsonrpc": "2.0", "id": "0", "method": "get_info"}).encode(),
-        headers={"Content-Type": "application/json"}
-    )
 
 def get_xmr_price():
     """
@@ -148,7 +138,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif path == "/stats_history.json":
             self.serve_history(query)
         elif path == "/observer_config":
-            self.send_json({"wallet": WALLET_ADDRESS, "observer": OBSERVER_URL})
+            self.send_json({"wallet": WALLET_ADDRESS})
         elif path.startswith("/observer/"):
             self.proxy_observer_api()
         else:
@@ -165,24 +155,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def send_json_error(self, message, status_code):
         """Send a JSON error response."""
         self.send_json({"error": message}, status_code)
-
-    def proxy(self, request, error_prefix, error_status, timeout=5):
-        """Stream an upstream JSON response through, relaying Content-Encoding.
-
-        Streamed, not read whole: observer bodies reach 9MB against a 256Mi limit.
-        """
-        try:
-            r = urllib.request.urlopen(request, timeout=timeout)
-        except Exception as e:
-            self.send_json_error(f"{error_prefix}: {e}", error_status)
-            return
-        with r:
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            if r.headers.get("Content-Encoding"):
-                self.send_header("Content-Encoding", r.headers["Content-Encoding"])
-            self.end_headers()
-            shutil.copyfileobj(r, self.wfile)
 
     def serve_miners(self):
         """Running miners from the logger's last poll; 503 is the normal idle answer."""
@@ -221,38 +193,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_json(break_gaps(downsample(source, hours, points)))
 
     def proxy_observer_api(self):
-        """Proxy requests to p2pool.observer API to avoid CORS issues in browser.
+        """Relay /observer/<path> to the p2pool.observer API."""
+        try:
+            data = _fetch_json(f"{OBSERVER_URL}/{self.path.removeprefix('/observer/')}", timeout=15)
+        except Exception as e:
+            self.send_json_error(f"Observer API error: {e}", 502)
+            return
+        self.send_json(data)
 
-        Routes:
-          - /observer/shares?limit=10000          → {base}/shares?limit=10000
-          - /observer/payouts/{wallet}            → {base}/payouts/{wallet}
-          - /observer/pool_info                   → {base}/pool_info
-        """
-        # Map /observer/... to the actual API path
-        api_path = self.path[len("/observer/"):]  # e.g. "shares?limit=1" or "payouts/..."
-        url = f"{OBSERVER_URL}/{api_path}"
-        # 9.2MB plain vs 3.0MB gzipped, refetched every 10s per tab; urllib will not ask.
-        request = urllib.request.Request(url, headers={"Accept-Encoding": "gzip"})
-        self.proxy(request, "Observer API error", 502, timeout=15)
-
-def load_tier(path, target, keep_missing=False):
-    """Restore one retention tier from disk; leave it empty if unreadable.
-
-    keep_missing distinguishes the two tiers' nulls. In the 10s log a null is
-    junk from a legacy file and coerces to 0.0; in the rollup it is the removed
-    price backfill's "never measured" marker and has to survive the round trip
-    until those buckets age out, or a restart turns each into a real 0 H/s reading.
-    """
+def load_tier(path, target):
+    """Restore one retention tier from disk; leave it empty if unreadable."""
     if not os.path.exists(path):
         print(f"No existing {os.path.basename(path)} found, starting fresh")
         return
     try:
         with open(path) as f:
             data = json.load(f)
-        target["timestamps"] = deque(data.get("timestamps", []))
-        for k in SERIES:
-            target[k] = deque(None if keep_missing and v is None else num(v)
-                              for v in data.get(k, []))
+        for k in target:
+            target[k] = deque(data.get(k, []))
         print(f"Loaded {len(target['timestamps'])} entries from {os.path.basename(path)}")
     except Exception as e:
         print(f"Error reading {os.path.basename(path)}, starting fresh: {e}")
@@ -262,7 +220,7 @@ def load_log_disk():
     os.makedirs(DATA_DIR, exist_ok=True)
     with log_lock:
         load_tier(LOG_FILE, log)
-        load_tier(ROLLUP_FILE, rollup, keep_missing=True)
+        load_tier(ROLLUP_FILE, rollup)
         # Rollup missing or unreadable beside a 24h log: replay it so the long ranges are not blank
         if not rollup["timestamps"] and log["timestamps"]:
             columns = {k: list(log[k]) for k in SERIES}
@@ -337,10 +295,8 @@ def downsample(source, hours, max_points=CHART_MAX_POINTS):
     for i in range(0, len(timestamps), width):
         out["timestamps"].append(timestamps[i])
         for k in SERIES:
-            # None marks "never measured" — an older price-only bucket has no
-            # hashrate. Averaging it as 0 would invent a reading.
-            chunk = [v for v in series[k][i:i + width] if v is not None]
-            out[k].append(sum(chunk) / len(chunk) if chunk else None)
+            chunk = series[k][i:i + width]
+            out[k].append(sum(chunk) / len(chunk))
     return out
 
 def break_gaps(window, tolerance=3):
@@ -388,10 +344,10 @@ def _fetch_json(request, timeout=5):
     with urllib.request.urlopen(request, timeout=timeout) as r:
         return json.load(r)
 
-def read_pool_hashrate():
+def read_stats(name):
     """p2pool writes its stats to the shared API dir; no HTTP hop needed."""
-    with open(os.path.join(DATA_DIR, "pool", "stats")) as f:
-        return json.load(f)["pool_statistics"]["hashRate"]
+    with open(os.path.join(DATA_DIR, name, "stats")) as f:
+        return json.load(f)
 
 # The logger's latest poll of every miner, served by /xmrig_summary without a second fan-out
 _miners = {"ts": 0.0, "list": []}
@@ -436,23 +392,19 @@ def fetch_or(source, fallback):
 
 def log_loop():
     """
-    Continuously fetch stats from xmrig, pool, monerod, and XMR price.
+    Continuously fetch stats from xmrig, p2pool, and XMR price.
     Appends to the in-memory rolling log every 10 seconds; persists to disk
     every 5 minutes (the file only exists for chart continuity across pod
     restarts — the PVC is replicated CephFS, don't rewrite 0.5MB every 10s).
     Runs in a separate daemon thread.
     """
     last_save = 0
-    with ThreadPoolExecutor(max_workers=3) as pool_executor:
+    with ThreadPoolExecutor(max_workers=2) as pool_executor:
         while not shutdown_event.is_set():
             try:
-                # The miners and monerod are independent HTTP calls (5s timeout each) — fire
-                # them concurrently with the price instead of stacking their worst-case latency.
-                # get_xmr_price still chains up to 4 API calls (5s timeout each) inside its own
-                # worker, so overlapping it only removes the ~5s the other two added: a slow
-                # price chain can still delay the sample by up to ~20s.
+                # Concurrent, so the miner poll does not add to a slow price chain (up to 4 API
+                # calls, 5s timeout each).
                 miners_future = pool_executor.submit(poll_miners)
-                net_future = pool_executor.submit(_fetch_json, monerod_get_info_request())
                 price_future = pool_executor.submit(get_xmr_price)
 
                 # KEDA can scale xmrig to 0 replicas, so a gated-off miner really is 0 H/s.
@@ -460,8 +412,9 @@ def log_loop():
                 miners = fetch_or(miners_future.result, [])
                 _miners.update(ts=time.time(), list=miners)
                 myHash = sum(m["hashrate"] for m in miners)
-                poolHash = fetch_or(read_pool_hashrate, last_logged("poolHash"))
-                netHash = fetch_or(lambda: net_future.result()["result"]["difficulty"] / 120,
+                poolHash = fetch_or(lambda: read_stats("pool")["pool_statistics"]["hashRate"],
+                                    last_logged("poolHash"))
+                netHash = fetch_or(lambda: read_stats("network")["difficulty"] / 120,
                                    last_logged("netHash"))
 
                 price = price_future.result()

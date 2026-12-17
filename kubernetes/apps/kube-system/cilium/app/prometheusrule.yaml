@@ -12,7 +12,7 @@ spec:
         # Probe job labels are namespace-qualified: probe/<namespace>/<Probe name>.
         - alert: LoadBalancerIPUnreachable
           expr: |
-            probe_success{job="probe/observability/loadbalancer-ips",service="blackbox-exporter"} == 0
+            probe_success{job="probe/observability/loadbalancer-ips"} == 0
           for: 5m
           annotations:
             summary: LoadBalancer IP {{ $labels.instance }} is unreachable

@@ -290,7 +290,7 @@ GitHub Actions workflows live in [`.github/workflows/`](.github/workflows/).
 | Doc                       | What it's for                              |
 |---------------------------|--------------------------------------------|
 | [Useful commands](docs/useful_commands.md) | flux / just / talos reference + app runbooks |
-| [LLM hosting](docs/llm-hosting/) | radiance runbook, vLLM-era tuning constraints + benchmark history |
+| [LLM hosting](docs/llm-hosting/) | radiance and qwen-4 records, vLLM-era tuning constraints + benchmark history |
 | [NVIDIA RTX 2070](docs/nvidia-gpu-control-1.md) | control-1 setup, change checks and GPU workloads |
 | [Storage benchmarks](docs/storage_benchmarks.md) | measured storage-class performance |
 | [Kopiur restore](docs/kopiur-restore.md) | backup/restore procedure |
