@@ -56,8 +56,7 @@ spec:
               XDG_CACHE_HOME: /opt/data/.cache
               # Pocket ID sign-in for the webapp and the dashboard (the self_hosted dashboard-auth
               # plugin); no gateway login, since the mobile app calls these hosts with its own client.
-              # The hermes-oidc Kustomization creates the credentials Secret and the app Kustomization
-              # dependsOn it, so the Secret exists before this rollout.
+              # Credentials from the hermes-oidc Kustomization.
               HERMES_DASHBOARD_OIDC_ISSUER: https://pocket-id.${SECRET_DOMAIN}
               HERMES_DASHBOARD_OIDC_CLIENT_ID:
                 valueFrom:
