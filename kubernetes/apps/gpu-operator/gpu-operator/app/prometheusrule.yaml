@@ -38,3 +38,15 @@ spec:
             summary: >-
               The RTX 2070 on {{ $labels.instance }} has {{ $value }} MiB of VRAM free; a new CUDA allocation on it
               (a pod restart, a larger batch) can fail. Check nvidia-smi for the process that grew.
+    - name: device-plugin
+      rules:
+        - alert: DevicePluginDeviceUnhealthy
+          # Kubelet metric from Kubernetes 1.38 (alpha). A stopped plugin's series goes after 5m, so a plugin restart stays quiet.
+          expr: kubelet_device_plugin_devices{health_state="unhealthy"} > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: >-
+              {{ $value }} {{ $labels.resource_name }} device(s) on {{ $labels.instance }} are unhealthy, so no new pod
+              can get them. Check the device plugin's log and the kernel log on that node.
