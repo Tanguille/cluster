@@ -47,4 +47,5 @@ spec:
               timeSlicing:
                 resources:
                   - name: nvidia.com/gpu
-                    replicas: 8
+                    # Full with the three model servers (1 each) and pearl-miner (2), so any other GPU pod evicts the miner.
+                    replicas: 5
