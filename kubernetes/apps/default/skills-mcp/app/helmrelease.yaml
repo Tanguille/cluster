@@ -19,33 +19,6 @@ spec:
         patches:
           - target:
               kind: Job
-              name: skills-mcp-migrate
-            patch: |-
-              apiVersion: batch/v1
-              kind: Job
-              metadata:
-                name: not-used
-              spec:
-                template:
-                  metadata:
-                    labels:
-                      egress.home.arpa/postgres: allow
-          - target:
-              kind: Job
-              name: skills-mcp-bootstrap-key
-            patch: |-
-              apiVersion: batch/v1
-              kind: Job
-              metadata:
-                name: not-used
-              spec:
-                template:
-                  metadata:
-                    labels:
-                      egress.home.arpa/postgres: allow
-          - target:
-              kind: Job
-              name: skills-mcp-sync
             patch: |-
               apiVersion: batch/v1
               kind: Job
@@ -58,7 +31,6 @@ spec:
                       egress.home.arpa/postgres: allow
           - target:
               kind: CronJob
-              name: skills-mcp-gc-content
             patch: |-
               apiVersion: batch/v1
               kind: CronJob
@@ -84,7 +56,12 @@ spec:
     podAnnotations:
       reloader.stakater.com/auto: "true"
     database:
+      # DATABASE_URL (sops) must use sslmode=require: pgbouncer-session rejects plaintext clients (cloudnative-pg/cluster/poolers.yaml).
       existingSecret: skills-mcp-secret
+    content:
+      filesystem:
+        # Created by the kopiur component in ks.yaml; the chart's own skills-mcp-content PVC is skipped.
+        existingClaim: skills-mcp
     auth:
       publicUrl: https://skills.${SECRET_DOMAIN}
       existingSecret: skills-mcp-secret
@@ -113,6 +90,12 @@ spec:
                 path: rook-ceph-upgrade/SKILL.md
     httpRoute:
       enabled: true
+      annotations:
+        gethomepage.dev/enabled: "true"
+        gethomepage.dev/name: Skills MCP
+        gethomepage.dev/description: Agent skills over MCP
+        gethomepage.dev/group: Utilities
+        gethomepage.dev/icon: mdi-school
       parentRefs:
         - name: envoy-internal
           namespace: network
