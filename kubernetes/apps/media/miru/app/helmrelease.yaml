@@ -23,6 +23,9 @@ spec:
       egress.home.arpa/postgres: allow
     server:
       trustProxyHeaders: true
+    integrations:
+      seerr:
+        enabled: true
     auth:
       cookieSecure: always
     httpRoute:
