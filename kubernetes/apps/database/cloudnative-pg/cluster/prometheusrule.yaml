@@ -81,7 +81,6 @@ spec:
           for: 15m
           labels:
             severity: critical
-        # method: plugin leaves last_available at 0, so alert on a failed attempt and on WAL archiving stalling.
         - alert: CNPGBackupFailed
           annotations:
             description: The last-failed timestamp moved within the last 2h, so a backup attempt failed. Check `kubectl get backups -n database` for the newest failed Backup, and the barman-cloud plugin logs if it recurs.

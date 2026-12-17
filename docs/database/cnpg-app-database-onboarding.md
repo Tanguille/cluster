@@ -25,16 +25,9 @@ The Flux Kustomization **`cloudnative-pg-databases`** (`dependsOn: cloudnative-p
 reconciles all of it. It is separate from `cloudnative-pg-cluster` so a single DB-provisioning failure
 can't stall the cluster Kustomization and cascade to every app depending on it.
 
-> **Why these aren't co-located with each app.** `spec.cluster` and
-> the role's password Secret are references without a
-> namespace field, so CNPG always resolves the Cluster/Secret *in the same namespace as the object
-> doing the referencing*. Since `postgres16` lives in `database`, every `Database`, `DatabaseRole` and role
-> Secret must too; there is no way to place them in an app's own namespace and have them work.
-> This is a known, tracked upstream limitation:
-> [cloudnative-pg/cloudnative-pg#6043](https://github.com/cloudnative-pg/cloudnative-pg/issues/6043)
-> ("allow cross-namespace Database and Role configuration"). If/when that lands, revisit moving `databases/roles/<app>.sops.yaml` and
-> its `databases/resourceset.yaml` entry into each app's own directory — until then, the shared-cluster model here
-> requires the centralized layout above.
+> **Why not next to each app.** CNPG resolves the Cluster and the password Secret in the CR's own
+> namespace, so all of it must live in `database`. Revisit if
+> [cloudnative-pg#6043](https://github.com/cloudnative-pg/cloudnative-pg/issues/6043) lands.
 
 New apps depend on `cloudnative-pg-databases`, which creates their role and database.
 

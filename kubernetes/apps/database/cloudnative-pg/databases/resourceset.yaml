@@ -85,7 +85,7 @@ spec:
         cluster:
           name: postgres16
         name: << inputs.name >>
-        owner: << inputs.name >>
+        owner: << inputs.name | replace "-" "_" >>
         # Adopted live DBs; never drop on prune.
         databaseReclaimPolicy: retain
         # Grants before the PUBLIC revoke; cnpg_metrics_exporter runs the per-database queries.
