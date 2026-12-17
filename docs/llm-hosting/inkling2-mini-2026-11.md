@@ -162,6 +162,33 @@ Radiance 2.9.0, the 1215 container, one run each with live traffic on top. Bette
 - Load-aware depth (`draft-depth-load`, needs `spechub` in `server.kernels`) wins on BetterBench's short prompts and loses on prodshape's long ones.
 - `RADIANCE_HC_WRITE_READ=0` on top of depth 3: no gain at 8 or 16 sessions (594 / 755, prodshape 358).
 
+### qwen-4 builds (2026-12-11 to 2026-12-18)
+
+Method: one R9700 at 210 W, live traffic on top, one run each. Each build served as `qwen-4` for its arm (llmkube's entry renamed `q4-base` so the config could set `qwen-4`'s `model`), at depth 3 unless noted, with the KV floor moved by the file size so every arm claims the same VRAM. Needles 3/3 before each bench. QualityBench quick: GSM8K / IFEval / MMLU-Pro / HumanEval+ / MBPP+ / BFCL / LiveCodeBench of 132/55/100/17/38/40/18; LiveCodeBench alone swings ±3 between identical runs.
+
+| build (radiance 2.9.0) | BetterBench 1 / 8 / 16 | prodshape 8 (TTFT p50) | QualityBench quick |
+| --- | --- | --- | --- |
+| StillDeadcode IQ4R 1215 | 202 / 614 / 748 | 366 (1.01 s) | 128/48/80/17/28/36/12 |
+| davetha Swift IQ4R | 165 / 631 / 711 | 393 (1.14 s) | 124/45/83/17/30/35/8 |
+| VND3200 Unbound v1.4 IQR-V4 (uncensored) | 212 / 626 / 798 | 401 (1.18 s) | 128/49/75/17/29/36/7 |
+
+- Swift on 2026-12-15 (depth 7, against the pre-1215 IQ4R): 618 / 748 at 8 / 16 against 600 / 758, prodshape 343 against 346, LiveCodeBench 12 against 11 of 18, and about a third of the tokens (IFEval 1,575 against 6,635 a reply, MMLU-Pro 829 against 2,205).
+- Swift and Unbound beat the base on prodshape (+7%, +10%) and lose on LiveCodeBench; Unbound also on MMLU-Pro. Finalists get the full QualityBench before any switch.
+
+KTQ (keptn's `ktq-v1` trellis format through the radiance-ktq plugins, Apache-2.0, on the stock image) on 2026-12-11, radiance 2.9.0 + r0.6.6, m401 against the IQ4R of that day (depth 7):
+
+| | IQ4R | KTQ m401 MTP | KTQ m401 DFlash2 |
+| --- | --- | --- | --- |
+| BetterBench 1 / 8 / 16 | 215 / 611 / 775 | 223 / crashed / 792 | 222 / 610 / 766 |
+| prodshape 8 (TTFT p50) | 365 (0.86 s) | 391 (0.88 s) | 384 (1.06 s) |
+| QualityBench quick, correct of 382 | 331 | 335 | same weights as MTP |
+| 32K prefill tok/s / max context | 7,677 / 1M | 7,176 / 896K | 7,129 / 896K |
+
+- Not switched: the quality gap is within chance and the rule is clearly better quality at similar speed. The MTP crash was the gemm GPU memory fault also seen on IQ4R.
+- Radiance 2.10.1 refuses our IQR experts on gfx1201 (radiance #1343), so the next KTQ arm is stock 2.10.1 + r0.6.14 (built for 2.10.1) with m400 and m464, which load through KTQ's own MoE plugin.
+
+saber-engine 26.12.4.1 (FITQ packs, radiance suspended): three nights failed before a bench ran, on an llmkube config refusal, the Renovate rename (#8026) and saber's `--fn-pin auto`, which only accepts 24 CPUs (the pod sees 12; `--fn-pin off`). Stock, Swift, ThinkingCap and Swift Uncensored Heretic run from 2026-12-18 01:00.
+
 ### qwen-3.8 against Inkling (2026-11-27, same build, same card)
 
 BetterBench 20 passes a category; QualityBench quick, thinking on at effort medium, on the same items (Inkling's run on `attnrel-495db507`).
