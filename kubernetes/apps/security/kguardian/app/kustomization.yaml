@@ -15,7 +15,7 @@ configMapGenerator:
       - dashboard/kguardian.json
     options:
       annotations:
-        # Dashboard JSON uses ${DS_PROMETHEUS}; flux envsubst would blank it.
+        # Dashboard JSON uses ${DS_PROMETHEUS}; Flux would fail the build on the undefined variable.
         kustomize.toolkit.fluxcd.io/substitute: disabled
 generatorOptions:
   disableNameSuffixHash: true

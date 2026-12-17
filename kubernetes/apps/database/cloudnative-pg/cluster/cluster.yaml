@@ -107,6 +107,14 @@ spec:
         login: true
         passwordSecret:
           name: orbit-db
+      # postgres-workbench MCP (toolhive).
+      - name: postgres_workbench
+        login: true
+        inRoles:
+          - pg_monitor
+          - pg_read_all_data
+        passwordSecret:
+          name: postgres-workbench-db
   postgresql:
     parameters:
       # CNPG defaults to logical; nothing here uses logical replication and replica writes less WAL.

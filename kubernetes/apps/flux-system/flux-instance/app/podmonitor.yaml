@@ -8,12 +8,5 @@ spec:
   podMetricsEndpoints:
     - port: http-prom
   selector:
-    matchExpressions:
-      - key: app.kubernetes.io/component
-        operator: In
-        values:
-          - helm-controller
-          - source-controller
-          - kustomize-controller
-          - notification-controller
-          - source-watcher
+    matchLabels:
+      app.kubernetes.io/part-of: flux

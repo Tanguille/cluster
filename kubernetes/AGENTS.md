@@ -12,5 +12,6 @@
 - Use lowercase-dash Kubernetes names. Applications live under `kubernetes/apps/<namespace>/<app>/`; follow peer layouts and include `ks.yaml`. Each namespace directory is one ExternalArtifact: app files reference only their namespace directory and `kubernetes/components/`.
 - Set `wait: true` on any Kustomization another one lists in `dependsOn`; without it the edge is satisfied once manifests are applied, before the HelmRelease or CRDs are Ready. A target with curated `healthChecks` keeps those instead: `wait: true` makes Flux ignore `healthChecks`.
 - Across apps, `dependsOn` waits for Ready, not for the same commit: ship a CRD bump or a new database in an earlier PR than its consumer.
+- Network policies (NetworkPolicy, CiliumNetworkPolicy, CiliumClusterwideNetworkPolicy) live in one file per directory named `networkpolicy.yaml`, with documents split by `---`. Add a new policy to that file rather than creating another, such as `proxy-isolation.yaml` or `ciliumnetworkpolicy.yaml`.
 - Check new or changed selectors and label references (NetworkPolicy peers, affinity, ServiceMonitor ports, alert annotations) against the labels and ports the target actually has, rendered or live.
 - Ask before applying or reconciling live resources or decrypting or editing SOPS secrets.

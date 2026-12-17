@@ -40,13 +40,8 @@ spec:
           labels:
             severity: warning
         - alert: XmrigGuardEnforcementBypassed
-          # Per-node since each miner is its own Deployment gated on its own node: a global
-          # min() would fire whenever any one node is unsafe while another legitimately mines.
-          # `unless` covers safe=0 and a missing guard series in one expression - both leave
-          # the node without a safe=1 to subtract. The cardinality and 120s freshness filters
-          # mirror the ScaledObject's gate exactly, so a duplicate or stale safe=1 that closes
-          # KEDA cannot also suppress this alert. Catches KEDA-operator-down, HPA wedges,
-          # manual scales.
+          # Mirrors the ScaledObject's cardinality and 120s freshness gate, so a duplicate or stale safe=1
+          # cannot suppress it; `unless` also covers a missing guard series.
           expr: |-
             kube_deployment_status_replicas{namespace="web3", deployment=~"xmrig-control-.+"} > 0
             unless on (deployment)
@@ -78,13 +73,8 @@ spec:
           labels:
             severity: warning
         - alert: XmrigGuardLatchedUnsafe
-          # A node that trips or hits an evaluation error only re-earns safe=1 after
-          # 180s at or below 62C. Paired here with the temperature actually being in
-          # that band, so this fires for a stuck latch (the control-2
-          # sensor-identity blip) and stays quiet when the gate is shut because the
-          # drives are genuinely too hot, which is the expected steady state.
-          # No node matcher: only NVMe-gated nodes emit a temperature, so the join itself
-          # selects them and a future node needs no edit here.
+          # Unsafe while inside the 62C recovery band is a stuck latch; a shut gate on a hot drive is normal.
+          # Only NVMe-gated nodes emit a temperature, so the join selects them.
           expr: |-
             max_over_time(xmrig_guard_safe[6h]) == 0
             and on (node)
@@ -98,11 +88,8 @@ spec:
           labels:
             severity: warning
         - alert: XmrigGuardThermalPanic
-          # The 67C panic trip skips the dwell, so a miner still running above it means the
-          # fast path itself failed (guard wedged, KEDA down, HPA stuck). 70C is the rating, and
-          # the drive climbs 1.35C/min at the p99 of 1151 measured starts, so this is roughly
-          # 2.2 minutes of margin. Mirrors XmrigGuardEnforcementBypassed's deployment<->node join,
-          # both via xmrig_guard_deployment_node.
+          # The 67C trip skips the dwell, so a miner running above it means the fast path failed. At the p99
+          # climb rate the 70C rating is about 2.2 minutes away: docs/xmrig-solar-mining.md#timing-budget
           expr: |-
             max by (node) (xmrig_guard_nvme_temp_max_celsius) > 67
             and on (node)

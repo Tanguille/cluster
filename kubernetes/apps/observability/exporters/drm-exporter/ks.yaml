@@ -9,7 +9,6 @@ spec:
   dependsOn:
     - name: generic-device-plugin
       namespace: kube-system
-    - name: prometheus-operator-crds
   interval: 1h
   path: ./kubernetes/apps/observability/exporters/drm-exporter/app
   prune: true

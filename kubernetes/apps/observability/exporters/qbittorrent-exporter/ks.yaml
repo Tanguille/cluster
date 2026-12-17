@@ -7,9 +7,6 @@ metadata:
   namespace: &namespace observability
 spec:
   targetNamespace: *namespace
-  dependsOn:
-    - name: qbittorrent
-      namespace: media
   path: ./kubernetes/apps/observability/exporters/qbittorrent-exporter/app
   prune: true
   wait: true

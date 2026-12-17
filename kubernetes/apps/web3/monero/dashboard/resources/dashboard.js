@@ -53,14 +53,9 @@ const CONFIG = {
 // STATE MANAGEMENT
 // ==============================
 const state = {
-  history: null,
-  // Chart series come from /stats_history.json, which is downsampled server-side
-  // and reaches back further than the 24h buffer `history` holds for the maths.
-  chartWindow: null,
   hashrateChart: null,
   priceChart: null,
   currentRangeHours: CONFIG.DEFAULT_RANGE_HOURS,
-  observerBase: null,
   observerWallet: null,
   oldStatsData: {},
   isTabVisible: true,
@@ -74,42 +69,9 @@ const state = {
 // ==============================
 // DOM ELEMENT CACHE
 // ==============================
-const DOM = {};
-
-function cacheDOMElements() {
-  const ids = [
-    "hashrateChart",
-    "priceChart",
-    "myHashrate",
-    "poolHashrate",
-    "netHashrate",
-    "price",
-    "earnXMR",
-    "earnEUR",
-    "earnPeriod",
-    "paymentsTable",
-    "pool-status",
-    "pool-status-text",
-    "user-hashrate-24h",
-    "reward-share",
-    "workers-list",
-    "rangeControl",
-    "state",
-    "stateLine",
-    "stateFigure",
-    "tideCaption",
-    "stateDetail",
-    "todayTide",
-    "weekRows",
-    "seasonGrid",
-    "hashrateEmpty",
-    "priceEmpty"
-  ];
-
-  ids.forEach((id) => {
-    DOM[id] = document.getElementById(id);
-  });
-}
+const DOM = Object.fromEntries(
+  [...document.querySelectorAll("[id]")].map((el) => [el.id, el])
+);
 
 // ==============================
 // UTILITY FUNCTIONS
@@ -155,41 +117,18 @@ function formatDate24Hours(date) {
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
 }
 
-/**
- * Formats relative time (e.g., "5m ago")
- * @param {number} timestamp - Unix timestamp in seconds
- * @param {Object} opts - options for edge-case labels
- * @param {string} [opts.invalidLabel="Unknown"] - label for invalid timestamps
- * @param {(diff: number) => string} [opts.underMinute] - formatter for <60s; default: `${diff}s ago`
- * @returns {string}
- */
-function formatRelativeTime(timestamp, opts = {}) {
-  const { invalidLabel = "Unknown", underMinute } = opts;
-
+/** Relative time such as "5m ago", from a Unix timestamp in seconds. */
+function formatRelativeTime(timestamp) {
   if (!timestamp) return "Never";
-  if (!isPositiveNumber(timestamp)) return invalidLabel;
 
   const diff = Math.floor(Date.now() / 1000 - timestamp);
 
-  if (diff < CONFIG.SECONDS_PER_MINUTE)
-    return underMinute ? underMinute(diff) : `${diff}s ago`;
+  if (diff < CONFIG.SECONDS_PER_MINUTE) return "Just now";
   if (diff < CONFIG.SECONDS_PER_HOUR)
     return `${Math.floor(diff / CONFIG.SECONDS_PER_MINUTE)}m ago`;
   if (diff < CONFIG.SECONDS_PER_DAY)
     return `${Math.floor(diff / CONFIG.SECONDS_PER_HOUR)}h ago`;
   return `${Math.floor(diff / CONFIG.SECONDS_PER_DAY)}d ago`;
-}
-
-/**
- * Formats time difference from now (legacy alias with "Just now" / "Invalid" labels)
- * @param {number} timestamp - Unix timestamp in seconds
- * @returns {string}
- */
-function formatTime(timestamp) {
-  return formatRelativeTime(timestamp, {
-    invalidLabel: "Invalid",
-    underMinute: () => "Just now"
-  });
 }
 
 /**
@@ -211,34 +150,6 @@ async function fetchJSON(url) {
 // ==============================
 // DATA PROCESSING FUNCTIONS
 // ==============================
-
-/**
- * Slice historical data to only include the last X hours
- * @param {number} hours - number of hours to include
- * @param {Object} historyData - history object
- * @returns {Object|null} sliced history or null if invalid
- */
-function sliceHistory(hours, historyData) {
-  if (!isValidObject(historyData) || !Array.isArray(historyData.timestamps)) {
-    return null;
-  }
-
-  if (!isPositiveNumber(hours)) {
-    return null;
-  }
-
-  const now = Date.now() / 1000;
-  const cutoff = now - hours * CONFIG.SECONDS_PER_HOUR;
-  const idx = historyData.timestamps.findIndex((t) => t >= cutoff);
-  const startIndex = idx === -1 ? 0 : idx;
-
-  return {
-    timestamps: historyData.timestamps.slice(startIndex),
-    myHash: historyData.myHash?.slice(startIndex) || [],
-    poolHash: historyData.poolHash?.slice(startIndex) || [],
-    netHash: historyData.netHash?.slice(startIndex) || []
-  };
-}
 
 /**
  * Compute a moving average over a given time window
@@ -303,21 +214,14 @@ function calculateMovingAverages(
     return fallback;
   }
 
-  const sliced = sliceHistory(windowHours, historyData);
-  if (!sliced) {
-    return fallback;
-  }
-
   const windowSeconds = windowHours * CONFIG.SECONDS_PER_HOUR;
-  const { timestamps } = sliced;
+  const { timestamps, myHash, poolHash, netHash } = historyData;
 
   return {
-    avgMyHash:
-      movingAverage(timestamps, sliced.myHash, windowSeconds) || instMyHash,
+    avgMyHash: movingAverage(timestamps, myHash, windowSeconds) || instMyHash,
     avgPoolHash:
-      movingAverage(timestamps, sliced.poolHash, windowSeconds) || instPoolHash,
-    avgNetHash:
-      movingAverage(timestamps, sliced.netHash, windowSeconds) || instNetHash
+      movingAverage(timestamps, poolHash, windowSeconds) || instPoolHash,
+    avgNetHash: movingAverage(timestamps, netHash, windowSeconds) || instNetHash
   };
 }
 
@@ -327,47 +231,11 @@ function calculateMovingAverages(
 
 async function loadObserverConfig() {
   const cfg = await fetchJSON("/observer_config");
-  if (!isValidObject(cfg) || !cfg.wallet || !cfg.observer) return;
-
-  state.observerBase = cfg.observer;
-  state.observerWallet = cfg.wallet;
-}
-
-async function getWindowStartTimestamp(allShares) {
-  if (!state.observerBase) return Date.now() / 1000;
-
-  try {
-    if (!Array.isArray(allShares) || allShares.length === 0) {
-      console.warn("No shares available for window calculation");
-      return Date.now() / 1000;
-    }
-
-    const windowDepth = allShares[0].window_depth;
-    if (!isPositiveNumber(windowDepth)) {
-      return Date.now() / 1000;
-    }
-
-    // Only hit the API again if the shared fetch was shorter than the window.
-    const sharesInWindow =
-      allShares.length >= windowDepth
-        ? allShares
-        : await fetchJSON(`/observer/shares?limit=${windowDepth}`);
-    if (!Array.isArray(sharesInWindow) || sharesInWindow.length === 0) {
-      console.warn("No shares returned for PPLNS window");
-      return Date.now() / 1000;
-    }
-
-    const windowStartShare =
-      sharesInWindow[Math.min(windowDepth, sharesInWindow.length) - 1];
-    return Math.floor(windowStartShare?.timestamp || Date.now() / 1000);
-  } catch {
-    console.warn("Failed to get window start timestamp");
-    return Date.now() / 1000;
-  }
+  if (cfg?.wallet) state.observerWallet = cfg.wallet;
 }
 
 function isObserverReady() {
-  return !!state.observerWallet && !!state.observerBase;
+  return !!state.observerWallet;
 }
 
 // ==============================
@@ -375,15 +243,14 @@ function isObserverReady() {
 // ==============================
 
 function setTextContent(elementId, text) {
-  // Ids outside the cacheDOMElements list resolve through getElementById.
-  const el = DOM[elementId] || document.getElementById(elementId);
+  const el = DOM[elementId];
   // Unchanged text is skipped so the aria-live state band is not re-announced every poll
   const next = String(text);
   if (el && el.textContent !== next) el.textContent = next;
 }
 
 function setTooltipContent(tooltipId, content) {
-  const tooltip = document.getElementById(tooltipId);
+  const tooltip = DOM[tooltipId];
   if (tooltip && content) {
     tooltip.title = content;
   }
@@ -403,8 +270,8 @@ const CHART_COLORS = Object.fromEntries(
     accentFill: "--chart-fill",
     alt: "--chart-alt",
     altFill: "--chart-alt-fill",
-    surface: "--surface-raised",
-    line: "--line",
+    surface: "--sheet",
+    line: "--rule",
     grid: "--chart-grid",
     ink: "--ink-3",
     inkStrong: "--ink"
@@ -475,13 +342,11 @@ function sharedChartOptions({ yTicks, tooltipCallbacks }) {
  * Shared dataset config for line charts.
  */
 function lineDataset(
-  label,
   data,
   line = CHART_COLORS.accent,
   fill = CHART_COLORS.accentFill
 ) {
   return {
-    label,
     data,
     borderColor: line,
     backgroundColor: fill,
@@ -501,7 +366,7 @@ function lineDataset(
  * Creates or updates a Chart.js instance.
  * @param {HTMLCanvasElement} canvas
  * @param {string} stateKey - key in state (e.g. 'hashrateChart')
- * @param {Object} chartConfig - { label, data, yTicks, tooltipCallbacks }
+ * @param {Object} chartConfig - { data, labels, line, fill, yTicks, tooltipCallbacks }
  */
 function initOrUpdateChart(canvas, stateKey, chartConfig) {
   if (!canvas) return;
@@ -513,12 +378,7 @@ function initOrUpdateChart(canvas, stateKey, chartConfig) {
       data: {
         labels: chartConfig.labels,
         datasets: [
-          lineDataset(
-            chartConfig.label,
-            chartConfig.data,
-            chartConfig.line,
-            chartConfig.fill
-          )
+          lineDataset(chartConfig.data, chartConfig.line, chartConfig.fill)
         ]
       },
       options: sharedChartOptions(chartConfig)
@@ -548,12 +408,10 @@ function applyChartWindow(payload) {
   // A slower response for a range the user has since left must not redraw.
   if (payload.hours !== state.currentRangeHours) return;
 
-  state.chartWindow = {
-    labels: payload.timestamps.map((t) => t * 1000),
-    myHash: payload.myHash || [],
-    price: payload.price || []
-  };
-  initializeCharts();
+  initializeCharts(
+    payload.timestamps.map((t) => t * 1000),
+    payload
+  );
 }
 
 /** Fetch and draw. Only for the range control — the poll batches its own fetch. */
@@ -561,15 +419,22 @@ async function refreshChartWindow() {
   applyChartWindow(await fetchChartWindow());
 }
 
-function initializeCharts() {
-  if (!state.chartWindow) return;
+function initializeCharts(labels, { myHash = [], price = [] }) {
   if (typeof Chart === "undefined") {
     console.warn("Chart.js not loaded");
     return;
   }
 
-  initializeHashrateChart(state.chartWindow);
-  initializePriceChart(state.chartWindow);
+  drawChart("hashrateChart", "hashrateEmpty", labels, myHash, scaleHashrate);
+  drawChart(
+    "priceChart",
+    "priceEmpty",
+    labels,
+    price,
+    (v) => `€${v.toFixed(2)}`,
+    CHART_COLORS.alt,
+    CHART_COLORS.altFill
+  );
 }
 
 /** Show the empty note only when the range genuinely holds no samples. */
@@ -579,58 +444,27 @@ function toggleChartEmpty(noteId, canvas, isEmpty) {
   if (canvas) canvas.style.visibility = isEmpty ? "hidden" : "";
 }
 
-function initializeHashrateChart(chartWindow) {
+function drawChart(id, emptyId, labels, data, format, line, fill) {
   try {
-    toggleChartEmpty(
-      "hashrateEmpty",
-      DOM.hashrateChart,
-      chartWindow.myHash.length === 0
-    );
-    initOrUpdateChart(DOM.hashrateChart, "hashrateChart", {
-      label: "Your Hashrate",
-      data: chartWindow.myHash,
-      labels: chartWindow.labels,
+    toggleChartEmpty(emptyId, DOM[id], data.length === 0);
+    initOrUpdateChart(DOM[id], id, {
+      data,
+      labels,
+      line,
+      fill,
       yTicks: {
-        callback: scaleHashrate,
+        callback: (v) => format(v),
         color: CHART_COLORS.ink,
         font: { size: 10 }
       },
       tooltipCallbacks: {
+        // The server nulls out logger gaps; hovering one has nothing to show
         label: (ctx) =>
-          ctx.parsed.y == null ? "No data" : scaleHashrate(ctx.parsed.y)
+          ctx.parsed.y == null ? "No data" : format(ctx.parsed.y)
       }
     });
   } catch (error) {
-    console.error("Failed to initialize hashrate chart:", error);
-  }
-}
-
-function initializePriceChart(chartWindow) {
-  try {
-    toggleChartEmpty(
-      "priceEmpty",
-      DOM.priceChart,
-      chartWindow.price.length === 0
-    );
-    initOrUpdateChart(DOM.priceChart, "priceChart", {
-      label: "XMR Price (EUR)",
-      line: CHART_COLORS.alt,
-      fill: CHART_COLORS.altFill,
-      data: chartWindow.price,
-      labels: chartWindow.labels,
-      yTicks: {
-        callback: (v) => `€${v.toFixed(2)}`,
-        color: CHART_COLORS.ink,
-        font: { size: 10 }
-      },
-      tooltipCallbacks: {
-        // The server nulls out logger gaps; hovering one has no price to show
-        label: (ctx) =>
-          ctx.parsed.y == null ? "No data" : `€${ctx.parsed.y.toFixed(2)}`
-      }
-    });
-  } catch (error) {
-    console.error("Failed to initialize price chart:", error);
+    console.error(`Failed to draw ${id}:`, error);
   }
 }
 
@@ -702,11 +536,6 @@ function updateRecentPayments(payouts, priceEUR) {
 }
 
 function updateSharesCard(shares, payouts) {
-  if (!isObserverReady()) {
-    updateSharesDisplay("–", "–", "–", "–");
-    return;
-  }
-
   try {
     if (!Array.isArray(payouts) || !Array.isArray(shares)) {
       updateSharesDisplay("–", "–", "–", "–");
@@ -770,11 +599,6 @@ function updateWindowLuck({
   if (!isObserverReady()) return;
 
   try {
-    if (!Array.isArray(shares)) {
-      console.error("Invalid shares data in updateWindowLuck");
-      return;
-    }
-
     const myWindowShares = shares.filter(
       (share) => share.timestamp >= windowStart
     );
@@ -790,10 +614,7 @@ function updateWindowLuck({
     const luckFactor = avgMyHashPPLNS > 0 ? myWindowHash / avgMyHashPPLNS : 0;
 
     const avgCurrentEffort = poolInfo?.sidechain?.effort?.average200 || 100;
-    const betterLuckFactor =
-      avgCurrentEffort > 0
-        ? luckFactor * (1 / (avgCurrentEffort / 100))
-        : luckFactor;
+    const betterLuckFactor = luckFactor * (100 / avgCurrentEffort);
 
     const accumulatedXMR = difficultyShare * blockReward;
     const accumulatedEUR = accumulatedXMR * priceEUR;
@@ -902,28 +723,12 @@ function updatePoolStatus(poolData) {
   setTextContent("pool-status-text", isSynced ? "running" : "unreachable");
 }
 
-function updateHashrate24hDisplay() {
-  const el = DOM["user-hashrate-24h"];
-  if (!el) return;
-
-  const hashrate = state.oldStatsData?.hashrate_24h;
-  el.textContent = isPositiveNumber(hashrate) ? scaleHashrate(hashrate) : "–";
-}
-
-function updateRewardShareDisplay() {
-  const el = DOM["reward-share"];
-  if (!el) return;
-
-  const share = state.oldStatsData?.block_reward_share_percent;
-  el.textContent = isPositiveNumber(share) ? `${share.toFixed(3)}%` : "–";
-}
-
 function updateBlockInfo(poolData) {
   const blocksFound = poolData?.pool_statistics?.totalBlocksFound;
   setTextContent("blocks-found", blocksFound ?? "–");
   setTextContent(
     "last-block-time",
-    formatTime(poolData?.pool_statistics?.lastBlockFoundTime)
+    formatRelativeTime(poolData?.pool_statistics?.lastBlockFoundTime)
   );
 }
 
@@ -960,15 +765,24 @@ function updateWorkersList() {
 
 function updateOldDashboardStats(poolData) {
   updatePoolStatus(poolData);
-  updateHashrate24hDisplay();
+  const { hashrate_24h, block_reward_share_percent } = state.oldStatsData;
+  setTextContent(
+    "user-hashrate-24h",
+    isPositiveNumber(hashrate_24h) ? scaleHashrate(hashrate_24h) : "–"
+  );
   setTextContent("shares-found", state.oldStatsData?.shares_found ?? "–");
   setTextContent("shares-failed", state.oldStatsData?.shares_failed ?? "–");
   setTextContent("connections", state.oldStatsData?.connections ?? "–");
-  updateRewardShareDisplay();
+  setTextContent(
+    "reward-share",
+    isPositiveNumber(block_reward_share_percent)
+      ? `${block_reward_share_percent.toFixed(3)}%`
+      : "–"
+  );
   updateBlockInfo(poolData);
   setTextContent(
     "last-share-time",
-    formatTime(state.oldStatsData?.last_share_found_time)
+    formatRelativeTime(state.oldStatsData?.last_share_found_time)
   );
   updateWorkersList();
 }
@@ -1009,8 +823,7 @@ function sampleStepMs(timestamps) {
 
 /**
  * Split a /stats_history.json window into local calendar days, newest first.
- * A null hashrate is "not recorded" (logger down or an older price-only bucket), which
- * is kept apart from a recorded 0 H/s so it never reads as an idle day.
+ * A null hashrate is "not recorded" (logger down), which is kept apart from a recorded 0 H/s so it never reads as an idle day.
  */
 function splitDays(data, count) {
   const stamps = data?.timestamps;
@@ -1419,7 +1232,7 @@ function updateStatsDisplay(
   setTextContent("lastRefreshed", `Updated ${formatDate24Hours(new Date())}`);
   setTextContent("payoutInterval", payoutInfo.intervalText);
 
-  const tooltipIcon = document.getElementById("payoutTerm");
+  const tooltipIcon = DOM.payoutTerm;
   if (tooltipIcon && payoutInfo.intervalHours !== null) {
     tooltipIcon.title = `Average payout interval: ~${payoutInfo.intervalHours.toFixed(1)} hours\nYour actual payouts can be shorter or longer, depending on mining luck.`;
   }
@@ -1438,7 +1251,6 @@ async function updateStats() {
     const [xmrigData, poolData, networkData, hist, oldStats, chartWindow] =
       await fetchDashboardData();
 
-    state.history = hist;
     state.oldStatsData = oldStats || {};
 
     applyChartWindow(chartWindow);
@@ -1453,11 +1265,11 @@ async function updateStats() {
         ? networkData.reward / CONFIG.ATOMIC_UNITS_PER_XMR
         : 0;
 
-    const avgWindowHours = calculateAveragingWindow(state.history);
+    const avgWindowHours = calculateAveragingWindow(hist);
 
     const { avgMyHash, avgPoolHash, avgNetHash } = calculateMovingAverages(
       avgWindowHours,
-      state.history,
+      hist,
       instMyHash,
       instPoolHash,
       instNetHash
@@ -1478,8 +1290,7 @@ async function updateStats() {
     state.blockReward = blockReward;
     renderStateBand();
 
-    const priceEUR =
-      state.history?.price?.[state.history.price.length - 1] || 0;
+    const priceEUR = hist?.price?.[hist.price.length - 1] || 0;
 
     const earnings = calculateEarnings(
       avgMyHash,
@@ -1508,21 +1319,15 @@ async function updateStats() {
     updateEarningsTooltip(avgMyHash, avgPoolHash, avgNetHash, avgWindowHours);
 
     // Fetch observer data once — shared by payments, shares, and luck
-    // Note: p2pool.observer /shares does NOT support ?miner= filter,
-    // so we fetch all recent shares and filter client-side.
-    const [payouts, allShares, poolInfo] = isObserverReady()
+    const [payouts, minerShares, poolInfo] = isObserverReady()
       ? await Promise.all([
           fetchJSON(`/observer/payouts/${state.observerWallet}`),
-          fetchJSON(`/observer/shares?limit=${CONFIG.OBSERVER_SHARES_LIMIT}`),
+          fetchJSON(
+            `/observer/shares?limit=${CONFIG.OBSERVER_SHARES_LIMIT}&miner=${state.observerWallet}`
+          ),
           fetchJSON("/observer/pool_info")
         ])
       : [null, null, null];
-
-    // Filter shares to only this miner's
-    // Note: API returns `miner` as a numeric ID, so we match on `miner_address`
-    const minerShares = Array.isArray(allShares)
-      ? allShares.filter((s) => s.miner_address === state.observerWallet)
-      : [];
 
     const [newestPayoutTime, totalXMR] = updateRecentPayments(
       payouts,
@@ -1532,21 +1337,24 @@ async function updateStats() {
     updateSharesCard(minerShares, payouts);
 
     const pplnsWeight = poolData?.pool_statistics?.pplnsWeight || 0;
-    const windowStart = await getWindowStartTimestamp(allShares);
     const windowEnd = Date.now() / 1000;
+    const oldest = poolInfo?.sidechain?.window?.bottom;
+    const windowStart =
+      (oldest && (await fetchJSON(`/observer/block_by_id/${oldest}`)))
+        ?.timestamp || windowEnd;
     const windowDuration = windowEnd - windowStart;
 
     const pplnsWindowHours = windowDuration / CONFIG.SECONDS_PER_HOUR;
     const { avgMyHash: avgMyHashPPLNS } = calculateMovingAverages(
       Math.min(pplnsWindowHours, avgWindowHours || pplnsWindowHours),
-      state.history,
+      hist,
       instMyHash,
       instPoolHash,
       instNetHash
     );
 
     updateWindowLuck({
-      shares: minerShares,
+      shares: minerShares || [],
       pplnsWeight,
       avgMyHashPPLNS,
       windowStart,
@@ -1650,8 +1458,6 @@ function restoreRange() {
 // ==============================
 
 async function initialize() {
-  cacheDOMElements();
-
   await loadObserverConfig();
 
   document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -1664,7 +1470,6 @@ async function initialize() {
   DOM.rangeControl?.addEventListener("click", handleRangeChange);
   restoreRange();
 
-  // updateStats() refetches /stats_log.json and calls initializeCharts() itself
   await updateStats();
   // After the first poll: the day estimates need the block reward it reads
   refreshWeek();
