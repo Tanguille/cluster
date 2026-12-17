@@ -3,8 +3,7 @@
 qwen-3.8 (Swift 1.5 W4A16-AWQ) was served by [radiance](https://codeberg.org/StillDeadcode/radiance), a C++/HIP
 engine (Apache-2.0, single maintainer, own `.rad` container), replacing vLLM nightly `9cef623` with UltraQuant KV, from
 2026-11-01 on the R9700 until Inkling took over on 2026-11-24 ([inkling2-mini-2026-11.md](inkling2-mini-2026-11.md)). This
-records that 1.x deployment (`InferenceService` `qwen38-27b-vllm`, since removed). qwen-3.8 now runs on demand in Inkling's
-2.x process, on upstream's IQ4R-S-V4 container.
+records that 1.x deployment (`InferenceService` `qwen38-27b-vllm`, since removed).
 
 ## Method
 
@@ -36,7 +35,7 @@ records that 1.x deployment (`InferenceService` `qwen38-27b-vllm`, since removed
 
 `bench/spectest.py` is the correctness check: the output must quote a long prompt back verbatim.
 
-Production since 2026-11-03: the bold row (flags in the manifest). Live idle-engine runs,
+Production from 2026-11-03 until the removal: the bold row. Live idle-engine runs,
 `bench/prodshape.py --levels N --warmup --runs 2`, median agg tok/s, 0 preemptions unless noted:
 
 | Config | 1 | 4 | 8 | 8: TTFT p90 / itl p90 | KV pool (tokens) |
@@ -122,18 +121,6 @@ Full context 2026-11-09, same engine and flags: five tasks at 261,888 tokens (th
   still overflowed (92 `store_full` in 3 h), and 32 did too, so `--checkpoint-slots 48`.
 - Sessions beyond that re-prefill cold: 26 s per 55K, ~45 s per 100K. Watch `radiance:prefix_cache_ckpt_evictions_by_reason_total`.
 
-### Memory budget
-
-- Measured on 1.16.0: 30.4 GiB working set, 83 `store_full` evictions in 6 h. A checkpoint is 150.5625 MiB, so 48 pin 7.06 GiB.
-- `--gpu-headroom-mib 2048`: about 22K more KV tokens, estimated. The observed whole-card low at 2560 was 1.735 GiB free, so about
-  1.24 GiB now if media peaks at the same absolute use (arithmetic, not measured), above `DgpuVramLow`'s 1 GiB and enough for a
-  0.85 GB 4K DV transcode. 1536 would sit under the alert for about
-  54 minutes per 36 h.
-- Tier 16384 with a 26Gi request (48Gi limit, was 30Gi): working set settled at 26.8 GiB and grew at most 0.17 GiB under load (measured 2026-11-10). The request sits just
-  below that, 4 GiB under the old 30Gi. No metric splits host from GPU hits, so the cost shows only as returning-chat TTFT.
-- After a roll, check working set, pool size, whole-card free VRAM during media use, returning-chat TTFT and preemptions. Rollback:
-  headroom 2560, tier 19456 and request 32Gi together.
-
 ## Operations
 
 - Alerts: `LLMDecodeStepLatched` is the only slow-band guard (no liveness band probe). `LLMPrefixCacheHitRateLow` was
@@ -141,18 +128,7 @@ Full context 2026-11-09, same engine and flags: five tasks at 261,888 tokens (th
 - Dashboard: upstream's `deploy/grafana/radiance.json`, pinned to the image's tag. Renovate's `radiance` group moves the
   image and the dashboard together; merging stays manual.
 - Roll: llmkube's radiance runtime (config in `spec.radianceConfig` of `models/radiance.yaml`) gives idle-gated rollouts
-  (`vllm:num_requests_running`, 15 min cap). A restart empties the host tier.
-- Engine or checkpoint bump (1.x): the Job `qwen38-27b-rad-convert` reconverted the `.rad` when the image or the Model
-  `source` changed, named by checkpoint revision and engine digest. Removed with the 2.x move: the prebuilt container needs
-  no conversion.
-- Memory: raise the host tier only with node RAM; see Memory budget.
+  (`vllm:num_requests_running`, 15 min cap).
 - Reasoning comes back as `reasoning_content`. Messages, Responses, count_tokens and tokenize are served natively.
-- Rollback: revert the migration commit. The vLLM compile-cache and fs-tier PVCs are pruned by Flux on merge, so a revert
-  boots with empty caches.
-
-## Gaps against vLLM
-
-No disk tier, no `prompt_logprobs` (so no NLL gate), no `vllm:prompt_tokens_cached_by_source` series (the `radiance:` cache
-series above replace it), and a single maintainer shipping a release every 1-3 days.
 
 Alternatives evaluated on the same card: [alt-engines-2026-11.md](alt-engines-2026-11.md) (vllm-sly-radiance and saber-engine, both rejected).

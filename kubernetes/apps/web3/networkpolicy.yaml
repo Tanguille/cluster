@@ -31,11 +31,6 @@ specs:
           - ports:
               - { port: "18083", protocol: TCP }
               - { port: "18089", protocol: TCP }
-      - fromEndpoints:
-          - matchLabels: &dashboard
-              app.kubernetes.io/instance: dashboard
-        toPorts:
-          - ports: [{ port: "18089", protocol: TCP }]
       # LoadBalancer source ranges remain LAN_CIDR; Local preserves the external client source.
       - fromEntities: [world]
         toPorts:
@@ -76,7 +71,8 @@ specs:
       matchLabels: *miners
     ingress:
       - fromEndpoints:
-          - matchLabels: *dashboard
+          - matchLabels: &dashboard
+              app.kubernetes.io/instance: dashboard
         toPorts:
           - ports: [{ port: "42000", protocol: TCP }]
     egress:
@@ -95,10 +91,6 @@ specs:
         toPorts:
           - ports: [{ port: "80", protocol: TCP }]
     egress:
-      - toEndpoints:
-          - matchLabels: *monerod
-        toPorts:
-          - ports: [{ port: "18089", protocol: TCP }]
       - toEndpoints:
           - matchLabels: *miners
         toPorts:

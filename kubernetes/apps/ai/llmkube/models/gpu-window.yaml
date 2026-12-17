@@ -67,7 +67,6 @@ spec:
               type: RuntimeDefault
           containers:
             - name: kubectl
-              # Skew-matched to the 1.37 server; Renovate bumps it.
               image: registry.k8s.io/kubectl:v1.37.4@sha256:ffa73f706fa1bd37dee6b5300670334b0275a8754ac263f7623b1ff51e219c21
               args:
                 - scale

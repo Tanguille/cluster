@@ -239,10 +239,7 @@ spec:
             # renovate/radiance, and renovate/major-radiance for majors.
             - expr: pr.headRef.startsWith("renovate/") && pr.headRef.endsWith("radiance")
           rule: >-
-            radiance engine bump on the gfx1201 card. Production runs our own
-            build (image in kubernetes/apps/ai/llmkube/models/radiance.yaml),
-            so a Renovate radiance PR moves only the GrafanaDashboard URL: judge
-            the release for when that build rebases on it. One process serves
+            radiance engine bump on the gfx1201 card. One process serves
             the fleet configured in
             kubernetes/apps/ai/llmkube/models/radiance.yaml.
             The body has digests
@@ -266,10 +263,8 @@ spec:
             Judge by the code path we run, not the changelog headline, and mark
             each speedup or quality figure as upstream's, not measured here.
             Call out scheduler, preemption and concurrent prefill changes, and
-            whether any open ask landed: warm restart of the prefix cache, a
-            preemption thrash guard, vllm:request_queue_time_seconds,
-            vllm:prefix_cache_queries_total, vllm:prefix_cache_hits_total and
-            vllm:cache_config_info. End with a recommendation: bump, or skip.
+            whether a preemption thrash guard landed. End with a
+            recommendation: bump, or skip.
             Never call it safe to roll untested.
       # Offer specialist skills on demand; path scopes otherwise inject their full text on every match.
       skills:

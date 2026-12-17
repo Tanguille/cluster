@@ -14,7 +14,6 @@ labels:
 ---
 apiVersion: v1alpha1
 kind: HostnameConfig
-auto: "off"
 hostname: control-1
 ---
 apiVersion: v1alpha1
@@ -50,7 +49,7 @@ rules:
 # nvidia_uvm is the one CUDA needs; nvidia_modeset has no DRM side effect. nvidia_drm with modeset=1
 # is for wolf (kubernetes/apps/games/fenrir, disabled for now), whose compositor renders through GBM on the 2070's
 # render node. It adds a second DRM card next to the R9700, and the squat plugin hands all of
-# /dev/dri to jellyfin, fileflows and vllm: those must keep finding the R9700 as renderD128.
+# /dev/dri to jellyfin, fileflows and radiance: those must keep finding the R9700 as renderD128.
 apiVersion: v1alpha1
 kind: KernelModuleConfig
 name: nvidia

@@ -217,15 +217,10 @@ spec:
               - alertname = "LanProbeFailed"
               - instance =~ "${TRUENAS_IP}(:.*)?"
           # Permanent mutes kept in git: Watchdog always fires, so these stay suppressed and off kromgo's active count.
-          # KEDA's HPAs are min 1 max 1, so every active scaler reads as maxed out.
-          - source_matchers: &alwaysFiring
-              - alertname = "Watchdog"
-            target_matchers:
-              - alertname = "KubeHpaMaxedOut"
-              - horizontalpodautoscaler =~ "keda-hpa-.*"
           # Structural: negative priority leaves xmrig (also node-pinned), the monerod/p2pool chain and the
           # homelab-optional apps Pending on a full cluster.
-          - source_matchers: *alwaysFiring
+          - source_matchers: &alwaysFiring
+              - alertname = "Watchdog"
             target_matchers:
               - alertname = "KubePodNotReady"
               - pod =~ "(xmrig|monerod|p2pool|opencode|karakeep-chrome)-.*"
@@ -414,9 +409,7 @@ spec:
         securityContext: *vm-security-context
         # TSDB the other three write to/query; scheduling them without this buys nothing.
         priorityClassName: homelab-critical
-        # 365d fits the 200Gi PVC only because downsampling shrinks the long tail:
-        # ~23GB raw (0-30d) + ~10GB at 5m (30-180d) + ~2GB at 1h (180-365d) from the
-        # current ~140GB/180d, before IndexDB overhead.
+        # 365d fits the 200Gi PVC only because of the downsampling below.
         retentionPeriod: 365d
         extraArgs:
           # Queries wait on Ceph I/O, not CPU, so the CPU-derived 4 slots fill on an OSD stall and queued

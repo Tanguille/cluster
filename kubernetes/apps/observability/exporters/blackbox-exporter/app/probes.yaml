@@ -17,9 +17,6 @@ spec:
         - ${CLUSTER_NODE_2_IP}
         - ${CLUSTER_NODE_3_IP}
         - ${TRUENAS_IP}
-  metricRelabelings:
-    - targetLabel: service
-      replacement: blackbox-exporter
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/probe_v1.json
 apiVersion: monitoring.coreos.com/v1
@@ -34,9 +31,6 @@ spec:
     staticConfig:
       static:
         - ${TRUENAS_IP}:2049 # nfs
-  metricRelabelings:
-    - targetLabel: service
-      replacement: blackbox-exporter
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/probe_v1.json
 apiVersion: monitoring.coreos.com/v1
@@ -53,9 +47,6 @@ spec:
         - ${K8S_GATEWAY_IP}
   interval: 30s
   scrapeTimeout: 5s
-  metricRelabelings:
-    - targetLabel: service
-      replacement: blackbox-exporter
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/probe_v1.json
 apiVersion: monitoring.coreos.com/v1
@@ -72,9 +63,6 @@ spec:
         - ${OPNSENSE_IP}
   interval: 30s
   scrapeTimeout: 5s
-  metricRelabelings:
-    - targetLabel: service
-      replacement: blackbox-exporter
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/probe_v1.json
 apiVersion: monitoring.coreos.com/v1
@@ -93,6 +81,3 @@ spec:
         - ${ENVOY_INTERNAL_TLS_IP}:443
   interval: 30s
   scrapeTimeout: 5s
-  metricRelabelings:
-    - targetLabel: service
-      replacement: blackbox-exporter
