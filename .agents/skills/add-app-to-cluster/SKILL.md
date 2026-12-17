@@ -73,7 +73,7 @@ Scaffold YAML: [references/manifest-templates.md](references/manifest-templates.
 
 ### 6b. Login: Pocket ID
 
-Every app with a browser UI goes on Pocket ID by default: native OIDC if the app supports it, otherwise an entry in the gateway-oidc ResourceSet. Skip it only when non-browser clients call the hostname. How and the exceptions: [docs/pocket-id.md](../../../docs/pocket-id.md). Ask about the login in the research step.
+Browser-UI apps go on Pocket ID: native OIDC, else a gateway-oidc ResourceSet entry. Details and exceptions: [docs/pocket-id.md](../../../docs/pocket-id.md).
 
 ### 7. Namespace kustomization
 
