@@ -17,9 +17,9 @@ relevant pgbouncer pooler.
 
 | Path | What |
 |------|------|
-| `cloudnative-pg/databases/resourceset.yaml` | `ResourceSet` with one `inputs` entry per app; renders its `DatabaseRole` and `Database` |
+| `cloudnative-pg/databases/resourceset.yaml` | `ResourceSet` with one `inputs` entry per app; renders its `DatabaseRole` and `Database` (role only with `database: disabled`) |
 | `cloudnative-pg/databases/roles/<app>.sops.yaml` | `kubernetes.io/basic-auth` Secret (`<app>-db`) holding the role password |
-| `cloudnative-pg/databases/orbit.yaml` | The exception: a database with its own locale. Role-only inputs set `database: disabled` |
+| `cloudnative-pg/databases/orbit.yaml` | The exception: a database with its own locale |
 
 The Flux Kustomization **`cloudnative-pg-databases`** (`dependsOn: cloudnative-pg-cluster`, `wait: true`)
 reconciles all of it. It is separate from `cloudnative-pg-cluster` so a single DB-provisioning failure
@@ -58,7 +58,8 @@ password into the app's own Secret.
 2. Reference it in `cloudnative-pg/databases/kustomization.yaml` (`- roles/<app>.sops.yaml`).
 3. Add an `inputs` entry in `cloudnative-pg/databases/resourceset.yaml`: `name` is the database and the Secret
    prefix, and the role with `-` replaced by `_` (`paperless-ngx` logs in as `paperless_ngx`). Add `extensions:`
-   if the DB uses any, `connect:` for any other role that must reach it.
+   if the DB uses any, `connect:` for any other role that must reach it, `inRoles:` for role memberships. Any
+   other role attribute needs a new field in the template first.
 
 ### Gotchas
 
@@ -90,4 +91,3 @@ password into the app's own Secret.
    `flate build ks cloudnative-pg-databases -n database | kubectl apply --server-side --force-conflicts --dry-run=server -f -`.
 2. `kustomize build` the touched app dir.
 3. Confirm every edited `*.sops.yaml` is re-encrypted (`ENC[…]`, no plaintext) before committing.
-4. Confirm the basic-auth password equals the app's existing runtime password.
