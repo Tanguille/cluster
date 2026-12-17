@@ -79,7 +79,7 @@ spec:
         parentRefs:
           - name: envoy-internal
             namespace: network
-        # Rule names are targeted by omniroute-oidc (ks.yaml).
+        # The gateway-oidc ResourceSet (security/pocket-id) gates the dashboard rule by name.
         rules:
           - name: api
             matches:
