@@ -69,9 +69,6 @@ spec:
                   secretKeyRef:
                     name: hermes-oidc-credentials
                     key: client_secret
-            envFrom:
-              - secretRef:
-                  name: hermes-secret
             probes:
               startup:
                 enabled: true
