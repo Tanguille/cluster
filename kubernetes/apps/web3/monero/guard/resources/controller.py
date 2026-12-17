@@ -17,11 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-# temp1 is the Composite sensor, which is what the drives' 70C rating specifies and
-# what smartctl reports. temp2-temp4 are internal die sensors that run ~9C hotter and
-# carry no comparable rating, so including them gated a Composite threshold against
-# the wrong reading. Fewer series also means fewer chances for a single missing sample
-# to fail the identity check and latch a node closed.
+# temp1 is the Composite sensor, which the drives' 70C rating specifies; temp2-temp4 are hotter die sensors.
 SENSORS = types.MappingProxyType({
     # empty tuple = no NVMe sensors on this node (control-1 is a VM with a properly cooled NVMe); it is gated on CPU
     # headroom instead, which is what every `if sensors` branch below keys off.
@@ -35,10 +31,7 @@ PRIORITY = ("control-1", "control-2", "control-3")
 ENDPOINT = "http://vmauth-victoria-metrics-internal.observability.svc.cluster.local:8427"
 EVALUATION_INTERVAL_SECONDS = 30
 SOURCE_SAMPLE_MAX_AGE_SECONDS = 120
-# The CPU path joins cadvisor, which scrapes at 60s where the other six sources scrape at 20s,
-# and query_cpu dates the observation by min() across all of them. At 120s control-1 ran an age
-# p99 of 102s against that ceiling and self-invalidated 465 times in 10.26d (45 and 49 on the
-# NVMe nodes), each latching a 600s recovery dwell that drained the miner that caused it.
+# The CPU path joins cadvisor, which scrapes at 60s against 20s elsewhere: docs/xmrig-solar-mining.md#known-and-accepted
 CPU_SAMPLE_MAX_AGE_SECONDS = 180
 # 7 serial queries per CPU evaluation: at 10s a hung VictoriaMetrics blocked 70s against a 30s interval
 HTTP_TIMEOUT_SECONDS = 5
@@ -126,17 +119,17 @@ def cpu_value(observation):
 
 
 class VictoriaMetricsClient:
-    def __init__(self, endpoint, transport=None, timeout=HTTP_TIMEOUT_SECONDS, step_seconds=120):
-        self.endpoint = endpoint.rstrip("/")
-        self.transport = transport or _HTTPTransport(timeout)
-        self.step = f"{int(step_seconds)}s"
+    def __init__(self, endpoint, step_seconds):
+        self.endpoint = endpoint
+        self.step = f"{step_seconds}s"
 
     def _query(self, expression, evaluation):
         # explicit step: default 5m step makes timestamp(a or b) snap to 5-min boundaries,
         # which made 60% of freshness checks fail; step=max_age also bounds VM lookbehind
         params = {"query": expression, "time": evaluation.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"), "step": self.step}
         try:
-            payload = self.transport.get(self.endpoint + "/api/v1/query", params)
+            with urllib.request.urlopen(f"{self.endpoint}/api/v1/query?{urllib.parse.urlencode(params)}", timeout=HTTP_TIMEOUT_SECONDS) as response:
+                payload = json.load(response)
         except urllib.error.HTTPError as exc:
             # a rejected query is undiagnosable without its text: 40h of bare 422s went unseen
             raise ValueError(f"VictoriaMetrics rejected ({exc.code}): {expression}") from exc
@@ -233,29 +226,12 @@ class VictoriaMetricsClient:
         return CPUObservation(host, xmrig, presence)
 
 
-class _HTTPTransport:
-    def __init__(self, timeout=HTTP_TIMEOUT_SECONDS):
-        self.timeout = timeout
-
-    def get(self, url, params):
-        request = urllib.request.Request(url + "?" + urllib.parse.urlencode(params))
-        with urllib.request.urlopen(request, timeout=self.timeout) as response:
-            return json.load(response)
-
-
 class GuardController:
-    def __init__(self, telemetry, clock=time.monotonic, wall_clock=lambda: datetime.now(timezone.utc)):
-        self.telemetry = telemetry
-        self.clock, self.wall_clock = clock, wall_clock
-        # Trip 65C / recover 62C on Composite, against a 70C drive rating. Over 1151 measured
-        # miner starts the rise is p50 0.88 / p90 1.13 / p99 1.35 C/min. Trip-to-drain is 135s
-        # (30s evaluation + 60s dwell + 30s KEDA poll + 15s drain) = 3.0C at p99. Real bursts
-        # under these parameters peaked at p50 67.8 / p90 68.8 / max 69.8C, so the margin to the
-        # rating is 0.2C and nothing may be loosened.
+    def __init__(self, telemetry, clock=time.monotonic):
+        self.telemetry, self.clock = telemetry, clock
+        # Measured margin to the 70C drive rating is 0.2C, so loosen nothing: docs/xmrig-solar-mining.md#timing-budget
         # max_gap is each node's slowest scrape: it dates the freshness check, the anti-replay gap
-        # and the dwell reset, which must agree or a gap inside one budget resets dwell under
-        # another. control-1's NVMe is properly cooled and it has no panic limit; a busy CPU carries no
-        # equivalent of a drive's absolute rating.
+        # and the dwell reset, which must agree or a gap inside one budget resets dwell under another.
         self.policies = {
             "control-1": DwellPolicy(50, 70, 600, 120, CPU_SAMPLE_MAX_AGE_SECONDS),
             "control-2": DwellPolicy(62, 65, 180, 60, panic_limit=67),
@@ -273,11 +249,8 @@ class GuardController:
         self._last_source_stamps = {node: {} for node in SENSORS}
 
     def _new_source_set(self, node, sources):
-        # Keyed by source identity, not position: a miner starting or stopping adds or removes
-        # the xmrig source, and comparing by position made that look like tampering. It failed
-        # control-1 closed 19 times in 12h, draining the miner, which changed the set back.
-        # Only keys in both sets are comparable; a genuinely new key is exempt for one cycle
-        # rather than the whole evaluation going unchecked.
+        # Keyed by source identity: a miner starting or stopping adds or removes the xmrig source, which is
+        # not tampering. Only keys in both sets are compared, so a new key is exempt for one cycle.
         stamps = {key: source.timestamp.timestamp() for key, source in sources.items()}
         previous = self._last_source_stamps[node]
         shared = stamps.keys() & previous.keys()
@@ -288,16 +261,8 @@ class GuardController:
         self._last_source_stamps[node] = stamps
         return True
 
-    def _evaluate_freshness(self, node, samples, evaluation):
-        # Name the source that failed: control-1's recurring bare "stale or future source"
-        # lines (465 in 10d) said nothing about which of host/presence/xmrig tripped, so the
-        # scrape that aged out could not be read off the log.
-        policy = self.policies[node]
-        stale = sorted(key for key, item in samples.items() if not _fresh(item.timestamp, evaluation, policy.max_gap))
-        raise ValueError(f"stale or future source: {', '.join(map(str, stale))}")
-
     def evaluate(self, evaluation=None):
-        evaluation = evaluation or self.wall_clock()
+        evaluation = evaluation or datetime.now(timezone.utc)
         now = self.clock()
         for node, sensors in SENSORS.items():
             try:
@@ -318,8 +283,10 @@ class GuardController:
                     stamp = min(item.timestamp for item in samples.values())
                     self.metrics["cpu_non_xmrig"][node] = value
                 policy = self.policies[node]
-                if not all(_fresh(item.timestamp, evaluation, policy.max_gap) for item in samples.values()):
-                    self._evaluate_freshness(node, samples, evaluation)
+                # Name the source that aged out, so the late scrape can be read off the log.
+                stale = [str(key) for key, item in samples.items() if not _fresh(item.timestamp, evaluation, policy.max_gap)]
+                if stale:
+                    raise ValueError(f"stale or future source: {', '.join(sorted(stale))}")
                 safe = policy.observe(value, stamp, now, sources_advanced=self._new_source_set(node, samples))
                 self.metrics["source_age_seconds"][node] = max(0.0, evaluation.timestamp() - min(item.timestamp for item in samples.values()).timestamp())
                 self.metrics["safe"][node] = int(safe)

@@ -1,0 +1,19 @@
+---
+# The webapp's own Pocket ID sign-in (the self_hosted dashboard-auth plugin), not the gateway wall:
+# hermes-webapp-oidc and hermes-app-oidc prove the browser to Envoy, but the app still asks for its
+# own session. This client feeds HERMES_DASHBOARD_OIDC_CLIENT_ID and _CLIENT_SECRET in the HelmRelease.
+# Two callbacks: the webapp redirects to its declared public_url, the dashboard to the forwarded host.
+apiVersion: pocketid.internal/v1alpha1
+kind: PocketIDOIDCClient
+metadata:
+  name: hermes
+spec:
+  launchUrl: https://hermes.${SECRET_DOMAIN}
+  callbackUrls:
+    - https://hermes.${SECRET_DOMAIN}/auth/callback
+    - https://hermes-admin.${SECRET_DOMAIN}/auth/callback
+  pkceEnabled: true
+  skipConsent: true
+  allowedUserGroups:
+    - groupName: admins
+  # Default Secret keys (client_id, client_secret, discovery_url); the HelmRelease reads two of them.
