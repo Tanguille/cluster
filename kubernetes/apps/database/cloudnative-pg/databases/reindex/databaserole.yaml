@@ -11,6 +11,7 @@ spec:
   login: true
   # pg_maintain allows REINDEX on tables it doesn't own, pg_read_all_data makes their statistics visible,
   # and cnpg_metrics_exporter already has CONNECT on every database.
+  # It can read every app's rows, so guard maintenance-password like the superuser Secret.
   inRoles:
     - cnpg_metrics_exporter
     - pg_maintain
