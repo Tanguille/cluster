@@ -7,19 +7,18 @@ metadata:
 spec:
   # Pocket ID login in front of a browser-only HTTPRoute: a client plus an Envoy SecurityPolicy per route.
   # routes: HTTPRoute (and client) name to hostname prefix.
-  # section (optional): gate only that named rule, on every route in the entry. A route without that rule gets no login.
+  # sections (optional): route name to the one named rule the login covers; the route's other rules stay open.
   # No wait: a client is not Ready while Pocket ID is down, and that must not fail the set.
   inputs:
     - namespace: ai
       routes:
         agentgateway-ui: agentgateway
         memini: memini
-        radiance: radiance
-    - namespace: ai
-      # /v1 stays open for API clients.
-      section: dashboard
-      routes:
         omniroute: omniroute
+        radiance: radiance
+      sections:
+        # /v1 stays open for API clients.
+        omniroute: dashboard
     - namespace: default
       routes:
         changedetection: changedetection
@@ -105,8 +104,8 @@ spec:
         - group: gateway.networking.k8s.io
           kind: HTTPRoute
           name: << $name >>
-          <<- if hasKey inputs "section" >>
-          sectionName: << inputs.section >>
+          <<- with get (get inputs "sections" | default dict) $name >>
+          sectionName: << . >>
           <<- end >>
       oidc:
         provider:

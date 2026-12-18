@@ -4,7 +4,7 @@ kind: PocketIDOIDCClient
 metadata:
   name: karakeep
   annotations:
-    # Keeps the client and its credentials when it moves to another Kustomization.
+    # Temporary, for the move into gateway-oidc: deleting this Kustomization then leaves the client and its credentials.
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   launchUrl: https://karakeep.${SECRET_DOMAIN}
