@@ -188,7 +188,7 @@ KTQ (keptn's `ktq-v1` trellis format through the radiance-ktq plugins, Apache-2.
 - Not switched: the quality gap is within chance and the rule is clearly better quality at similar speed. The MTP crash was the gemm GPU memory fault also seen on IQ4R.
 - Radiance 2.10.1 refuses our IQR experts on gfx1201 (radiance #1343), so the next KTQ arm is stock 2.10.1 + r0.6.14 (built for 2.10.1) with m400 and m464, which load through KTQ's own MoE plugin.
 
-saber-engine 26.12.4.1 (FITQ packs, radiance suspended): three nights failed before a bench ran, on an llmkube config refusal, the Renovate rename (#8026) and saber's `--fn-pin auto`, which only accepts 24 CPUs (the pod sees 12; `--fn-pin off`). Stock, Swift, ThinkingCap and Swift Uncensored Heretic run from 2026-12-18 01:00.
+saber-engine 26.12.4.1 (FITQ packs, radiance suspended), 2026-12-18. Three earlier nights failed before a bench ran, on an llmkube config refusal, the Renovate rename (#8026) and saber's `--fn-pin auto`, which only accepts 24 CPUs (the pod sees 12; `--fn-pin off`). Launch80 stock FITQ (30.5 GiB): BetterBench 243 / 610 / 606, prodshape 37 tok/s (TTFT p50 10.0 s) against radiance's 366, the agent replay 1,106 s against 81 s, QualityBench quick 129/42/82/17/28/34 without LiveCodeBench (its scoring container crashed). saber wins one short request and loses every long, prefix-sharing session by about 10x. The Swift, ThinkingCap and Swift Uncensored packs (37.3 GiB) ran out of VRAM at start with the stock pack's 1M context.
 
 ### qwen-3.8 against Inkling (2026-11-27, same build, same card)
 
