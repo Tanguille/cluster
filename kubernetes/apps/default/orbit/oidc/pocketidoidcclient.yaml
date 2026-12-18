@@ -3,6 +3,9 @@ apiVersion: pocketid.internal/v1alpha1
 kind: PocketIDOIDCClient
 metadata:
   name: orbit
+  annotations:
+    # Temporary, for the move into gateway-oidc: deleting this Kustomization then leaves the client and its credentials.
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   launchUrl: https://orbit.${SECRET_DOMAIN}
   callbackUrls:
