@@ -174,6 +174,7 @@ Method: one R9700 at 210 W, live traffic on top, one run each. Each build served
 | NeuralNotwerk Heretic-v2 IQ4R attn8 e4m3 (uncensored) | 216 / 348 / 423 | 376 (1.27 s) | 126/48/80/17/30/37/12 |
 | davetha uncensored IQ4R, 12-05 drafter | 208 / 618 / 777 | 240 (3.28 s) | 122/46/82/17/31/35/11 |
 | F1nderr2 Fable-5-Coding IQ4R, MTP drafter | 220 / 665 / 813 | 389 (1.08 s) | 126/47/79/15/31/37/9 |
+| davetha Swift MX3.2 (36.9 GiB, 1.75M-token floor) | 197 / 569 / 693 | 376 (0.67 s) | 128/46/81/16/32/35/10 |
 
 - Swift on 2026-12-15 (depth 7, against the pre-1215 IQ4R): 618 / 748 at 8 / 16 against 600 / 758, prodshape 343 against 346, LiveCodeBench 12 against 11 of 18, and about a third of the tokens (IFEval 1,575 against 6,635 a reply, MMLU-Pro 829 against 2,205).
 - Swift and Unbound beat the base on prodshape (+7%, +10%) and lose on LiveCodeBench; Unbound also on MMLU-Pro. Heretic-v2 keeps the quality but loses 43% at 8 sessions on BetterBench (prodshape +3%). davetha's uncensored build carries the pre-1215 drafter and loses 34% on prodshape. Fable-5-Coding (a coding fine-tune with an MTP head) is the fastest on BetterBench but does not code better here. Finalists get the full QualityBench before any switch.
