@@ -1,0 +1,76 @@
+---
+apiVersion: klio.cnpg.io/v1alpha1
+kind: Server
+metadata:
+  name: klio
+spec:
+  image: ghcr.io/cloudnative-pg/klio:v0.1.2@sha256:7c0156aa9047b5669250e800f9d59a2a264ac628517d5cc3b33f2c01c04dccab
+  tls:
+    serverIdentity:
+      volume:
+        secret:
+          secretName: klio-server-tls
+      certPath: tls.crt
+      keyPath: tls.key
+    clientCa:
+      volume:
+        secret:
+          secretName: klio-client-ca
+          items:
+            - key: ca.crt
+              path: ca.crt
+      path: ca.crt
+  storage:
+    pvcTemplate:
+      accessModes:
+        - ReadWriteOnce
+      storageClassName: ceph-block
+      resources:
+        requests:
+          # Up to 3 days of WAL at ~20GB a day, the base backups and 20GB of Kopia caches; a full volume stops all backups.
+          storage: 150Gi
+  tier1:
+    encryption: &encryption
+      volume:
+        secret:
+          secretName: klio-encryption
+      keyPath: encryption-key.age
+      identityPath: identity.txt
+    compression: &compression
+      algorithm: zstd
+  tier2:
+    encryption: *encryption
+    compression: *compression
+    s3:
+      # Shares the bucket with barman, which writes under <serverName>/.
+      bucketName: cloudnative-pg
+      prefix: klio/
+      endpoint: "${SECRET_R2_HOST}"
+      region: auto
+      accessKeyId:
+        name: cloudnative-pg-secret
+        key: aws-access-key-id
+      secretAccessKey:
+        name: cloudnative-pg-secret
+        key: aws-secret-access-key
+  template:
+    spec:
+      priorityClassName: homelab-critical
+      containers:
+        - name: server
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: klio-server
+            - name: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
+              value: http://vmsingle-victoria-metrics.observability.svc.cluster.local:8428/opentelemetry/v1/metrics
+            - name: OTEL_TRACES_EXPORTER
+              value: none
+            # VictoriaLogs already collects stdout.
+            - name: OTEL_LOGS_EXPORTER
+              value: none
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 2Gi
