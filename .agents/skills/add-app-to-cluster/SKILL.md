@@ -92,6 +92,6 @@ Or run the full local PR check: `bash .agents/skills/pr-review/scripts/validate-
 ### 9. PR (ask before push)
 
 Show the user the created files and get confirmation before committing. Stage the new app
-directory, the namespace `kustomization.yaml` and, for a gateway login, `kubernetes/apps/security/pocket-id/gateway-oidc/resourceset.yaml` by path, commit as
+directory, the namespace `kustomization.yaml` and, for a Pocket ID login, `resourceset-gateway.yaml` or `resourceset-native.yaml` in `kubernetes/apps/security/pocket-id/gateway-oidc/` by path, commit as
 `feat(<namespace>): add <app-name>`, then push and open the PR per the
 [atomic finish rule](../handoff/SKILL.md#the-atomic-finish-rule).
