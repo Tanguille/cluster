@@ -81,7 +81,7 @@ agent:
   # Qwen4's template has no medium (radiance maps it to high); high is its own default. qwen-4-auto overrides it.
   reasoning_effort: high
   # Unlike SOUL.md, this block also reaches delegate_task subagents, which trip the breaker most. Shared rules live
-  # here, not in each SOUL.md; rules Hermes learns later still land in a SOUL.md.
+  # here, not in each SOUL.md; main-agent-only rules (the 8-ball gate) and rules Hermes learns later stay in SOUL.md.
   environment_hint: >-
     ToolHive: never guess a tool name or argument; call mcp__toolhive__find_tool first when unsure.
     Three failed ToolHive calls in a row (find_tool included) pause every ToolHive tool for 60 s for
@@ -129,7 +129,3 @@ agent:
 
     - A `dangling-reference` lint warning on a skill write means the skill cites a file it does not
     have: write that file or drop the pointer in the same turn.
-
-    - Main agents only, not delegated subagents: before waking an agent, reading many items, a long
-    search or posting, ask 8-ball (skill d3-decisions) whether it is needed: act only on a clear
-    verdict, fail open when it is unsure or errors, and label what the work showed.
