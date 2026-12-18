@@ -25,11 +25,11 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: gateway-oidc
-  namespace: &namespace security
+  namespace: security
 spec:
   # Separate from the apps: a Pocket ID outage only takes the logins down, never an app or its dependents.
   # No dependsOn pocket-id: a failed Pocket ID upgrade must not block a change to the logins.
+  # No targetNamespace: each object names its own namespace.
   interval: 1h
   path: ./kubernetes/apps/security/pocket-id/gateway-oidc
   prune: true
-  targetNamespace: *namespace

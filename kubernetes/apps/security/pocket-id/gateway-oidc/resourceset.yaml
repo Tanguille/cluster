@@ -4,6 +4,7 @@ apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
 metadata:
   name: gateway-oidc
+  namespace: security
 spec:
   # Pocket ID login in front of a browser-only HTTPRoute: a client plus an Envoy SecurityPolicy per route.
   # routes: HTTPRoute (and client) name to hostname prefix.
