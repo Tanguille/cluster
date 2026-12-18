@@ -16,7 +16,8 @@ spec:
         name: cloudnative-pg-secret
         key: aws-secret-access-key
     data:
-      compression: zstd
+      # Not zstd: barman then uploads parts of unequal length, which R2 rejects (InvalidPart).
+      compression: gzip
     wal:
       compression: zstd
       maxParallel: 4
