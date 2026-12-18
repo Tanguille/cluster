@@ -177,9 +177,10 @@ Method: one R9700 at 210 W, live traffic on top, one run each. Each build served
 | davetha Swift MX3.2 (36.9 GiB, 1.75M-token floor) | 197 / 569 / 693 | 376 (0.67 s) | 128/46/81/16/32/35/10 |
 | StillDeadcode IQ4R-L 1215 (41.8 GiB, 930K-token floor) | 198 / 602 / 751 | 351 (1.02 s) | 128/44/82/17/30/36/12 |
 | StillDeadcode IQ3R-L 1215 (39.4 GiB, 1.33M-token floor), daytime | 149 / 501 / 704 | 361 (0.82 s) | 125/47/80/17/28/35/10 |
+| StillDeadcode IQ5R-S 1215 (43.0 GiB, 512K context: at 1M one session leaves the experts 0.8 GiB short) | 201 / 591 / 723 | 363 (0.98 s) | 127/45/79/17/30/36/11 |
 
 - Swift on 2026-12-15 (depth 7, against the pre-1215 IQ4R): 618 / 748 at 8 / 16 against 600 / 758, prodshape 343 against 346, LiveCodeBench 12 against 11 of 18, and about a third of the tokens (IFEval 1,575 against 6,635 a reply, MMLU-Pro 829 against 2,205).
-- Swift and Unbound beat the base on prodshape (+7%, +10%) and lose on LiveCodeBench; Unbound also on MMLU-Pro. Heretic-v2 keeps the quality but loses 43% at 8 sessions on BetterBench (prodshape +3%). davetha's uncensored build carries the pre-1215 drafter and loses 34% on prodshape. Fable-5-Coding (a coding fine-tune with an MTP head) is the fastest on BetterBench but does not code better here. Finalists get the full QualityBench before any switch.
+- Swift and Unbound beat the base on prodshape (+7%, +10%) and lose on LiveCodeBench; Unbound also on MMLU-Pro. Heretic-v2 keeps the quality but loses 43% at 8 sessions on BetterBench (prodshape +3%). davetha's uncensored build carries the pre-1215 drafter and loses 34% on prodshape. Fable-5-Coding (a coding fine-tune with an MTP head) is the fastest on BetterBench but does not code better here. The IQ3R-L to IQ5R-S sizes score within noise of IQ4R; the larger ones only cost cache room. Finalists get the full QualityBench before any switch.
 
 KTQ (keptn's `ktq-v1` trellis format through the radiance-ktq plugins, Apache-2.0, on the stock image) on 2026-12-11, radiance 2.9.0 + r0.6.6, m401 against the IQ4R of that day (depth 7):
 
