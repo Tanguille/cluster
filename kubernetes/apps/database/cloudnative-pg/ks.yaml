@@ -32,6 +32,46 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: cloudnative-pg-klio
+  namespace: &namespace database
+spec:
+  targetNamespace: *namespace
+  dependsOn:
+    - name: cert-manager
+      namespace: cert-manager
+  path: ./kubernetes/apps/database/cloudnative-pg/klio/app
+  prune: true
+  wait: true
+  interval: 30m
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cloudnative-pg-klio-server
+  namespace: &namespace database
+spec:
+  targetNamespace: *namespace
+  dependsOn:
+    # cloudnative-pg has the Secret with the R2 credentials.
+    - name: cloudnative-pg
+    - name: cloudnative-pg-klio
+    - name: rook-ceph-cluster
+      namespace: rook-ceph
+  path: ./kubernetes/apps/database/cloudnative-pg/klio/server
+  prune: true
+  # Not wait: the Server has no status, so it would count as ready before its pod runs.
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: StatefulSet
+      name: klio-klio
+      namespace: *namespace
+  interval: 30m
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: cloudnative-pg-cluster
   namespace: &namespace database
 spec:

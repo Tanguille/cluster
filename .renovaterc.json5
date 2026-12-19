@@ -287,6 +287,12 @@
       matchPackageNames: ["ghcr.io/home-operations/vchord"]
     },
     {
+      description: "Klio operator chart and the server image, which must match",
+      groupName: "klio",
+      matchPackageNames: ["/cloudnative-pg/klio/"],
+      minimumGroupSize: 2
+    },
+    {
       description: "obico web and ml-api images move together",
       groupName: "obico",
       matchPackageNames: ["/gabe565\\/obico/"],
