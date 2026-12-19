@@ -7,8 +7,6 @@ metadata:
   namespace: &namespace observability
 spec:
   targetNamespace: *namespace
-  dependsOn:
-    - name: prometheus-operator-crds
   path: ./kubernetes/apps/observability/exporters/smartctl-exporter/app
   prune: true
   interval: 30m

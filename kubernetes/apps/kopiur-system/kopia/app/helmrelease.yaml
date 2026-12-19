@@ -27,7 +27,7 @@ spec:
                   name: kopia-secret
             args:
               - --without-password
-              # homepage's widget calls /api/v1/* without a CSRF token; accepted LAN drive-by risk behind envoy-internal.
+              # homepage's widget calls /api/v1/* without a CSRF token.
               - --disable-csrf-token-checks
             probes:
               liveness: &probes

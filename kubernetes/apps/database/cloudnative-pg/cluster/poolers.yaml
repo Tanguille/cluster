@@ -85,3 +85,14 @@ spec:
         pgbouncer:
           poolMode: << inputs.poolMode >>
           parameters: << inputs.parameters | toYaml | nindent 12 >>
+    # CNPG makes no PDB for Poolers; maxUnavailable so a scale-down never blocks drains.
+    - apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: << inputs.name >>-pooler
+        namespace: database
+      spec:
+        maxUnavailable: 1
+        selector:
+          matchLabels:
+            cnpg.io/poolerName: << inputs.name >>

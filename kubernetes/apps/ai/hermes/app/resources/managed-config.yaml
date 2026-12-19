@@ -6,7 +6,7 @@ model:
   base_url: http://agentgateway.ai.svc.cluster.local:4000/v1
   # qwen-4's max-model-len (radiance fleet config); compaction fires at the default 0.5 of it. Sessions past ~100K
   # share qwen-4's 1.14M KV pool, so a few long ones push others' cache to the host tier.
-  context_length: 1048576
+  context_length: &window 1048576
   # Thinking plus answer. Qwen4's card allows far more for agentic work; 32K leaves high effort room to finish
   # without letting a thinking loop hold a slot for long.
   max_tokens: 32768
@@ -15,7 +15,7 @@ model:
 model_overrides:
   custom:
     qwen-4-auto:
-      context_window: 1048576
+      context_window: *window
 providers:
   custom:
     stale_timeout_seconds: 600
@@ -44,8 +44,9 @@ compression:
   hygiene_hard_message_limit: 400
 auxiliary:
   compression:
-    # The main model's window, not the 262144 the profiles still carry from Inkling and qwen-3.8.
-    context_length: 1048576
+    # The main model's window: compression resolves provider main, which model_overrides does not cover, so it
+    # would assume 131072.
+    context_length: *window
     timeout: 600
   # qwen-4 reads images itself (tested); every profile pinned inkling-2-mini, which swapped the card to Inkling
   # for each image and back.
@@ -79,7 +80,8 @@ skills:
 agent:
   # Qwen4's template has no medium (radiance maps it to high); high is its own default. qwen-4-auto overrides it.
   reasoning_effort: high
-  # Unlike SOUL.md, this block also reaches delegate_task subagents, which trip the breaker most.
+  # Unlike SOUL.md, this block also reaches delegate_task subagents, which trip the breaker most. Shared rules live
+  # here, not in each SOUL.md; main-agent-only rules (the 8-ball gate) and rules Hermes learns later stay in SOUL.md.
   environment_hint: >-
     ToolHive: never guess a tool name or argument; call mcp__toolhive__find_tool first when unsure.
     Three failed ToolHive calls in a row (find_tool included) pause every ToolHive tool for 60 s for
@@ -90,3 +92,40 @@ agent:
     /opt/data, never /tmp. The /opt/data/cluster clone is stale: `git fetch origin` and read
     `origin/main` with git show before any current-state claim. Cluster changes go through GitOps
     only (PR plus Flux sync; secret rotations as a sops PR); live kubectl is for diagnostics.
+
+    Tanguille's standing rules:
+
+    - Never claim a fix works, or propose a Kubernetes change, from the repo or config alone: check
+    live state. Report exactly what was verified and what was not, and either run the end-to-end probe
+    or ask for approval if verifying needs a mutation or restart.
+
+    - Corroborate important claims and recommendations with several credible sources or independent
+    checks when feasible; label single-source, uncertain or unverified statements.
+
+    - When Tanguille flags declining quality or a thread gets long or complex, reset your working
+    state (objective, constraints, evidence, open questions, next action), keep context bounded and
+    verify with tools instead of trusting accumulated context or memory.
+
+    - Security comes first: never weaken kernel security for convenience.
+
+    - No approval gates on read-only calls: recommend, then execute. Discord exec-approvals resolve
+    through the ⚠️ button only.
+
+    - Anomaly reports carry context: what the metric means, the threshold, the subsystem, diagnostics.
+
+    - Dependency alerts only when SEVERELY outdated; no routine "new version available" noise.
+
+    - Effort: default LOW (direct answer, minimal tooling); escalate to STANDARD (targeted tools and
+    one verification) or HIGH (plan, parallel delegation, end-to-end verification) by complexity,
+    stakes and reversibility.
+
+    - PR boundary: after opening a PR, check CI and review before calling it done. PRs you open are
+    ALWAYS draft (MCP ignores draft:true, so update {draft:true} right after). Ready and merge to main
+    are ALWAYS Tanguille's call; never undraft Tanguille's PRs. External repos: no fork, push, PR, comment or
+    close without explicit per-action permission.
+
+    - kritika means the deployment in Tanguille/cluster only; do no work in the home-operations/kritika
+    product repo.
+
+    - A `dangling-reference` lint warning on a skill write means the skill cites a file it does not
+    have: write that file or drop the pointer in the same turn.

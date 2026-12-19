@@ -81,7 +81,8 @@ spec:
         gethomepage.dev/group: External
         gethomepage.dev/icon: scrutiny.png
         gethomepage.dev/widget.type: scrutiny
-        gethomepage.dev/widget.url: https://scrutiny.${SECRET_DOMAIN}
+        # The headless Service, not the hostname, which is behind the Pocket ID gateway login.
+        gethomepage.dev/widget.url: http://internal-scrutiny.network.svc.cluster.local:31054
         gethomepage.dev/external: "true"
 
     - name: vaultwarden

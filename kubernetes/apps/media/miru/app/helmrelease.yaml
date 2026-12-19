@@ -9,7 +9,7 @@ spec:
     kind: OCIRepository
     spec:
       ref:
-        tag: 2.7.0
+        tag: 2.8.0
       url: oci://ghcr.io/hononeko/charts/miru
   interval: 30m
   values:
@@ -26,19 +26,20 @@ spec:
     integrations:
       seerr:
         enabled: true
-    auth:
-      cookieSecure: always
-      # Pocket ID next to the password login. A first sign-in creates a separate SSO account; its role
-      # comes from the groups on every login, and a user in no listed group is refused.
-      oidc:
+    metrics:
+      enabled: true
+      serviceMonitor:
         enabled: true
-        redirectUri: https://miru.${SECRET_DOMAIN}/api/v1/auth/oidc/callback
-        displayName: Pocket ID
-        adminGroups: admins
-    # Issuer, client id and secret, under the names Miru reads (miru-sso in ks.yaml).
-    extraEnvFrom:
-      - secretRef:
-          name: miru-sso-oidc-credentials
+      grafanaOperator:
+        enabled: true
+        allowCrossNamespaceImport: true
+        instanceSelector:
+          matchLabels:
+            grafana.internal/instance: grafana
+    # The gateway login (security/pocket-id gateway-oidc) is the only one. Like sonarr and qui, any pod in the
+    # namespaces media-ingress-allowlist admits (media, default, observability, network) reaches Miru without a login.
+    auth:
+      mode: none
     httpRoute:
       enabled: true
       annotations:

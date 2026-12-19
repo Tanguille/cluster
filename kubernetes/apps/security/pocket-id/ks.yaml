@@ -10,7 +10,7 @@ spec:
   path: ./kubernetes/apps/security/pocket-id/app
   prune: true
   targetNamespace: *namespace
-  # <app>-oidc Kustomizations depend on it, so it counts as ready only once Pocket ID runs.
+  # The <app>-oidc Kustomizations depend on it, so it counts as ready only once Pocket ID runs.
   wait: true
   components:
     - ../../../../components/kopiur
@@ -28,8 +28,7 @@ metadata:
   namespace: &namespace security
 spec:
   # Separate from the apps: a Pocket ID outage only takes the logins down, never an app or its dependents.
-  dependsOn:
-    - name: pocket-id
+  # No dependsOn pocket-id: a failed Pocket ID upgrade must not block a change to the logins.
   interval: 1h
   path: ./kubernetes/apps/security/pocket-id/gateway-oidc
   prune: true

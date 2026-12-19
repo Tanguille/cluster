@@ -19,6 +19,8 @@ drop index concurrently if exists torrents_torrent_sources_created_at_idx;
 drop index concurrently if exists torrents_torrent_sources_seeders_idx;
 drop index concurrently if exists torrents_torrent_sources_leechers_idx;
 drop index concurrently if exists torrents_torrent_sources_import_id_idx;
+-- Every seeder update changes updated_at, so this one also blocks HOT updates.
+drop index concurrently if exists torrents_torrent_sources_updated_at_idx;
 drop index concurrently if exists torrent_contents_size_idx;
 drop index concurrently if exists torrent_contents_episodes_idx;
 drop index concurrently if exists torrent_contents_release_group_idx;
@@ -38,12 +40,7 @@ drop index concurrently if exists content_popularity_idx;
 \echo 'bitmagnet schema is not version 20: index drops skipped, re-check prune-maintenance.sql'
 \endif
 
--- A failed concurrent rebuild leaves an invalid copy that still takes writes.
+-- A failed concurrent rebuild leaves an invalid copy that still takes writes; only the owner can drop it.
 select format('drop index concurrently %s', indexrelid::regclass) from pg_index
 where indrelid = 'torrent_files'::regclass and not indisvalid \gexec
--- Cascading deletes bloat torrent_files' indexes (1.1x the heap fresh, 3.5x measured); rebuild past 2x.
-select pg_indexes_size('torrent_files') > 2 * pg_relation_size('torrent_files') as rebuild \gset
-\if :rebuild
-reindex table concurrently torrent_files;
-\endif
 \set ON_ERROR_STOP on

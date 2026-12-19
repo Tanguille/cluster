@@ -9,7 +9,7 @@ spec:
     kind: OCIRepository
     spec:
       ref:
-        tag: 1.21.4
+        tag: 1.21.5
       url: oci://ghcr.io/rook/rook-ceph-cluster
   interval: 1h
   values:
@@ -42,7 +42,7 @@ spec:
     cephImage:
       # Spelled out so Renovate tracks the image.
       repository: quay.io/ceph/ceph
-      tag: v21.2.0@sha256:c9e6ed4ac3fcf67b28f38358bb9619dee4d1dfb96ddd4b9b583eee316a15f04d
+      tag: v21.2.1@sha256:b50269589f61b5c4ffa23d98b861b1584a1c300d1874599dd408b5f2a96d7244
     cephClusterSpec:
       priorityClassNames:
         crashcollector: homelab-critical
@@ -103,13 +103,6 @@ spec:
       dashboard:
         ssl: false
         prometheusEndpoint: http://vmsingle-victoria-metrics.observability.svc.cluster.local:8428
-      mgr:
-        modules:
-          # Active mgr holds 4Gi vs 189Mi on the standby; both optional modules dropped
-          - name: diskprediction_local
-            enabled: false
-          - name: insights
-            enabled: false
       network:
         provider: host
         addressRanges:

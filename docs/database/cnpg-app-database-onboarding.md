@@ -1,14 +1,14 @@
-# App database onboarding — CNPG `Database` CR + managed roles
+# App database onboarding: CNPG `Database` and `DatabaseRole` CRs
 
 Apps in this repo get their PostgreSQL role and database **declaratively from CloudNativePG**, not
 from an init-container.
 
 Each onboarded app has:
 
-- a **`spec.managed.roles[]`** entry on the `postgres16` `Cluster` — declares the login role, with
-  its password sourced from a per-app Secret, and
-- a **`Database`** CR in the `database` namespace — declares the database, its owner, and any
-  extensions.
+- a **`DatabaseRole`** CR: the login role, with its password read from a per-app Secret, and
+- a **`Database`** CR: the database, its owner, its extensions, and who may connect to it.
+
+Both render from one `inputs` entry in `databases/resourceset.yaml` and live in the `database` namespace.
 
 The app's runtime connection string (`DATABASE_URL` / `POSTGRES_*`) connects through the
 relevant pgbouncer pooler.
@@ -17,33 +17,19 @@ relevant pgbouncer pooler.
 
 | Path | What |
 |------|------|
-| `cloudnative-pg/cluster/cluster.yaml` → `spec.managed.roles[]` | One entry per app's login role |
-| `cloudnative-pg/cluster/roles/<app>.sops.yaml` | `kubernetes.io/basic-auth` Secret (`<role>-db`) holding the role password |
-| `cloudnative-pg/databases/resourceset.yaml` | `ResourceSet` with one `inputs` entry per app; renders each `Database` CR |
+| `cloudnative-pg/databases/resourceset.yaml` | `ResourceSet` with one `inputs` entry per app; renders its `DatabaseRole` and `Database` (role only with `database: disabled`) |
+| `cloudnative-pg/databases/roles/<app>.sops.yaml` | `kubernetes.io/basic-auth` Secret (`<app>-db`) holding the role password |
+| `cloudnative-pg/databases/orbit.yaml` | The exception: a database with its own locale |
 
-Two Flux Kustomizations reconcile these:
+The Flux Kustomization **`cloudnative-pg-databases`** (`dependsOn: cloudnative-pg-cluster`, `wait: true`)
+reconciles all of it. It is separate from `cloudnative-pg-cluster` so a single DB-provisioning failure
+can't stall the cluster Kustomization and cascade to every app depending on it.
 
-- **`cloudnative-pg-cluster`** reconciles the `Cluster` *and* the role Secrets together. The Cluster
-  references each Secret via `managed.roles[].passwordSecret`, and CNPG requires that Secret to be
-  in the Cluster's namespace — co-locating them means the Cluster never points at a Secret that has
-  not been applied yet.
+> **Why not next to each app.** CNPG resolves the Cluster and the password Secret in the CR's own
+> namespace, so all of it must live in `database`. Revisit if
+> [cloudnative-pg#6043](https://github.com/cloudnative-pg/cloudnative-pg/issues/6043) lands.
 
-> **Why these aren't co-located with each app.** `Database.spec.cluster` and
-> `managed.roles[].passwordSecret` are Kubernetes `LocalObjectReference`s — the schema has no
-> namespace field, so CNPG always resolves the Cluster/Secret *in the same namespace as the object
-> doing the referencing*. Since `postgres16` lives in `database`, every `Database` CR and role
-> Secret must too; there is no way to place them in an app's own namespace and have them work.
-> This is a known, tracked upstream limitation:
-> [cloudnative-pg/cloudnative-pg#6043](https://github.com/cloudnative-pg/cloudnative-pg/issues/6043)
-> ("allow cross-namespace Database and Role configuration"). If/when that lands, revisit moving `cluster/roles/<app>.sops.yaml` and
-> its `databases/resourceset.yaml` entry into each app's own directory — until then, the shared-cluster model here
-> requires the centralized layout above.
-
-- **`cloudnative-pg-databases`** (`dependsOn: cloudnative-pg-cluster`, `wait: true`) reconciles the
-  `Database` CRs. Kept as a separate Kustomization so a single DB-provisioning failure can't stall
-  the shared, `wait: true` cluster Kustomization and cascade to every app depending on it.
-
-New apps depend on `cloudnative-pg-databases`, which creates their `Database` CR.
+New apps depend on `cloudnative-pg-databases`, which creates their role and database.
 
 ## Adoption vs. creation
 
@@ -54,33 +40,33 @@ default**, as the load-bearing data-safety signal:
 - **`Database.spec.databaseReclaimPolicy: retain`** — if the CR is deleted or pruned, CNPG must
   **not** drop the underlying database.
 
-CNPG **enforces** the managed-role password, so the basic-auth Secret value MUST equal the app's
-existing runtime credential — otherwise the app is locked out. Reuse the existing password; never
-regenerate it. CNPG can rotate a managed role's password, but nothing here re-syncs it into the
-app's runtime secret — if rotation is ever enabled for these roles, add a mechanism (e.g.
-Reloader-driven resync) to keep the two in step. If CNPG does rotate a password, update the app's
-secret by hand to match.
+CNPG **enforces** the role password, so the Secret must hold the app's existing runtime credential or the
+app is locked out. Never regenerate it, and leave `password.mode: generate` off: nothing syncs a new
+password into the app's own Secret.
 
 > **Role attributes are fully declarative.** CNPG reconciles every *unspecified* role attribute to
 > its default (no `login`/`createdb`/`createrole`/`superuser`/`replication`/`bypassrls`). So
 > `login: true` alone is faithful for a plain app role — but any non-default attribute on the live
-> role must be declared or it is reset. Example: the `nextcloud` role has `CREATEDB`, so its managed
-> role declares `createdb: true`.
+> role must be declared or it is reset. CNPG applies a `DatabaseRole` when its spec or Secret changes and
+> does not revert a manual `ALTER ROLE` in between.
 
-## Onboarding a new app — the four touch points
+## Onboarding a new app: three touch points
 
-1. Add `cloudnative-pg/cluster/roles/<app>.sops.yaml` — a `kubernetes.io/basic-auth` Secret named
-   `<role>-db` with `username`/`password` (the app's existing DB credentials), and label
+1. Add `cloudnative-pg/databases/roles/<app>.sops.yaml`: a `kubernetes.io/basic-auth` Secret named
+   `<app>-db` with `username`/`password` (the app's existing DB credentials), and label
    `cnpg.io/reload: "true"`. SOPS-encrypt it.
-2. Reference it in `cloudnative-pg/cluster/kustomization.yaml` (`- roles/<app>.sops.yaml`).
-3. Add a `managed.roles[]` entry in `cluster.yaml` (`login: true`,
-   `passwordSecret.name: <role>-db`, plus any non-default attribute the live role has).
-4. Add an `inputs` entry in `cloudnative-pg/databases/resourceset.yaml` (`name` is both the role and
-   the database; `db:` only when the physical database name differs; `extensions:` if the DB uses
-   any).
+2. Reference it in `cloudnative-pg/databases/kustomization.yaml` (`- roles/<app>.sops.yaml`).
+3. Add an `inputs` entry in `cloudnative-pg/databases/resourceset.yaml`: `name` is the database and the Secret
+   prefix, and the role with `-` replaced by `_` (`paperless-ngx` logs in as `paperless_ngx`). Add `extensions:`
+   if the DB uses any, `connect:` for any other role that must reach it, `inRoles:` for role memberships. Any
+   other role attribute needs a new field in the template first.
 
 ### Gotchas
 
+- **Who may connect.** Only the owner, the roles in `connect:`, the metrics exporter and the nightly
+  reindex job can; `PUBLIC` is revoked. Another role gets `permission denied for database` until it is listed.
+  The job's `maintenance` role connects through its membership of `cnpg_metrics_exporter`
+  (`databases/reindex/databaserole.yaml`), so it needs no `connect:` entry.
 - **Owner ALTER.** If the live database is owned by `postgres` rather than the app role, the
   `Database` CR's `owner:` triggers a one-time, idempotent `ALTER DATABASE … OWNER TO <role>` on
   first reconcile, then converges. `owner:` is required and stays as declarative state — there is
@@ -103,8 +89,7 @@ secret by hand to match.
 
 ## Validation before applying
 
-1. `kustomize build` the touched app dir + `cloudnative-pg/cluster` + `cloudnative-pg/databases`.
-2. Server-side dry-run against the live CNPG admission webhook:
-   `kustomize build … | kubectl apply --dry-run=server -f -`.
+1. Render the ResourceSet and dry-run it against the live CNPG admission webhook:
+   `flate build ks cloudnative-pg-databases -n database | kubectl apply --server-side --force-conflicts --dry-run=server -f -`.
+2. `kustomize build` the touched app dir.
 3. Confirm every edited `*.sops.yaml` is re-encrypted (`ENC[…]`, no plaintext) before committing.
-4. Confirm the basic-auth password equals the app's existing runtime password.

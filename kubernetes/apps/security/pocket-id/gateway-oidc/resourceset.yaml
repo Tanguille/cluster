@@ -5,128 +5,84 @@ kind: ResourceSet
 metadata:
   name: gateway-oidc
 spec:
-  # Pocket ID login in front of a browser-only HTTPRoute: a client plus an Envoy SecurityPolicy per entry.
-  # name: the HTTPRoute (and client) name; namespace: the route's; host: the hostname prefix;
-  # section (optional): gate only that named route rule.
+  # Pocket ID login in front of a browser-only HTTPRoute: a client plus an Envoy SecurityPolicy per route.
+  # routes: HTTPRoute (and client) name to hostname prefix.
+  # sections (optional): route name to the one named rule the login covers; the route's other rules stay open.
   # No wait: a client is not Ready while Pocket ID is down, and that must not fail the set.
-  # The annotation stops a removed <app>-oidc Kustomization (deletionPolicy WaitForTermination from the
-  # cluster defaults) deleting these objects; the ResourceSet's own pruning ignores it.
-  commonMetadata:
-    annotations:
-      kustomize.toolkit.fluxcd.io/prune: disabled
   inputs:
-    - name: agentgateway-ui
-      namespace: ai
-      host: agentgateway
-    - name: hermes-webapp
-      namespace: ai
-      host: hermes
-    - name: hermes-app
-      namespace: ai
-      host: hermes-admin
-    - name: omniroute
-      namespace: ai
-      host: omniroute
-      # /v1 stays open for API clients.
-      section: dashboard
-    - name: changedetection
-      namespace: default
-      host: changedetection
-    - name: dumbassets
-      namespace: default
-      host: dumbassets
-    - name: homepage
-      namespace: default
-      host: home
-    - name: it-tools
-      namespace: default
-      host: it-tools
-    - name: searxng
-      namespace: default
-      host: search
-    - name: flux-operator
-      namespace: flux-system
-      host: flux
-    - name: kopia
-      namespace: kopiur-system
-      host: kopia
-    - name: kopiur-ui
-      namespace: kopiur-system
-      host: kopiur
-    - name: bazarr
-      namespace: media
-      host: bazarr
-    - name: bitmagnet
-      namespace: media
-      host: bitmagnet
-    - name: fileflows
-      namespace: media
-      host: fileflows
-    - name: maintainerr
-      namespace: media
-      host: maintainerr
-    - name: miru
-      namespace: media
-      host: miru
-    - name: prowlarr
-      namespace: media
-      host: prowlarr
-    - name: qbittorrent
-      namespace: media
-      host: qbittorrent
-    - name: qui
-      namespace: media
-      host: qui
-    - name: radarr
-      namespace: media
-      host: radarr
-    - name: sonarr
-      namespace: media
-      host: sonarr
-    - name: unpackerr
-      namespace: media
-      host: unpackerr
-    - name: gatus
-      namespace: observability
-      host: status
-    - name: siren
-      namespace: observability
-      host: siren
-    - name: vmalert-victoria-metrics
-      namespace: observability
-      host: vmalert
-    - name: vmalertmanager-victoria-metrics
-      namespace: observability
-      host: vmalertmanager
-    - name: vlsingle-victoria-metrics
-      namespace: observability
-      host: logs
-    - name: renovate-operator
-      namespace: renovate
-      host: renovate
-    - name: rook-ceph-dashboard
-      namespace: rook-ceph
-      host: rook
-    - name: kguardian
-      namespace: security
-      host: kguardian
-    - name: dashboard
-      namespace: web3
-      host: p2pool
+    - namespace: ai
+      routes:
+        agentgateway-ui: agentgateway
+        memini: memini
+        omniroute: omniroute
+        radiance: radiance
+      sections:
+        # /v1 stays open for API clients.
+        omniroute: dashboard
+    - namespace: default
+      routes:
+        changedetection: changedetection
+        dumbassets: dumbassets
+        homepage: home
+        it-tools: it-tools
+        searxng: search
+    - namespace: flux-system
+      routes:
+        flux-operator: flux
+    - namespace: kopiur-system
+      routes:
+        kopia: kopia
+        kopiur-ui: kopiur
+    - namespace: media
+      routes:
+        bazarr: bazarr
+        bitmagnet: bitmagnet
+        fileflows: fileflows
+        maintainerr: maintainerr
+        miru: miru
+        prowlarr: prowlarr
+        qbittorrent: qbittorrent
+        qui: qui
+        radarr: radarr
+        sonarr: sonarr
+        unpackerr: unpackerr
+    - namespace: network
+      routes:
+        external-service-httproute-scrutiny: scrutiny
+    - namespace: observability
+      routes:
+        gatus: status
+        siren: siren
+        vlsingle-victoria-metrics: logs
+        vmalert-victoria-metrics: vmalert
+        vmalertmanager-victoria-metrics: vmalertmanager
+    - namespace: renovate
+      routes:
+        renovate-operator: renovate
+    - namespace: rook-ceph
+      routes:
+        rook-ceph-dashboard: rook
+    - namespace: security
+      routes:
+        kguardian: kguardian
+    - namespace: web3
+      routes:
+        dashboard: p2pool
   resourcesTemplate: |
+    <<- range $name, $host := inputs.routes >>
     ---
     apiVersion: pocketid.internal/v1alpha1
     kind: PocketIDOIDCClient
     metadata:
-      name: << inputs.name >>
+      name: << $name >>
       namespace: << inputs.namespace >>
     spec:
-      launchUrl: https://<< inputs.host >>.${SECRET_DOMAIN}
+      launchUrl: https://<< $host >>.${SECRET_DOMAIN}
       callbackUrls:
-        - https://<< inputs.host >>.${SECRET_DOMAIN}/oauth2/callback
+        - https://<< $host >>.${SECRET_DOMAIN}/oauth2/callback
       # Envoy's logout sends the host root as post_logout_redirect_uri; Pocket ID only honours registered ones.
       logoutCallbackUrls:
-        - https://<< inputs.host >>.${SECRET_DOMAIN}/
+        - https://<< $host >>.${SECRET_DOMAIN}/
       # Envoy's OAuth2 filter always sends an S256 challenge.
       pkceEnabled: true
       skipConsent: true
@@ -141,15 +97,15 @@ spec:
     apiVersion: gateway.envoyproxy.io/v1alpha1
     kind: SecurityPolicy
     metadata:
-      name: << inputs.name >>-oidc
+      name: << $name >>-oidc
       namespace: << inputs.namespace >>
     spec:
       targetRefs:
         - group: gateway.networking.k8s.io
           kind: HTTPRoute
-          name: << inputs.name >>
-          <<- if hasKey inputs "section" >>
-          sectionName: << inputs.section >>
+          name: << $name >>
+          <<- with get (get inputs "sections" | default dict) $name >>
+          sectionName: << . >>
           <<- end >>
       oidc:
         provider:
@@ -160,8 +116,9 @@ spec:
           tokenEndpoint: https://pocket-id.${SECRET_DOMAIN}/api/oidc/token
           endSessionEndpoint: https://pocket-id.${SECRET_DOMAIN}/api/oidc/end-session
         clientIDRef:
-          name: << inputs.name >>-oidc-credentials
+          name: << $name >>-oidc-credentials
         clientSecret:
-          name: << inputs.name >>-oidc-credentials
+          name: << $name >>-oidc-credentials
         # The apps' own /logout must keep working.
         logoutPath: /oauth2/logout
+    <<- end >>

@@ -7,9 +7,6 @@ metadata:
   namespace: &namespace observability
 spec:
   targetNamespace: *namespace
-  dependsOn:
-    - name: nextcloud
-      namespace: default
   path: ./kubernetes/apps/observability/exporters/nextcloud-exporter/app
   prune: true
   wait: true

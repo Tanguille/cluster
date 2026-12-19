@@ -8,7 +8,6 @@ machine:
   ca:
     crt: {{ certs.os.crt }}
   certSANs:
-    - 127.0.0.1
     - {{ vip }}
   kubelet:
     image: ghcr.io/siderolabs/kubelet:{{ kubernetesVersion }}
@@ -17,8 +16,6 @@ machine:
     extraConfig:
       crashLoopBackOff:
         maxContainerRestartPeriod: 60s
-      enableSystemLogHandler: true
-      enableSystemLogQuery: true
       mergeDefaultEvictionSettings: true
       evictionHard:
         # Flat, not a percentage: 7% cost 2.04Gi on the 29GB nodes and 4.39Gi on the 64GB one,
@@ -37,7 +34,6 @@ machine:
         cpu: 500m
         memory: 2Gi
       maxPods: 200
-      serializeImagePulls: false
       systemReserved:
         cpu: 500m
         # Measured /system + /init peak is 391MB on control-3, 203MB on control-2.
