@@ -69,8 +69,9 @@ spec:
                     name: karakeep-secret
                     key: encryption_key
               NEXTAUTH_URL: https://karakeep.${SECRET_DOMAIN}
-              # Pocket ID is the only login. Linking trusts its email claim: safe only with an admins-only
-              # client and pocket-id's allowOwnAccountEdit: false.
+              # Pocket ID is the only login; while it is down, set DISABLE_PASSWORD_AUTH to false to get in.
+              # The extension and mobile app can't sign in with a password either: paste an API key there.
+              # Linking trusts its email claim: safe only with an admins-only client and pocket-id's allowOwnAccountEdit: false.
               OAUTH_PROVIDER_NAME: Pocket ID
               OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING: "true"
               OAUTH_AUTO_REDIRECT: "true"

@@ -38,8 +38,9 @@ spec:
               # Transaction pooling is safe: psycopg2 has no prepared statements and the trigram SET runs in the search transaction.
               DB_ENGINE: postgres
               POSTGRES_SERVER: pgbouncer-rw.database.svc.cluster.local
-              # Pocket ID is the only login shown; the API still accepts the old password. It links by the
-              # email claim, so pocket-id's allowOwnAccountEdit must stay false.
+              # Pocket ID is the only login shown; while it is down, set ALLOW_PASSWORD_LOGIN to true to get in.
+              # The setting only hides the form and refuses invitations: the API still accepts the old password.
+              # It links by the email claim, so pocket-id's allowOwnAccountEdit must stay false.
               OIDC_AUTH_ENABLED: "true"
               OIDC_PROVIDER_NAME: Pocket ID
               OIDC_SIGNUP_ENABLED: "false"
