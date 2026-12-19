@@ -1,0 +1,78 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/issuer_v1.json
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: klio-selfsigned
+spec:
+  selfSigned: {}
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: klio-server-ca
+spec:
+  # 10 years with a fixed key: cert-manager doesn't reissue leaf certificates when their CA changes.
+  commonName: klio-server-ca
+  isCA: true
+  duration: 87600h
+  privateKey:
+    rotationPolicy: Never
+  issuerRef:
+    name: klio-selfsigned
+    kind: Issuer
+  secretName: klio-server-ca
+  usages:
+    - cert sign
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/issuer_v1.json
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: klio-server-ca
+spec:
+  ca:
+    secretName: klio-server-ca
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: klio-client-ca
+spec:
+  commonName: klio-client-ca
+  isCA: true
+  duration: 87600h
+  privateKey:
+    rotationPolicy: Never
+  issuerRef:
+    name: klio-selfsigned
+    kind: Issuer
+  secretName: klio-client-ca
+  usages:
+    - cert sign
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/issuer_v1.json
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: klio-client-ca
+spec:
+  ca:
+    secretName: klio-client-ca
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: klio-server-tls
+spec:
+  dnsNames:
+    - klio.database.svc.cluster.local
+  issuerRef:
+    name: klio-server-ca
+    kind: Issuer
+  secretName: klio-server-tls
+  usages:
+    - server auth
