@@ -2,7 +2,7 @@
 # the test exe in a throwaway Windows Server Core VM (QEMU/KVM) booted from the golden image.
 # The workflow tags the image with the cargo-xwin version from the FROM line.
 # Node LTS on the same Debian release (trixie) as the cargo-xwin base, for JavaScript actions.
-FROM docker.io/library/node:26.15.1-trixie-slim@sha256:733cc443cf6497f7bbaa3e522c0367f36a806b53713eae68cbc28bfbc5e8849b AS node
+FROM docker.io/library/node:26.15.1-trixie-slim@sha256:93330489917cc57bb5e8a42bed374e39b892d93bb7b8389b61e2a139f434016c AS node
 
 FROM docker.io/messense/cargo-xwin:0.25.0@sha256:f6767984464ce67e6647fa159194c302985bb82516f722576349b65a9d106e53
 
