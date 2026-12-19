@@ -1,6 +1,15 @@
 ---
 name: rook-ceph-upgrade
-description: Plan and carry out safe Rook-Ceph upgrades, including the Rook operator, CSI drivers, Ceph daemons, and Helm chart ordering. Use when changing Rook or Ceph versions in a Kubernetes cluster.
+description: >-
+  Plan and carry out safe Rook-Ceph upgrades in this cluster: the Rook operator, CSI drivers,
+  Ceph daemons and Helm chart ordering.
+
+  user: "upgrade Rook" → check compatibility and health, then follow the chart order below
+  user: "bump Ceph" → check the kernel floor, then follow the Ceph image upgrade
+  user: "can I merge this Rook/Ceph PR" → run the checks under "Before proposing a version change"
+
+  Use when changing Rook, ceph-csi or Ceph versions.
+compatibility: Requires `kubectl` access to the cluster and `gh` for the upstream charts and release notes; applying to the cluster needs user approval per AGENTS.md.
 ---
 
 # Safely upgrade Rook-Ceph
@@ -22,6 +31,7 @@ For the Helm installation used in this cluster, use the Rook-documented chart or
 
 1. **`rook-ceph` chart** — upgrades the Rook operator and its `ceph-csi-operator` subchart, and applies chart-managed common resources and CRDs.
 2. **`ceph-csi-drivers` chart** — align the CSI driver chart and any explicitly pinned custom CSI images. Preserve the established driver names, namespace prefix, and values; a mismatch can break provisioning and mounts.
+   The chart must stay compatible with the `ceph-csi-operator` subchart that the `rook-ceph` chart bundles: read the dependencies in that chart's `Chart.yaml` at the target tag and report any version gap (`ceph-csi-lockstep` in `.kritika.yaml`).
 3. **`rook-ceph-cluster` chart** — apply the cluster chart and CephCluster configuration. If this also changes `cephVersion.image`, it starts the separate rolling Ceph daemon upgrade described below.
 
 Flux enforces this order: in `kubernetes/apps/rook-ceph/rook-ceph/ks.yaml`, `rook-ceph-csi` depends on `rook-ceph` and `rook-ceph-cluster` depends on `rook-ceph-csi`, each with `wait` or health checks. Separate changes still make a failure easier to place, so prefer them for minor or major versions and check each stage before the next. Preserve Git as the source of truth; avoid ad hoc live patches that Flux will revert unless the documented procedure explicitly requires one and the Git configuration is updated to match.
@@ -32,6 +42,7 @@ For a **Rook-only upgrade**, keep the Ceph image unchanged while the Rook and CS
 
 1. Use the exact Ceph upgrade path documented for the installed Rook release. Respect required intermediate Ceph major versions and any release-specific feature or configuration steps. Pin a full Ceph version and build tag for production rather than a moving major tag.
 2. Change the desired Ceph image through the declared CephCluster/Helm configuration. The Rook operator rolls daemons one at a time, checking conditions such as monitor quorum and clean PGs before continuing. Do not force-restart Ceph daemons or run node drains/reboots concurrently.
+   First check every node's kernel against the floor noted at `csi.readAffinity` in `cluster/helmrelease.yaml` (libceph `d6c7a5fcd088`, Linux 7.3.4+). On older kernels Ceph v21 rejects the replica-read flag on CephFS writes and files read back as zeros, and no CI check catches it.
 3. Keep the toolbox image aligned with the Ceph version as required by the Ceph upgrade guide. The toolbox is not necessarily upgraded by the operator; check how this cluster declares it and update it through Git-managed configuration.
 4. Watch reconciliation until all Ceph daemons report the target version. Verify cluster health, quorum, PG state, OSD availability, CSI controllers and node plugins, and representative block and object-storage I/O before closing the change.
 
