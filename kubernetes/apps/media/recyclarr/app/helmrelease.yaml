@@ -15,7 +15,7 @@ spec:
   values:
     apiKey:
       existingSecret: recyclarr-secret
-    # The pocket-id operator writes this Secret; the client in ../oidc limits who gets in.
+    # The pocket-id operator writes this Secret; the recyclarr client (security/pocket-id gateway-oidc) limits who gets in.
     auth:
       oidc:
         issuer: https://pocket-id.${SECRET_DOMAIN}

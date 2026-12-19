@@ -1,0 +1,146 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/fluxcd.controlplane.io/resourceset_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: native-oidc
+spec:
+  # Clients of the apps with their own Pocket ID login, each in its app's namespace: the operator writes
+  # <name>-oidc-credentials there. secret.keys renames the Secret's keys to the app's own variables for envFrom.
+  resources:
+    # The webapp's own Pocket ID sign-in (the self_hosted dashboard-auth plugin), the only login on the Hermes hosts.
+    # Two callbacks: the webapp redirects to its declared public_url, the dashboard to the forwarded host.
+    - apiVersion: pocketid.internal/v1alpha1
+      kind: PocketIDOIDCClient
+      metadata:
+        name: hermes
+        namespace: ai
+      spec:
+        launchUrl: https://hermes.${SECRET_DOMAIN}
+        callbackUrls:
+          - https://hermes.${SECRET_DOMAIN}/auth/callback
+          - https://hermes-admin.${SECRET_DOMAIN}/auth/callback
+        pkceEnabled: true
+        skipConsent: true
+        allowedUserGroups:
+          - groupName: admins
+        # Default Secret keys (client_id, client_secret, discovery_url); the HelmRelease reads two of them.
+    # Forgejo keeps auth sources in its database: the owner adds this one once with the CLI,
+    # reading the id and secret from forgejo-oidc-credentials (docs/useful_commands.md).
+    - apiVersion: pocketid.internal/v1alpha1
+      kind: PocketIDOIDCClient
+      metadata:
+        name: forgejo
+        namespace: default
+      spec:
+        launchUrl: https://forgejo.${SECRET_DOMAIN}
+        callbackUrls:
+          - https://forgejo.${SECRET_DOMAIN}/user/oauth2/pocket-id/callback
+        skipConsent: true
+        allowedUserGroups:
+          - groupName: admins
+    - apiVersion: pocketid.internal/v1alpha1
+      kind: PocketIDOIDCClient
+      metadata:
+        name: karakeep
+        namespace: default
+      spec:
+        launchUrl: https://karakeep.${SECRET_DOMAIN}
+        callbackUrls:
+          - https://karakeep.${SECRET_DOMAIN}/api/auth/callback/custom
+        pkceEnabled: true
+        skipConsent: true
+        allowedUserGroups:
+          - groupName: admins
+        secret:
+          keys:
+            discoveryUrl: OAUTH_WELLKNOWN_URL
+            clientID: OAUTH_CLIENT_ID
+            clientSecret: OAUTH_CLIENT_SECRET
+    - apiVersion: pocketid.internal/v1alpha1
+      kind: PocketIDOIDCClient
+      metadata:
+        name: mealie
+        namespace: default
+      spec:
+        launchUrl: https://mealie.${SECRET_DOMAIN}
+        callbackUrls:
+          - https://mealie.${SECRET_DOMAIN}/login
+        pkceEnabled: true
+        skipConsent: true
+        allowedUserGroups:
+          - groupName: admins
+        secret:
+          keys:
+            discoveryUrl: OIDC_CONFIGURATION_URL
+            clientID: OIDC_CLIENT_ID
+            clientSecret: OIDC_CLIENT_SECRET
+    # user_oidc keeps its provider config in the Nextcloud database: the owner registers it once with occ,
+    # reading the id and secret from nextcloud-oidc-credentials (docs/useful_commands.md).
+    - apiVersion: pocketid.internal/v1alpha1
+      kind: PocketIDOIDCClient
+      metadata:
+        name: nextcloud
+        namespace: default
+      spec:
+        # Pocket ID's My apps lists a client before its first login only when it has a launch URL.
+        launchUrl: https://nextcloud.${SECRET_DOMAIN}
+        callbackUrls:
+          - https://nextcloud.${SECRET_DOMAIN}/apps/user_oidc/code
+        skipConsent: true
+        allowedUserGroups:
+          - groupName: admins
+    - apiVersion: pocketid.internal/v1alpha1
+      kind: PocketIDOIDCClient
+      metadata:
+        name: orbit
+        namespace: default
+      spec:
+        launchUrl: https://orbit.${SECRET_DOMAIN}
+        callbackUrls:
+          - https://orbit.${SECRET_DOMAIN}/api/v1/auth/providers/oidc/callback
+        pkceEnabled: true
+        skipConsent: true
+        allowedUserGroups:
+          - groupName: admins
+        # Orbit only rejects unknown ORBIT_* names.
+        secret:
+          keys:
+            issuerUrl: ORBIT_OIDC_ISSUER
+            clientID: ORBIT_OIDC_CLIENT_ID
+            clientSecret: ORBIT_OIDC_CLIENT_SECRET
+    - apiVersion: pocketid.internal/v1alpha1
+      kind: PocketIDOIDCClient
+      metadata:
+        name: recyclarr
+        namespace: media
+      spec:
+        launchUrl: https://recyclarr.${SECRET_DOMAIN}
+        callbackUrls:
+          - https://recyclarr.${SECRET_DOMAIN}/api/v1/auth/oidc/callback
+        skipConsent: true
+        allowedUserGroups:
+          - groupName: admins
+        # The chart's default key names.
+        secret:
+          keys:
+            clientID: client-id
+            clientSecret: client-secret
+    - apiVersion: pocketid.internal/v1alpha1
+      kind: PocketIDOIDCClient
+      metadata:
+        name: crowdsec-web-ui
+        namespace: security
+      spec:
+        launchUrl: https://crowdsec.${SECRET_DOMAIN}
+        callbackUrls:
+          - https://crowdsec.${SECRET_DOMAIN}/api/auth/oidc/callback
+        pkceEnabled: true
+        skipConsent: true
+        allowedUserGroups:
+          - groupName: admins
+        secret:
+          keys:
+            clientID: CONFIG_AUTH_OIDC_CLIENT_ID
+            clientSecret: CONFIG_AUTH_OIDC_CLIENT_SECRET
+            issuerUrl: CONFIG_AUTH_OIDC_ISSUER_URL

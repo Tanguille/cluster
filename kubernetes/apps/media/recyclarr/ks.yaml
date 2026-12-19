@@ -13,18 +13,3 @@ spec:
     - name: radarr
   prune: true
   interval: 30m
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: recyclarr-oidc
-  namespace: &namespace media
-spec:
-  targetNamespace: *namespace
-  dependsOn:
-    - name: pocket-id
-      namespace: security
-  path: ./kubernetes/apps/media/recyclarr/oidc
-  prune: true
-  interval: 30m
