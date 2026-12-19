@@ -59,6 +59,11 @@ spec:
       priorityClassName: homelab-critical
       containers:
         - name: server
+          # The port opens once both tiers, R2 included, are initialized. Drop it when Klio ships its own probe (after 0.1.2).
+          startupProbe:
+            tcpSocket:
+              port: tier2-base
+            failureThreshold: 18
           env:
             - name: OTEL_SERVICE_NAME
               value: klio-server
