@@ -15,3 +15,8 @@ spec:
   values:
     controllerManager:
       priorityClassName: homelab-critical
+      manager:
+        resources:
+          limits:
+            # Once it manages a PluginConfiguration it caches every Secret in the cluster (42MiB); the default is 128Mi.
+            memory: 256Mi

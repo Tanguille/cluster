@@ -36,11 +36,12 @@ spec:
           secretName: klio-encryption
       keyPath: encryption-key.age
       identityPath: identity.txt
-    compression: &compression
+    compression:
       algorithm: zstd
   tier2:
     encryption: *encryption
-    compression: *compression
+    compression:
+      algorithm: zstd
     s3:
       # Shares the bucket with barman, which writes under <serverName>/.
       bucketName: cloudnative-pg

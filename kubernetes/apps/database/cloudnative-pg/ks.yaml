@@ -60,7 +60,12 @@ spec:
       namespace: rook-ceph
   path: ./kubernetes/apps/database/cloudnative-pg/klio/server
   prune: true
-  wait: true
+  # Not wait: the Server has no status, so it would count as ready before its pod runs.
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: StatefulSet
+      name: klio-klio
+      namespace: *namespace
   interval: 30m
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
