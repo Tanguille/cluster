@@ -1,0 +1,103 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: skills-mcp
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      ref:
+        tag: 0.2.0
+      url: oci://ghcr.io/exosomatic/charts/skills-mcp
+  # podLabels only reach the Deployment; the hook Jobs and gc CronJob also query
+  # Postgres, so give their pods the database-ingress-allowlist grant too.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Job
+            patch: |-
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                name: not-used
+              spec:
+                template:
+                  metadata:
+                    labels:
+                      egress.home.arpa/postgres: allow
+          - target:
+              kind: CronJob
+            patch: |-
+              apiVersion: batch/v1
+              kind: CronJob
+              metadata:
+                name: not-used
+              spec:
+                jobTemplate:
+                  spec:
+                    template:
+                      metadata:
+                        labels:
+                          egress.home.arpa/postgres: allow
+  values:
+    image:
+      repository: ghcr.io/exosomatic/skills-mcp
+      # linux/amd64 digest of the 0.2.0 index.
+      tag: 0.2.0@sha256:4047ea7249b63c0045d96cfa771638e018192e72a8ad13de9608e1e064aa2460
+    podLabels:
+      # database-ingress-allowlist admits only labeled clients to pgbouncer.
+      egress.home.arpa/postgres: allow
+    # Role password and DATABASE_URL rotate together; Reloader rolls the pods so the
+    # running Deployment picks up the new secret instead of keeping the old URL.
+    podAnnotations:
+      reloader.stakater.com/auto: "true"
+    database:
+      # DATABASE_URL (sops) must use sslmode=require: pgbouncer-session rejects plaintext clients (cloudnative-pg/cluster/poolers.yaml).
+      existingSecret: skills-mcp-secret
+    content:
+      filesystem:
+        # Created by the kopiur component in ks.yaml; the chart's own skills-mcp-content PVC is skipped.
+        existingClaim: skills-mcp
+    auth:
+      publicUrl: https://skills.${SECRET_DOMAIN}
+      existingSecret: skills-mcp-secret
+      oidc:
+        issuer: https://pocket-id.${SECRET_DOMAIN}
+        # Pocket ID sets aud from the RFC 8707 resource parameter; MCP clients
+        # send the /mcp URL as resource, so that is the audience here.
+        audience: https://skills.${SECRET_DOMAIN}/mcp
+        # Pinned in oidc/pocketidoidcclient.yaml; immutable once created.
+        clientId: skills
+    # MCP clients authenticate with an API key; the bootstrap Job prints the
+    # first one once (see the PR body for the post-merge step).
+    bootstrapKey:
+      enabled: true
+    allowedHosts:
+      - skills.${SECRET_DOMAIN}
+    skills:
+      sync:
+        enabled: true
+        # Bump to re-run the sync Job after a ConfigMap-only change.
+        revision: "2026-12-13"
+        sources:
+          - configMap: skills-mcp-rook-ceph-upgrade
+            items:
+              - key: SKILL.md
+                path: rook-ceph-upgrade/SKILL.md
+    httpRoute:
+      enabled: true
+      annotations:
+        gethomepage.dev/enabled: "true"
+        gethomepage.dev/name: Skills MCP
+        gethomepage.dev/description: Agent skills over MCP
+        gethomepage.dev/group: Utilities
+        gethomepage.dev/icon: mdi-school
+      parentRefs:
+        - name: envoy-internal
+          namespace: network
+      hostnames:
+        - skills.${SECRET_DOMAIN}
