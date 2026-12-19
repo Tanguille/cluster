@@ -94,6 +94,17 @@ spec:
             statics:
               - parsed: static_ressource
                 value: "true"
+      postoverflows:
+        s01-whitelist: &home-ip-whitelist
+          home-ip.yaml: |-
+            name: hydaz/home-ip
+            description: "Never ban the home WAN IP: Gatus probes and tests from home leave through it"
+            whitelist:
+              reason: "home WAN IP"
+              # Answers with the IP of the resolver that asks: Unbound on the router recurses itself, so that is the home
+              # WAN IP. If Unbound ever forwards upstream, this whitelists that resolver instead and home can be banned again
+              expression:
+                - evt.Overflow.Alert.Source.IP in LookupHost('whoami.akamai.net')
       notifications:
         alertmanager.yaml: |-
           type: http
@@ -122,6 +133,12 @@ spec:
           method: POST
           headers:
             Content-Type: application/json
+      # Default 1h: after an ISP change, home-ip.yaml would match the old address and the new one could get a 24h ban
+      agent_config.yaml.local: &dns-cache |-
+        crowdsec_service:
+          dns_cache:
+            ttl: 5m
+      appsec_config.yaml.local: *dns-cache
       config.yaml.local: |-
         db_config:
           type: postgresql
@@ -247,6 +264,9 @@ spec:
           runAsGroup: 65534
     appsec:
       enabled: true
+      # The chart mounts config.postoverflows in the agents only
+      postoverflows:
+        s01-whitelist: *home-ip-whitelist
       deployAnnotations:
         reloader.stakater.com/auto: "true"
       # Recreate (chart default) leaves a gap on every roll where the bouncer's WAF calls fail open
