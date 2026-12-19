@@ -4,8 +4,8 @@ model:
   default: qwen-4-auto
   provider: custom
   base_url: http://agentgateway.ai.svc.cluster.local:4000/v1
-  # qwen-4's max-model-len (radiance fleet config); compaction fires at the default 0.5 of it. Sessions past ~100K
-  # share qwen-4's 1.14M KV pool, so a few long ones push others' cache to the host tier.
+  # qwen-4's max-model-len (radiance fleet config); compression.threshold_tokens compacts well before it. Sessions
+  # past ~100K share qwen-4's 1.14M KV pool, so a few long ones push others' cache to the host tier.
   context_length: &window 1048576
   # Thinking plus answer. Qwen4's card allows far more for agentic work; 32K leaves high effort room to finish
   # without letting a thinking loop hold a slot for long.
@@ -40,6 +40,8 @@ sessions:
   # Pinned because a whole-file config rewrite dropped it from every profile once.
   auto_prune: true
 compression:
+  # The default, half the window (524K), almost never fired, and a session that loses its cache there re-reads it all.
+  threshold_tokens: 262144
   context_timeout_seconds: 600
   hygiene_hard_message_limit: 400
 auxiliary:
