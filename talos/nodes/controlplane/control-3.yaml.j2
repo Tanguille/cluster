@@ -38,3 +38,14 @@ addresses:
   - address: 192.168.0.13/24
 routes:
   - gateway: {{ gateway }}
+---
+# Powers the node off on the NAS's forced-shutdown signal: the UPS hangs on the NAS (USB) and
+# feeds control-2 and control-3 too. Both get the signal at once, so the cluster never runs on one.
+apiVersion: v1alpha1
+kind: ExtensionServiceConfig
+name: nut-client
+configFiles:
+  - content: |-
+      MONITOR ups@192.168.0.27 1 talos {{ nut.password }} secondary
+      SHUTDOWNCMD "/sbin/poweroff"
+    mountPath: /usr/local/etc/nut/upsmon.conf

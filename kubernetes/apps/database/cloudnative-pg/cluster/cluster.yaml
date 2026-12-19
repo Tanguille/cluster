@@ -26,8 +26,8 @@ spec:
     parameters:
       # CNPG defaults to logical; nothing here uses logical replication and replica writes less WAL.
       wal_level: replica
-      # Pools are per database and user, so they can sum above this; the observed 30d peak is 104 backends.
-      max_connections: "150"
+      # Pools are per database and user, so they can sum above this; the observed 30d peak is 130 backends.
+      max_connections: "200"
       # nextcloud hot set is ~3GB; at 1GB the hit ratio sat at 99.1-99.4%.
       shared_buffers: 2GB
       # off: no hugepages are reserved, so try would log a failure every start.
@@ -44,6 +44,8 @@ spec:
       max_parallel_workers: "4"
       min_wal_size: 2GB
       max_wal_size: 8GB
+      # Unlimited by default, so a dead replica's slot would fill the node disk; past this it catches up from the R2 archive.
+      max_slot_wal_keep_size: 20GB
       # Checkpoints here are time-driven, and each one restarts full-page images in the WAL shipped to R2.
       checkpoint_timeout: 1h
       checkpoint_warning: "60"

@@ -33,7 +33,7 @@ spec:
           app:
             image: &image
               repository: nousresearch/hermes-agent
-              tag: v1.0.6@sha256:31757ca295c4f050a47c2712bf9f2dcb5bc5d0ce3478c9709aa730d81388638b
+              tag: v1.0.7@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f
             # The image entrypoint starts as root for s6/permission setup, then
             # drops gateway execution to the non-root hermes user.
             securityContext:
@@ -56,7 +56,7 @@ spec:
               XDG_CACHE_HOME: /opt/data/.cache
               # Pocket ID sign-in for the webapp and the dashboard (the self_hosted dashboard-auth
               # plugin); no gateway login, since the mobile app calls these hosts with its own client.
-              # Credentials from the hermes-oidc Kustomization.
+              # Credentials from the hermes client (security/pocket-id gateway-oidc).
               HERMES_DASHBOARD_OIDC_ISSUER: https://pocket-id.${SECRET_DOMAIN}
               HERMES_DASHBOARD_OIDC_CLIENT_ID:
                 valueFrom:

@@ -405,6 +405,15 @@ spec:
         enabled: true
         hostnames: ["vmsingle.${SECRET_DOMAIN}"]
         parentRefs: *internalParentRefs
+        # No login: Home Assistant and a script on a PC query it. Only the query paths, because vmsingle also serves
+        # writes, deletes and a /vmalert/ proxy that would bypass the vmalert host's login.
+        matches:
+          - path:
+              type: Exact
+              value: /api/v1/query
+          - path:
+              type: Exact
+              value: /api/v1/query_range
       spec:
         securityContext: *vm-security-context
         # TSDB the other three write to/query; scheduling them without this buys nothing.

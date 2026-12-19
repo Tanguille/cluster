@@ -77,7 +77,7 @@ spec:
         priorityClassName: homelab-optional
         containers:
           - name: main
-            image: ghcr.io/bjw-s-labs/forgejo-runner:ubuntu-26.04@sha256:0974f78f2e7e5207d794a369f3ce5c91e316209ba288228199e1eaff5a520aa9
+            image: ghcr.io/bjw-s-labs/forgejo-runner:ubuntu-26.04@sha256:a001806019a7a9bf8124adc2c803f025caa3f8fc0ec595167c128ffd57949d01
             imagePullPolicy: IfNotPresent
             env:
               - name: DEBIAN_FRONTEND
@@ -108,7 +108,7 @@ spec:
                       values: [control-1]
         containers:
           - name: main
-            image: ghcr.io/bjw-s-labs/forgejo-runner:ubuntu-26.04@sha256:0974f78f2e7e5207d794a369f3ce5c91e316209ba288228199e1eaff5a520aa9
+            image: ghcr.io/bjw-s-labs/forgejo-runner:ubuntu-26.04@sha256:a001806019a7a9bf8124adc2c803f025caa3f8fc0ec595167c128ffd57949d01
             imagePullPolicy: IfNotPresent
             env:
               - name: DEBIAN_FRONTEND
@@ -151,7 +151,7 @@ spec:
                       values: [control-1]
         containers:
           - name: main
-            image: ghcr.io/tanguille/forgejo-windows-ci:0.25.0@sha256:28ca61217f55034727d665dcdb20d96922fb37edda81332ee87917523563b415
+            image: ghcr.io/tanguille/forgejo-windows-ci:0.25.0@sha256:9baf80d3656696ab3afa97cb89452cb6f87f4f631e844756ad69cfc77b9f5176
             imagePullPolicy: IfNotPresent
             env:
               - name: TAR_OPTIONS

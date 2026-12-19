@@ -21,7 +21,7 @@ GitOps-based Kubernetes cluster on Talos Linux with FluxCD reconciliation. Make 
 - [Learned preferences](.agents/learned-preferences.md): tool selection, ToolHive workflow, reversions, resources, and confidence
 - [Learned workspace](.agents/learned-workspace.md): cluster-specific Kubernetes, ToolHive, database, storage, and Talos facts
 - [Common operations](.agents/common-operations.md): validation, app operations and SOPS
-- [Skill catalog](.agents/skills/): add-app-to-cluster, backup-restore, debug-cluster, git-worktree-isolation, handoff, k8s-at-home-research, kritika-tuning, pr-review, prometheus-cluster-health — one `SKILL.md` per directory
+- [Skill catalog](.agents/skills/): add-app-to-cluster, backup-restore, debug-cluster, git-worktree-isolation, handoff, k8s-at-home-research, kritika-tuning, pr-review, prometheus-cluster-health, rook-ceph-upgrade — one `SKILL.md` per directory
 - [Pocket ID](docs/pocket-id.md): login for new browser-UI apps
 - [Useful commands](docs/useful_commands.md): flux/just/talos command reference and app-specific runbooks
 - [Drives](docs/drives.md): drive inventory, PLP/write-cache policy, control-1 zvol chain, smartctl on Talos and TrueNAS

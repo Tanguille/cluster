@@ -73,7 +73,7 @@ Scaffold YAML: [references/manifest-templates.md](references/manifest-templates.
 
 ### 6b. Login: Pocket ID
 
-Browser-UI apps go on Pocket ID: native OIDC, else a gateway-oidc ResourceSet entry. Details and exceptions: [docs/pocket-id.md](../../../docs/pocket-id.md).
+Browser-UI apps go on Pocket ID: a gateway-oidc ResourceSet entry, or native OIDC when non-browser clients call the host or several users need accounts. Details and exceptions: [docs/pocket-id.md](../../../docs/pocket-id.md).
 
 ### 7. Namespace kustomization
 
@@ -92,6 +92,6 @@ Or run the full local PR check: `bash .agents/skills/pr-review/scripts/validate-
 ### 9. PR (ask before push)
 
 Show the user the created files and get confirmation before committing. Stage the new app
-directory, the namespace `kustomization.yaml` and, for a gateway login, `kubernetes/apps/security/pocket-id/gateway-oidc/resourceset.yaml` by path, commit as
+directory, the namespace `kustomization.yaml` and, for a Pocket ID login, `resourceset-gateway.yaml` or `resourceset-native.yaml` in `kubernetes/apps/security/pocket-id/gateway-oidc/` by path, commit as
 `feat(<namespace>): add <app-name>`, then push and open the PR per the
 [atomic finish rule](../handoff/SKILL.md#the-atomic-finish-rule).

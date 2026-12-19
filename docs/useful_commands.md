@@ -108,7 +108,7 @@ flux resume ks cloudnative-pg-cluster -n database
 
 ## Nextcloud: Pocket ID login
 
-`user_oidc` keeps its provider in the Nextcloud database, so it is registered once by hand. The `nextcloud-oidc` Kustomization creates the client and the `nextcloud-oidc-credentials` Secret. The client admits the Pocket ID group whose name (not its display name) is `admins`; create it in the Pocket ID admin UI first, or the client stays not Ready and no Secret appears. Your Pocket ID username must equal your Nextcloud user id: with `--unique-uid=0` the login lands on the existing account (soft auto-provisioning, on by default), and any other username creates a new account. The password login and app passwords keep working.
+`user_oidc` keeps its provider in the Nextcloud database, so it is registered once by hand. The `native-oidc` ResourceSet (`security/pocket-id`) creates the client and the `nextcloud-oidc-credentials` Secret. The client admits the Pocket ID group whose name (not its display name) is `admins`; create it in the Pocket ID admin UI first, or the client stays not Ready and no Secret appears. Your Pocket ID username must equal your Nextcloud user id: with `--unique-uid=0` the login lands on the existing account (soft auto-provisioning, on by default), and any other username creates a new account. The password login and app passwords keep working.
 
 ```bash
 v() { kubectl -n default get secret nextcloud-oidc-credentials -o jsonpath="{.data.$1}" | base64 -d; }
@@ -123,7 +123,7 @@ Test in a private window while a password session stays open in another. To undo
 
 ## Forgejo: Pocket ID login
 
-Forgejo keeps auth sources in its database, so the source is added once by hand. The `forgejo-oidc` Kustomization creates the client and the `forgejo-oidc-credentials` Secret; the name `pocket-id` is part of the registered callback. Leave `--admin-group` out: with it, every login rewrites the admin flag from the groups claim. On the first Pocket ID login Forgejo asks for your existing username and password once to link the account (`ACCOUNT_LINKING=login`, the default); registration stays off, so no new account can appear. Passwords, tokens and `git` over HTTPS keep working.
+Forgejo keeps auth sources in its database, so the source is added once by hand. The `native-oidc` ResourceSet (`security/pocket-id`) creates the client and the `forgejo-oidc-credentials` Secret; the name `pocket-id` is part of the registered callback. Leave `--admin-group` out: with it, every login rewrites the admin flag from the groups claim. On the first Pocket ID login Forgejo asks for your existing username and password once to link the account (`ACCOUNT_LINKING=login`, the default); registration stays off, so no new account can appear. Passwords, tokens and `git` over HTTPS keep working.
 
 ```bash
 v() { kubectl -n default get secret forgejo-oidc-credentials -o jsonpath="{.data.$1}" | base64 -d; }

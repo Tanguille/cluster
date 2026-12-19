@@ -40,6 +40,15 @@ spec:
           path:
             type: Exact
             value: /server_info
+        # The gateway login's own paths (security/pocket-id gateway-oidc); Envoy answers them itself.
+        - method: GET
+          path:
+            type: Exact
+            value: /oauth2/callback
+        - method: GET
+          path:
+            type: Exact
+            value: /oauth2/logout
       backendRefs:
         - name: radiance
           port: 8000
