@@ -32,7 +32,7 @@ echo "2026-12-20 $HM $(/usr/bin/date +%s)"
 
 
 class RecognizeTests(unittest.TestCase):
-    def run_script(self, hm, files, tasks=0, running=0, app="disabled", session=None, last=None, ended=0, **env):
+    def run_script(self, hm, files, tasks=0, running=0, app="disabled", session=None, last=None, hold=None, ended=0, **env):
         """Return the actions taken and the state files left; session and last are ages in seconds."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -44,7 +44,7 @@ class RecognizeTests(unittest.TestCase):
                 (stubs / name).write_text(body)
                 (stubs / name).chmod(0o755)
             now = int(time.time())
-            for name, age in {".recognize-session": session, ".recognize-last": last}.items():
+            for name, age in {".recognize-session": session, ".recognize-last": last, ".recognize-hold-2026-12-20": hold}.items():
                 if age is not None:
                     (state / name).touch()
                     os.utime(state / name, (now - age, now - age))
@@ -73,6 +73,7 @@ class RecognizeTests(unittest.TestCase):
             "no work": dict(hm="0200", files=0),
             "backlog by day": dict(hm="1400", files=3001),
             "recent daytime session": dict(hm="1400", files=500, last=600),
+            "held after a stall": dict(hm="0200", files=500, hold=600),
             "enabled by hand": dict(hm="0200", files=500, app="enabled"),
             "decision scaled down by someone else": dict(hm="0200", files=500, REPLICAS="0"),
         }

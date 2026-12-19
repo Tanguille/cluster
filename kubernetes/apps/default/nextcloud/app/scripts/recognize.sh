@@ -7,10 +7,10 @@ set -euo pipefail
 DAY_MAX=3000 # file checks, two per photo; about 110 a minute
 DAY_GAP=3600 # seconds between daytime sessions
 STALL=1800   # longest task so far: 14 minutes
+SETTLE=30    # for a stopped pod to release its VRAM
 
 cd "${NC_ROOT:-/var/www/html}"
 STATE="${STATE_DIR:-/var/www/tmp}"
-SETTLE="${SETTLE:-30}"
 SA="${SA_DIR:-/var/run/secrets/kubernetes.io/serviceaccount}"
 session="$STATE/.recognize-session" # present while this script keeps decision down
 last="$STATE/.recognize-last"
@@ -82,51 +82,51 @@ start() {
 
 # Globals: DAY_MAX, DAY_GAP, STALL, STATE, session, last, hold, night, now; sets files, tasks
 main() {
-    local work running ended apps enabled limit want progress scale
-    work=$(php /scripts/recognize-work.php)
+    local work running ended apps enabled=0 progress scale
+    # Both PHP calls below boot Nextcloud, so the file checks come first.
+    if [ ! -e "$session" ]; then
+        if [ -e "$hold" ]; then return; fi
+        if [ "$night" -eq 0 ] && [ -e "$last" ] && [ "$((now - $(stat -c %Y "$last")))" -lt "$DAY_GAP" ]; then return; fi
+    fi
+    work=$(php /scripts/recognize-work.php "$STALL")
     read -r files tasks running ended <<<"$work"
+    if [ ! -e "$session" ]; then
+        if [ "$files" -eq 0 ] || { [ "$night" -eq 0 ] && [ "$files" -gt "$DAY_MAX" ]; }; then return; fi
+    fi
     apps=$(php occ app_api:app:list)
-    enabled=0
     case "$apps" in *recognize_backend*"[enabled]"*) enabled=1 ;; esac
 
-    # A running session gets twice the room: short tasks count as full ones.
-    limit=$DAY_MAX
-    if [ -e "$session" ]; then limit=$((2 * DAY_MAX)); fi
-    want=0
-    if [ "$files" -gt 0 ] && [ ! -e "$hold" ] && { [ "$night" -eq 1 ] || [ "$files" -le "$limit" ]; }; then want=1; fi
-
-    if [ -e "$session" ]; then
-        if [ "$enabled" -eq 0 ]; then
-            warn "session without a running app, restoring decision"
-            restore_decision
-            return
-        fi
-        progress=$(stat -c %Y "$session")
-        if [ "$ended" -gt "$progress" ]; then progress=$ended; fi
-        if [ "$((now - progress))" -gt "$STALL" ]; then
-            warn "no task finished in $((STALL / 60)) minutes, stopping until tomorrow"
-            rm -f "$STATE"/.recognize-hold-*
-            touch "$hold"
-            stop
-        elif [ "$want" -eq 1 ]; then
-            schedule_tasks
-        elif [ "$files" -gt 0 ]; then
-            # Night is over: the running task would otherwise be lost. Not after a stall, where it would hang again.
-            stop
-            php /scripts/recognize-work.php requeue >/dev/null
-        elif [ "$running" -eq 0 ]; then
-            stop
-        fi
+    if [ ! -e "$session" ]; then
+        # Enabled without a session: started by hand, leave it.
+        if [ "$enabled" -eq 1 ]; then return; fi
+        # Anything but 1 means someone else scaled decision down.
+        scale=$(scale_api)
+        if [[ "$scale" =~ \"spec\":\{\"replicas\":1\} ]]; then start; fi
         return
     fi
 
-    # Enabled without a session: started by hand, leave it.
-    if [ "$want" -eq 0 ] || [ "$enabled" -eq 1 ]; then return; fi
-    if [ "$night" -eq 0 ] && [ -e "$last" ] && [ "$((now - $(stat -c %Y "$last")))" -lt "$DAY_GAP" ]; then return; fi
-    # Anything but 1 means someone else scaled decision down.
-    scale=$(scale_api)
-    if [[ ! "$scale" =~ \"spec\":\{\"replicas\":1\} ]]; then return; fi
-    start
+    if [ "$enabled" -eq 0 ]; then
+        warn "session without a running app, restoring decision"
+        restore_decision
+        return
+    fi
+    progress=$(stat -c %Y "$session")
+    if [ "$ended" -gt "$progress" ]; then progress=$ended; fi
+    if [ "$((now - progress))" -gt "$STALL" ]; then
+        warn "no task finished in $((STALL / 60)) minutes, stopping until tomorrow"
+        rm -f "$STATE"/.recognize-hold-*
+        touch "$hold"
+        stop
+    elif [ "$files" -eq 0 ]; then
+        if [ "$running" -eq 0 ]; then stop; fi
+    # By day a running session gets twice the room: short tasks count as full ones.
+    elif [ ! -e "$hold" ] && { [ "$night" -eq 1 ] || [ "$files" -le "$((2 * DAY_MAX))" ]; }; then
+        schedule_tasks
+    else
+        # Night is over: the running task would otherwise be lost. Not after a stall, where it would hang again.
+        stop
+        php /scripts/recognize-work.php "$STALL" requeue
+    fi
 }
 
 main
