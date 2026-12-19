@@ -26,7 +26,7 @@ spec:
         - operator: Exists
       containers:
         - name: app
-          image: library/python:3.15.3-slim-trixie@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
+          image: library/python:3.15.3-slim-trixie@sha256:edf7a1601bb0a16398470e692a3461bd80d83507b1ca2b7a2715382d867478b4
           env:
             # 2026-11-22 sweep on the 2070: with the cap at 1400 MHz, +400 was clean, +500 gave Xid 31 and crashed the
             # miner; +300 with the cap lifted to 1560 also faulted, so the offset only holds together with the cap.
