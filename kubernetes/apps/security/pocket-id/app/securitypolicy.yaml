@@ -18,7 +18,7 @@ spec:
         action: Allow
         principal:
           clientCIDRs:
-            - 192.168.0.0/24
+            - ${LAN_CIDR}
             - 10.10.10.0/24
       - name: admin-api
         action: Deny
