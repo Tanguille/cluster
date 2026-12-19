@@ -64,6 +64,9 @@ spec:
           gethomepage.dev/description: Jellyfin invitations
           gethomepage.dev/group: Requests
           gethomepage.dev/icon: wizarr.png
+          # Gatus probes from the internet side, where "/" is denied (securitypolicy.yaml).
+          gatus.home-operations.com/endpoint: |-
+            url: https://wizarr.${SECRET_DOMAIN}/health
         hostnames:
           - "{{ .Release.Name }}.${SECRET_DOMAIN}"
         parentRefs:
