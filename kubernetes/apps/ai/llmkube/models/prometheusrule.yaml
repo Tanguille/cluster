@@ -45,3 +45,16 @@ spec:
               band: restart the pod to clear it.
           labels:
             severity: warning
+        # recognize.sh restores decision after each session, unless Nextcloud's cron stops running. Nights last 5.5 h.
+        - alert: DecisionModelOff
+          expr: |-
+            min_over_time(kube_deployment_spec_replicas{namespace="ai", deployment="decision"}[15m]) == 0
+            unless on () (kube_deployment_spec_replicas{namespace="nextcloud-exapps", deployment="nc-app-recognize-backend"} > 0)
+            or on () max_over_time(kube_deployment_spec_replicas{namespace="ai", deployment="decision"}[7h]) == 0
+          for: 10m
+          annotations:
+            summary: >-
+              The decision model is scaled to 0: the -auto models use their plain fallback and 8-ball cannot decide.
+              See the recognize section of docs/nvidia-gpu-control-1.md.
+          labels:
+            severity: warning

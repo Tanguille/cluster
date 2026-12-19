@@ -29,9 +29,13 @@ spec:
               kind: CronJob
               name: nextcloud-cron
             patch: |-
+              # recognize.sh scales ai/decision with this token; the app pod still gets none.
               - op: add
-                path: /spec/jobTemplate/spec/template/spec/automountServiceAccountToken
-                value: false
+                path: /spec/jobTemplate/spec/template/spec/serviceAccountName
+                value: nextcloud-cron
+              - op: add
+                path: /spec/jobTemplate/spec/template/metadata/labels/egress.home.arpa~1kube-apiserver
+                value: allow
               # Chart has no TTL value. 24h keeps finished jobs past a multi-hour outage; a failed run keeps KubeJobFailed up to a day.
               - op: add
                 path: /spec/jobTemplate/spec/ttlSecondsAfterFinished

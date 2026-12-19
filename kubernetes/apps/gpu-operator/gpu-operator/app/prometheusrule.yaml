@@ -10,8 +10,8 @@ spec:
       rules:
         - alert: HighGpuUsage
           # nvidia_smi_utilization_gpu_ratio is 0-1, so 0.85 is 85%. pearl-miner fills the 2070 by design;
-          # its own rules cover heat and VRAM while it runs. recognize_backend does the same in the
-          # weekly window (replicas > 0 only while enabled).
+          # its own rules cover heat and VRAM while it runs. recognize_backend does the same
+          # (replicas > 0 only while enabled).
           expr: |-
             avg_over_time(nvidia_smi_utilization_gpu_ratio[15m]) > 0.85
             unless on () (
