@@ -40,7 +40,7 @@ The 2070 has 5 `nvidia.com/gpu` slots. The model servers take one each and the m
 is full while mining. Any pod with a priority above -1000 that asks for one or two slots makes the scheduler
 evict the miner; the model servers (10000) stay. The miner waits as Pending until the slots are free again.
 Slots count pods, not VRAM: a pod that needs more than the miner's 1.6 GiB still has to fit beside the models.
-During the weekly recognize window `decision` is off, so its free slot goes to recognize and the miner stays.
+While recognize runs, `decision` is off, so its free slot goes to recognize and the miner stays.
 
 The gpu-operator does not reload a changed slot count:
 `kubectl -n gpu-operator rollout restart daemonset/nvidia-device-plugin-daemonset`.
