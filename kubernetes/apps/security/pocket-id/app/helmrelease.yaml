@@ -28,13 +28,9 @@ spec:
           appUrl: https://pocket-id.${SECRET_DOMAIN}
           analyticsDisabled: true
           timezone: ${TIMEZONE}
-          # v3 default, pinned: an open signup lets anyone on the internet create an account.
           userManagement:
             allowUserSignups: disabled
-            # Karakeep and Mealie link accounts by the email claim: users must not set their own email.
-            # Admins still edit users; passkeys stay self-service.
             allowOwnAccountEdit: false
-            # Mealie refuses unverified emails, and the UI hides the checkbox while email verification is off.
             emailsVerified: true
           # The relay trusts the pod CIDR without auth.
           smtp:
@@ -48,8 +44,6 @@ spec:
                 name: pocket-id-secret
                 key: ENCRYPTION_KEY
           replicas: 2
-          # Shared by the replicas, uploads included. The old SQLite copy only exists as kopiur snapshots, and
-          # an empty database is a fresh install: see docs/pocket-id.md before changing these.
           databaseUrl:
             valueFrom:
               secretKeyRef:
