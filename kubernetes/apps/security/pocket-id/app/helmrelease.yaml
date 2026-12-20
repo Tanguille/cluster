@@ -48,7 +48,7 @@ spec:
                 name: pocket-id-secret
                 key: ENCRYPTION_KEY
           replicas: 2
-          # Shared by the replicas, uploads included. The pocket-id PVC keeps the old SQLite copy, and
+          # Shared by the replicas, uploads included. The old SQLite copy only exists as kopiur snapshots, and
           # an empty database is a fresh install: see docs/pocket-id.md before changing these.
           databaseUrl:
             valueFrom:
