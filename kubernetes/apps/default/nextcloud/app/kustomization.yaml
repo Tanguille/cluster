@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - grafanadashboard.yaml
   - helmrelease.yaml
+  - serviceaccount.yaml
   - secret.sops.yaml
   - nfs-pvc.yaml
   - networkpolicy.yaml
@@ -13,6 +14,8 @@ configMapGenerator:
     files:
       - scripts/cron.sh
       - scripts/post-start.sh
+      - scripts/recognize-work.php
+      - scripts/recognize.sh
     options:
       annotations:
         # Shell scripts, not flux templates: keep postBuild envsubst off them.

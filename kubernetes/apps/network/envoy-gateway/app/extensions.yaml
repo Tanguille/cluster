@@ -59,7 +59,7 @@ items:
             type: Image
             image:
               # Keep the amd64 child digest: the Gateway WASM puller rejects an index digest (checksum mismatch).
-              url: oci://ghcr.io/kariton/crowdsec-wasm-bouncer:0.12.0@sha256:c294fddc5eb0abe7724b834c9a061200cc4c4fbe49f5c56bfa49dcda82ef55ce
+              url: oci://ghcr.io/kariton/crowdsec-wasm-bouncer:0.13.0@sha256:7e95dfa1e693a4c76ecd92e81f7e7a59f365a02da2031bf81e534a7e9b129c5e
           env:
             hostKeys:
               - CROWDSEC_LAPI_KEY
