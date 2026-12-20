@@ -47,8 +47,9 @@ spec:
               secretKeyRef:
                 name: pocket-id-secret
                 key: ENCRYPTION_KEY
-          # Two replicas need everything shared: database and uploads both live in Postgres.
           replicas: 2
+          # Shared by the replicas, uploads included. The pocket-id PVC keeps the old SQLite copy, and
+          # an empty database is a fresh install: see docs/pocket-id.md before changing these.
           databaseUrl:
             valueFrom:
               secretKeyRef:

@@ -2,6 +2,14 @@
 
 Pocket ID (`security/pocket-id`, public at `pocket-id.${SECRET_DOMAIN}`, `/api/admin` LAN only) is the login for every app with a browser UI. Put a new app on it unless it falls under an exception below. Users and the `admins` and `family` groups live in the Pocket ID admin UI; every client admits `admins`, and some also `family`. Set a client's groups in git (`kubernetes/apps/security/pocket-id/gateway-oidc/`): the operator reverts groups changed in the UI.
 
+## Storage
+
+The replicas share the `pocket-id` database on `postgres16`, uploads included. The `pocket-id` PVC and its kopiur backups still hold the SQLite data from before the move.
+
+Moving data from SQLite needs the database provisioned but the replicas not yet switched to it, because Pocket ID started on an empty database is a fresh install. Run `pocket-id export` on the old instance, then `pocket-id import` with the same `ENCRYPTION_KEY`, the new `DB_CONNECTION_STRING`, `HA_ENABLED=true` and `FILE_BACKEND=database`.
+
+To roll back, revert the commit that switched to Postgres. The PVC is mounted again, and changes made since the switch are lost.
+
 ## Which way
 
 1. **Native OIDC** when the app supports it and non-browser clients also call the host or several users need their own accounts: a `PocketIDOIDCClient` with the app's namespace in `kubernetes/apps/security/pocket-id/gateway-oidc/resourceset-native.yaml`. Rename the Secret keys to the app's variables with `spec.secret.keys` and load it with `envFrom`. Merge the client first and the app config after, so no pod waits on a missing Secret; the app's Kustomization never `dependsOn` gateway-oidc. Examples: `mealie`, `orbit`. Nextcloud and Forgejo keep the provider in their database: see [useful commands](useful_commands.md).
