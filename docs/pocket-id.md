@@ -1,6 +1,6 @@
 # Pocket ID
 
-Pocket ID (`security/pocket-id`, public at `pocket-id.${SECRET_DOMAIN}`, `/api/admin` LAN only) is the login for every app with a browser UI. Put a new app on it unless it falls under an exception below. Users and the `admins` group live in the Pocket ID admin UI; every client admits only `admins`.
+Pocket ID (`security/pocket-id`, public at `pocket-id.${SECRET_DOMAIN}`, `/api/admin` LAN only) is the login for every app with a browser UI. Put a new app on it unless it falls under an exception below. Users and the `admins` and `family` groups live in the Pocket ID admin UI; every client admits `admins`, and some also `family`. Set a client's groups in git (`kubernetes/apps/security/pocket-id/gateway-oidc/`): the operator reverts groups changed in the UI.
 
 ## Which way
 

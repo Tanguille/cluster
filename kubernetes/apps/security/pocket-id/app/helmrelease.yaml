@@ -34,6 +34,14 @@ spec:
             # Karakeep and Mealie link accounts by the email claim: users must not set their own email.
             # Admins still edit users; passkeys stay self-service.
             allowOwnAccountEdit: false
+            # Mealie refuses unverified emails, and the UI hides the checkbox while email verification is off.
+            emailsVerified: true
+          # The relay trusts the pod CIDR without auth.
+          smtp:
+            host: smtp-relay.network.svc.cluster.local
+            port: 25
+            from: pocket-id@${SECRET_DOMAIN}
+            tls: none
           encryptionKey:
             valueFrom:
               secretKeyRef:
