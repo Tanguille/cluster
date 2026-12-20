@@ -20,3 +20,6 @@ spec:
           limits:
             # Once it manages a PluginConfiguration it caches every Secret in the cluster (42MiB); the default is 128Mi.
             memory: 256Mi
+    # The chart mounts the metrics certificate but never passes it to the operator, so every scrape fails TLS.
+    prometheus:
+      enable: false
