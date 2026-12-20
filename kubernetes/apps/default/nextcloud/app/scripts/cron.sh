@@ -32,6 +32,25 @@ if [ "$HOUR" -ge 2 ] && [ ! -e "$STAMP" ]; then
     done
 fi
 
-bash /scripts/recognize.sh || echo "WARNING: recognize.sh failed" >&2
+# Recognize on demand: recognize_backend never unloads its models, so the ExApp is on only while photos wait.
+# It fits on the 2070 beside decision (docs/nvidia-gpu-control-1.md), so nothing else is touched. Failures only warn.
+work=$(php /scripts/recognize-work.php) || work=error
+apps=$(php occ app_api:app:list) || work=error
+enabled=0
+case "$apps" in *recognize_backend*"[enabled]"*) enabled=1 ;; esac
+# Not a number: a failed check must not stop an ExApp in the middle of a task.
+if [[ ! "$work" =~ ^[0-9]+$ ]]; then
+    echo "WARNING: recognize check failed" >&2
+elif [ "$work" -gt 0 ]; then
+    # Toggle only on a state change: re-enabling may redeploy and drop loaded models.
+    if [ "$enabled" -eq 0 ]; then
+        timeout 300 php occ app_api:app:enable recognize_backend || echo "WARNING: enabling recognize_backend failed" >&2
+    fi
+    # These jobs turn queued files into tasks. Nextcloud runs them only from 02:00 to 07:00 UTC unless they are named.
+    php -d memory_limit=1536M -f cron.php 'OCA\Recognize\BackgroundJobs\ClassifyImagenetJob' \
+        'OCA\Recognize\BackgroundJobs\ClassifyFacesJob' || echo "WARNING: scheduling recognize tasks failed" >&2
+elif [ "$enabled" -eq 1 ]; then
+    timeout 300 php occ app_api:app:disable recognize_backend || echo "WARNING: disabling recognize_backend failed" >&2
+fi
 
 exit "$cron_status"
