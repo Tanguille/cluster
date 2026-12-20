@@ -1,5 +1,5 @@
 ---
-# The radiance pod: serves qwen-4, muse-1.5 and mistral-5-nano.
+# The radiance pod: serves qwen-4 and muse-1.5.
 # hostpath: size unenforced. The fleet's prefix-cache-save files; a full tier plus its snapshots is ~25 GiB.
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -32,20 +32,16 @@ spec:
     claimName: muse15-30b-model-cache
     prefetch: true # A new revision is staged before the pod rolls.
   radianceConfig:
-    # llmkube mounts their prefetched claims read-only, in this order, at /radiance-m1 and /radiance-m2.
+    # qwen-4, the fleet's other model: llmkube mounts its prefetched claim (qwen4-35b.yaml) read-only.
     additionalModels:
       - name: qwen-4
         modelRef: qwen4-35b
-      - name: mistral-5-nano
-        modelRef: mistral5-nano
     # Merged over what llmkube writes: server.port/host and each model's path. Any change, comments included, rolls the pod.
-    # qwen-4 (the primary), muse-1.5 and mistral-5-nano swap on the card on demand
+    # qwen-4 (the primary) and muse-1.5 swap on the card on demand
     # (docs/llm-hosting/local-models-2026-12.md#swapping).
     config: |
       server:
-        # libr4d first; libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk); spechub has the drafting
-        # kernels libr4d lacks.
-        kernels: libr4d,libavx,spechub
+        kernels: libr4d,libavx # libr4d first; libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk).
       memory:
         gpu-headroom-mib: 1536 # Leaves 1.5 GiB VRAM free for Jellyfin and FileFlows (DgpuVramLow watches it).
       scheduler:
@@ -65,6 +61,7 @@ spec:
           # The host tier and snapshots, saved on a graceful stop or unload, loaded once at the next load. One file per
           # model: a load deletes a file another model wrote.
           prefix-cache-save: /prefix-cache/muse-1.5.pcs
+          prefix-cache-mib: 4096 # ~635K tokens. The default 12288 pinned 27.5 GiB in all and left the node 6 GiB free.
           max-model-len: 262144
           kv-cache-dtype: i8
           flex:
@@ -120,36 +117,6 @@ spec:
           checkpoint-dtype: bf16
           checkpoint-slots: 128
           prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.
-        mistral-5-nano:
-          prefix-cache-save: /prefix-cache/mistral-5-nano.pcs
-          placement: expert_tiered # The experts (~50 GiB) outgrow the card: hot ones in VRAM, the rest in host RAM.
-          flex:
-            experts:
-              min-mib: 20480 # Without it the fleet gives the experts 3 GiB of the card: 6 tok/s instead of 14-21.
-          host-pool-mib: 19456 # Pins 23.6 GiB in all, about the most control-1 can give beside the 8 GiB floor.
-          weights-disk-tier: true # ~13 GiB of experts are read from the file: card and node cannot hold them all.
-          prefix-cache-mib: 1024 # The host pool takes the RAM.
-          embedding-placement: ram
-          kv-cache-dtype: fp8 # The model's native cache format.
-          max-model-len: 262144
-          max-num-seqs: 4
-          max-num-batched-tokens: 4096 # 8192 reads prompts 1.5 times as fast but takes 1.5 GiB of the card from the experts.
-          mm-max-patches: 0 # Text only: the vision tower would pin 3 GiB the experts need.
-          vision-tower-placement: vram # `ram`, the default above, refuses a model without a tower.
-          prefill-span: 4
-          prefill-span-min: 0
-          prefill-span-pass: step
-          prefill-span-first: "on"
-          prefill-tail-snapshot: "off"
-          checkpoint-interval: 8192
-          checkpoint-dtype: bf16
-          checkpoint-slots: 32
-          num-speculative-tokens: 0 # Drafting pulls in extra experts over the link: slower at every level measured.
-          reasoning-effort: high
-          reasoning-effort-map:
-            medium: high
-            xhigh: high
-            none: low
   extraVolumes:
     - name: prefix-cache
       persistentVolumeClaim:
@@ -175,8 +142,8 @@ spec:
       add: [IPC_LOCK]
   resources:
     cpu: "2"
-    # qwen-4 pinned 26.0 GiB on 2.9.0. One model's pins at a time (park: unload).
-    memory: 27Gi
+    # qwen-4 pins 22.0 GiB, muse-1.5 19.5 (2.11.0). One model's pins at a time (park: unload).
+    memory: 22Gi
     # The engine warns when it pins over 80% of the limit. A ceiling, not a reservation: 64Gi would pass
     # control-1's 59 GiB allocatable.
     memoryLimit: 48Gi

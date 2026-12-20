@@ -1,12 +1,11 @@
 # Local models on one R9700 (2026-12)
 
-One radiance process on control-1's R9700 (gfx1201, 32 GB, 210 W cap) serves three models, one at a time: `qwen-4` (Qwen4-35B-A3B, the primary model since 2026-12-04, also `qwen-4-auto` and the `default` alias), `muse-1.5` (Muse Glimmer 1.5 30B) and `mistral-5-nano` (Mistral 5 Nano 95B-A7B, released as NemoChonk-Nano). The last two replaced `inkling-2-mini` in December 2026; its records are in git at `f2b18ef04c` (`docs/llm-hosting/inkling2-mini-2026-11.md`).
+One radiance process on control-1's R9700 (gfx1201, 32 GB, 210 W cap) serves two models, one at a time: `qwen-4` (Qwen4-35B-A3B, the primary model since 2026-12-04, also `qwen-4-auto` and the `default` alias) and `muse-1.5` (Muse Glimmer 1.5 30B), which replaced `inkling-2-mini` in December 2026. Mistral 5 Nano (95B-A7B, released as NemoChonk-Nano) was tested beside them and is [not served](#mistral-5-nano-not-served). Inkling's records are in git at `f2b18ef04c` (`docs/llm-hosting/inkling2-mini-2026-11.md`).
 
 | Use | Model | Why |
 | --- | --- | --- |
 | Agents, chat, anything with more than one user | `qwen-4` | Twice Muse's speed for one request, 2.5 times at 16, and 1M context |
-| Hard coding and single questions where quality matters more | `muse-1.5` | Best scores of the three; fits the card |
-| A second opinion from a much larger model | `mistral-5-nano` | 95B parameters, but its experts stream over the link, so it is slow |
+| Hard coding and single questions where quality matters more | `muse-1.5` | Best scores of all models tested here, and it fits the card |
 
 ## Scores
 
@@ -35,7 +34,7 @@ QualityBench quick, 400 questions, thinking on at effort high, 131K thinking cap
 | BFCL tool use (40) | 36, 36 | 38 | 38 | 38 | 36 | 34 |
 | LiveCodeBench v6 (18) | 12, 12 | 17 | 17 | 17 | 15 | 15 |
 
-Mistral with 4-bit experts finished only BFCL, with 36 of 40: at its speed in this config the quick tier takes about 12 hours.
+Mistral with 4-bit experts finished only BFCL, with 36 of 40: at its speed beside the other models the quick tier takes about 12 hours.
 
 - Paired on the same questions, Muse (freqmodn) beats both qwen-4 runs: 24 won and 9 lost (p 0.014), 20 and 7 (p 0.019). The Muse versions do not differ from each other (p 0.3 to 1), nor does Mistral from qwen-4 (p 0.4 to 0.6).
 - The quick tier is close to its ceiling for these models: 317 of the 400 questions are right in all seven runs. Two qwen-4 runs alone differ on 22.
@@ -43,20 +42,21 @@ Mistral with 4-bit experts finished only BFCL, with 36 of 40: at its speed in th
 
 ## Swapping
 
-- No two models fit on the card together. A request for one that is not loaded takes the card once the current one has served its quantum (5-30 s) and drained (30 s; open streams are then cut). Under mixed traffic they swap back and forth, so keep automated clients on `qwen-4`.
+- The two do not fit on the card together. A request for one that is not loaded takes the card once the current one has served its quantum (5-30 s) and drained (30 s; open streams are then cut). Under mixed traffic they swap back and forth, so keep automated clients on `qwen-4`.
+- Measured on 2026-12-20 with this config and image, `muse-1.5` and `qwen-4` in turn: the first answer after a swap takes 18-19 s for qwen-4 and 21-26 s for Muse.
 - The leaving model unloads (`park: unload`) and saves its prefix cache, so the pod pins one model's host memory at a time.
-- Host memory decides whether a model loads: the engine keeps 8 GiB of the node free (`host-floor-mib`), so on control-1 a model can pin about 24.5 GiB. One that does not fit answers with HTTP 500 until memory frees up. qwen-4 sat exactly on that line with a 16 GiB prefix cache tier and failed for minutes after several restarts on 2026-12-20; the tier is 12 GiB since.
+- Host memory decides whether a model loads: the engine keeps 8 GiB of the node free (`host-floor-mib`), so on control-1 a model can pin about 24.5 GiB. One that does not fit answers with HTTP 500 until memory frees up. qwen-4 sat exactly on that line with a 16 GiB prefix cache tier and failed for minutes after several restarts on 2026-12-20; the tier is 12 GiB since (22.0 GiB pinned). Muse pinned 27.5 GiB with that tier and left the node 6 GiB, so it has 4 GiB (19.5 GiB pinned, 14 GiB left free).
 - Equal priority, no `ttl`. `warm-up: false`: nothing loads at start, and the first request waits for its load (up to `load-timeout`, 120 s).
 - llmkube stages a new or changed file before it rolls the pod (`prefetch`), so a model change costs a restart and not a download.
-- Disk on control-1: the three files take 129 GB and the prefix cache up to 27 GB per full tier. The kubelet drops images at 75% and evicts pods at 85% of the disk.
+- Disk on control-1: the two files take 70 GB and the prefix cache up to 27 GB per full tier. The kubelet drops images at 75% and evicts pods at 85% of the disk.
 
 ## Engine image
 
 `ghcr.io/tanguille/radiance:2.11.0-muse15` is upstream 2.11.0 plus the open pull request [#1433](https://codeberg.org/StillDeadcode/radiance/pulls/1433) (head `b9b6f566a`): Muse 1.5's chat channels and tool-call parser, its own chat template, and KV splitting in its attention kernel. Upstream's host tests pass on it (0 of 227 fail), as do the changed kernels' self-tests on the card. Go back to `docker.io/stilldeadcode/radiance` at the first release that contains #1433.
 
-Without the fix every Muse reply with several tool calls carries channel headers (`to=bash<|message|>`) in its text: 16 of 16 test replies on stock 2.11.0, 0 of 64 with it. Stock 2.11.0 also cannot compile the template inside the Muse file.
+Without the fix every Muse reply with several tool calls carries channel headers (`to=bash<|message|>`) in its text: 16 of 16 test replies on stock 2.11.0, 0 of 96 with it. Stock 2.11.0 also cannot compile the template inside the Muse file.
 
-After an image bump, from `docs/llm-hosting`: `python3 bench/qualitygate.py needle --model qwen-4` (and `muse-1.5`, `mistral-5-nano` with `--chat-needles`), then `bench/prodshape.py --levels 8` with 0 preemptions. The card holds one model, so a bench means stopping production.
+After an image bump, from `docs/llm-hosting`: `python3 bench/qualitygate.py needle --model qwen-4`, the `tools` and `vision` modes for both models, then `bench/prodshape.py --levels 8` with 0 preemptions. The card holds one model, so a bench means stopping production.
 
 The engine takes only `--config`: llmkube renders it from `spec.radianceConfig` in `kubernetes/apps/ai/llmkube/models/radiance.yaml`, with each key's reason beside it. A change rolls the pod through `rolloutPolicy`.
 
@@ -66,19 +66,22 @@ The engine takes only `--config`: llmkube renders it from `spec.radianceConfig` 
 - Chosen over [keptn's one-card file](https://huggingface.co/keptn/muse-glimmer-1.5-30b-ktq): same 365 of 400, but it reads prompts 58% faster, answers first in 211 ms against 302 and needs no third-party plugins. keptn's is 11 to 16% faster from 4 requests up, and its uncensored twin runs at the same speed.
 - The 4-bit build from Meta's INT4 files decodes 9 to 23% faster but follows the 5-bit model less closely and needs two more engine patches.
 - `draft-hybrid: "on"` gave 218 against 141 tok/s on a 20K repetitive context and 151 against 92 on a code edit, and little on chat (65 against 62; 5-bit build).
+- Rehearsed beside qwen-4 on 2026-12-20: tools 12/12 single and concurrent, vision 2/2, 0 of 32 tool-call replies leaked a header, and 5 of 5 codes found in 17K, 50K and 154K tokens of normal text. `qualitygate.py needle --chat-needles` does not work for it: Muse recites that test's random words in its thinking until the token budget ends, at any length.
 - Muse writes 2 to 4 times as many tokens as qwen-4 for a typical answer, so it feels slower than the table suggests.
 
-## mistral-5-nano
+## Mistral 5 Nano, not served
+
+Left out on 2026-12-20: on this card and node it is too slow beside the other models, and no build tested beats Muse on quality.
 
 - Weights: [StillDeadcode/mistral-5-nano-iq8r-rtn](https://huggingface.co/StillDeadcode/mistral-5-nano-iq8r-rtn) (radiance's author), int8 trunk with the original MXFP4 experts, 59.2 GB.
 - The experts need about 50 GiB, so they are spread over the card, host RAM and the file itself, and cross the link: 6.8 GB/s measured (PCIe 3.0 board).
-- Beside the other models it is far slower than the table's column, which had 28 GiB of host memory for itself. Short probe on 2026-12-20, `mistral-5-nano` in the three-model config:
+- Beside the other models it is far slower than the table's column, which had 28 GiB of host memory for itself. Short probe on 2026-12-20, in a config with all three models:
 
 | Experts on the card / in host RAM / on disk | 1 / 4 / 16 requests, tok/s | 24K prompt, tok/s |
 | --- | --- | --- |
 | 3 / 19 / 25 GiB (the fleet's default split) | 5.6 / 6.4 / 6.6 | 457 |
 | 19 / 19 / 14 GiB, 8,192-token steps | 11.6 / 14.6 / 15.0 | 745 |
-| 20 / 19 / 13 GiB, 4,096-token steps (this config) | 14.4 / 19.1 / 21.1 | 476 |
+| 20 / 19 / 13 GiB, 4,096-token steps | 14.4 / 19.1 / 21.1 | 476 |
 
 - No drafting: each drafted token pulls in experts of its own (4.2 / 5.2 / 5.5 against 5.6 / 6.4 / 6.6 tok/s on the first split).
 - Our 3-bit build ([IQ3_XXS experts](https://huggingface.co/Tangenius/NemoChonk-Nano-95B-A7B-Preview-IQ3_XXS-Radiance)) is 1.6 times as fast for one request and 3.5 times at 4, with 356 of 400 on the quick tier. Its experts are a quarter smaller, so card and host RAM should hold all of them. It needs an engine patch that is not ported to 2.11.0 yet.
@@ -174,8 +177,8 @@ Live test on the card (12-03): two 30K-word conversations, 4.18 GiB saved in 7.0
 
 ## Outside git
 
-Clients configured on PVCs or in apps name the model themselves. The clients in git use `qwen-4-auto` since 2026-12-04 (Hermes managed config, Karakeep, kguardian, Kritika's fallback). `muse-1.5` and `mistral-5-nano` have no `-auto` route: call them by name, with a `reasoning_effort` if the default (`high`) is too much. `inkling-2-mini` is gone; a client that still names it gets a 404. Home Assistant's key may call only `qwen-4-auto` (`agentgateway/app/clients.yaml`).
+Clients configured on PVCs or in apps name the model themselves. The clients in git use `qwen-4-auto` since 2026-12-04 (Hermes managed config, Karakeep, kguardian, Kritika's fallback). `muse-1.5` has no `-auto` route: call it by name, with a `reasoning_effort` if the default (`high`) is too much. `inkling-2-mini` is gone; a client that still names it gets a 404. Home Assistant's key may call only `qwen-4-auto` (`agentgateway/app/clients.yaml`).
 
 ## Rollback
 
-To drop `mistral-5-nano`, remove its `additionalModels` and `models` entries from `models/radiance.yaml`, its Model, its backend in `agentgateway/app/models.yaml`, its two `modelcatalog.yaml` rates and its name in the `AgentgatewayRequestsFailing` mute regex. `muse-1.5` holds the service's `modelRef`: dropping it means making `qwen4-35b` the `modelRef`, which moves qwen-4's files from `/radiance-m1/models` to `/models` (its `control-vector-file`) and its `models` key to `qwen4-35b` with `qwen-4` as an alias. Back to Inkling: revert the commit; its file downloads again.
+`muse-1.5` holds the service's `modelRef`. To serve only qwen-4, make `qwen4-35b` the `modelRef`: its files move from `/radiance-m1/models` to `/models` (its `control-vector-file`) and its `models` key becomes `qwen4-35b`, with `qwen-4` as an alias. Then remove Muse's Model, its `models` entry, its backend in `agentgateway/app/models.yaml`, its two `modelcatalog.yaml` rates and its name in the `AgentgatewayRequestsFailing` mute regex. Back to Inkling: revert the commit; its file downloads again.

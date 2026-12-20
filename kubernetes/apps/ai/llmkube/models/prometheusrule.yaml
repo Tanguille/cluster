@@ -22,7 +22,7 @@ spec:
           labels:
             severity: critical
         # Latched adds ~30 ms/step (vLLM 31 -> 62 ms, unseen on radiance). qwen-4 only: a healthy muse-1.5 step already takes
-        # ~45 ms and mistral-5-nano's is bound by the link; running<2 is load-bearing. No liveness band probe, so this is the only guard.
+        # ~45 ms; running<2 is load-bearing. No liveness band probe, so this is the only guard.
         - alert: LLMDecodeStepLatched
           expr: |-
             (

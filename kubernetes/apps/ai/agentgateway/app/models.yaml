@@ -18,17 +18,13 @@ spec:
   backends:
     # The engine (radiance) serves Anthropic Messages
     # and Responses itself, so nothing is translated.
-    # One process serves all three (radiance.yaml): a request for a model that is not loaded swaps it onto the card.
+    # One process serves both (radiance.yaml): a request for a model that is not loaded swaps it onto the card.
     - name: qwen4
       displayName: qwen-4
       inferenceServiceRef:
         name: radiance
     - name: muse15
       displayName: muse-1.5
-      inferenceServiceRef:
-        name: radiance
-    - name: mistral5
-      displayName: mistral-5-nano
       inferenceServiceRef:
         name: radiance
 ---
@@ -79,7 +75,7 @@ spec:
 # surfaces as 503. A call that hits the timeout below is re-sent too (agentgateway retries that
 # error whatever `codes` says); Headroom's request timeout and the http listener's cut the replay
 # short. Not omniroute: its combo already fails over, so a retry replays the whole combo, and kritika
-# retries once itself. The timeout covers the longest call, a long mistral-5-nano answer after a swap.
+# retries once itself. The timeout covers the longest call, a long muse-1.5 answer after a swap.
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayPolicy
