@@ -10,7 +10,7 @@ One radiance process on control-1's R9700 (gfx1201, 32 GB, 210 W cap) serves thr
 
 ## Scores
 
-BetterBench, 20 passes a category, temperature 0.7, measured 2026-12-18 to 2026-12-20 on the same card, each model alone. Aggregate tok/s at 1 to 16 concurrent requests.
+BetterBench, 20 passes a category, temperature 0.7, measured 2026-12-18 to 2026-12-20 on the same card, each model alone in the process. Aggregate tok/s at 1 to 16 concurrent requests.
 
 | | qwen-4 | Muse, freqmodn 4-bit | Muse, keptn 5.0 bpw | Muse, keptn uncensored | Muse, 4-bit from Meta's INT4 | Muse, 5-bit | Mistral, 3-bit experts | Mistral, 4-bit experts |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -25,24 +25,27 @@ qwen-4's single stream moved between 148 and 241 tok/s over a week of runs with 
 
 QualityBench quick, 400 questions, thinking on at effort high, 131K thinking cap. GSM8K is recounted by hand: the grader misreads answers written in LaTeX.
 
-| | qwen-4, two runs | Muse, freqmodn 4-bit | Muse, keptn 5.0 bpw | Muse, 5-bit | Mistral, 3-bit experts |
-| --- | --- | --- | --- | --- | --- |
-| Total of 400 | 350, 352 | 365 | 365 | 361 | 356 |
-| GSM8K (132) | 131, 131 | 131 | 131 | 131 | 130 |
-| IFEval (55) | 47, 48 | 51 | 52 | 52 | 50 |
-| MMLU-Pro (100) | 81, 80 | 81 | 80 | 80 | 82 |
-| HumanEval+ / MBPP+ (17 / 38) | 17 / 26, 17 / 28 | 17 / 30 | 17 / 30 | 17 / 30 | 16 / 29 |
-| BFCL tool use (40) | 36, 36 | 38 | 38 | 36 | 34 |
-| LiveCodeBench v6 (18) | 12, 12 | 17 | 17 | 15 | 15 |
+| | qwen-4, two runs | Muse, freqmodn 4-bit | Muse, keptn 5.0 bpw | Muse, keptn uncensored | Muse, 5-bit | Mistral, 3-bit experts |
+| --- | --- | --- | --- | --- | --- | --- |
+| Total of 400 | 350, 352 | 365 | 365 | 366 | 361 | 356 |
+| GSM8K (132) | 131, 131 | 131 | 131 | 130 | 131 | 130 |
+| IFEval (55) | 47, 48 | 51 | 52 | 53 | 52 | 50 |
+| MMLU-Pro (100) | 81, 80 | 81 | 80 | 81 | 80 | 82 |
+| HumanEval+ / MBPP+ (17 / 38) | 17 / 26, 17 / 28 | 17 / 30 | 17 / 30 | 17 / 30 | 17 / 30 | 16 / 29 |
+| BFCL tool use (40) | 36, 36 | 38 | 38 | 38 | 36 | 34 |
+| LiveCodeBench v6 (18) | 12, 12 | 17 | 17 | 17 | 15 | 15 |
 
-- Paired on the same questions, Muse (freqmodn) beats both qwen-4 runs: 24 won and 9 lost (p 0.014), 20 and 7 (p 0.019). The Muse versions do not differ from each other (p 0.5 to 1), nor does Mistral from qwen-4 (p 0.4 to 0.6).
-- The quick tier is close to its ceiling for these models: 317 of the 400 questions are right in all six runs. Two qwen-4 runs alone differ on 22.
+Mistral with 4-bit experts finished only BFCL, with 36 of 40: at its speed in this config the quick tier takes about 12 hours.
+
+- Paired on the same questions, Muse (freqmodn) beats both qwen-4 runs: 24 won and 9 lost (p 0.014), 20 and 7 (p 0.019). The Muse versions do not differ from each other (p 0.3 to 1), nor does Mistral from qwen-4 (p 0.4 to 0.6).
+- The quick tier is close to its ceiling for these models: 317 of the 400 questions are right in all seven runs. Two qwen-4 runs alone differ on 22.
 - Full LiveCodeBench v6 separates them better: Muse 5-bit solved 129 of 143, qwen-4's three full runs 87, 94 and 89 of the same. On the 102 questions both Muse builds answered, 5-bit solved 91 and the INT4 build 89, qwen-4 66 and 67.
 
 ## Swapping
 
 - No two models fit on the card together. A request for one that is not loaded takes the card once the current one has served its quantum (5-30 s) and drained (30 s; open streams are then cut). Under mixed traffic they swap back and forth, so keep automated clients on `qwen-4`.
 - The leaving model unloads (`park: unload`) and saves its prefix cache, so the pod pins one model's host memory at a time.
+- Host memory decides whether a model loads: the engine keeps 8 GiB of the node free (`host-floor-mib`), so on control-1 a model can pin about 24.5 GiB. One that does not fit answers with HTTP 500 until memory frees up. qwen-4 sat exactly on that line with a 16 GiB prefix cache tier and failed for minutes after several restarts on 2026-12-20; the tier is 12 GiB since.
 - Equal priority, no `ttl`. `warm-up: false`: nothing loads at start, and the first request waits for its load (up to `load-timeout`, 120 s).
 - llmkube stages a new or changed file before it rolls the pod (`prefetch`), so a model change costs a restart and not a download.
 - Disk on control-1: the three files take 129 GB and the prefix cache up to 27 GB per full tier. The kubelet drops images at 75% and evicts pods at 85% of the disk.
@@ -68,9 +71,17 @@ The engine takes only `--config`: llmkube renders it from `spec.radianceConfig` 
 ## mistral-5-nano
 
 - Weights: [StillDeadcode/mistral-5-nano-iq8r-rtn](https://huggingface.co/StillDeadcode/mistral-5-nano-iq8r-rtn) (radiance's author), int8 trunk with the original MXFP4 experts, 59.2 GB.
-- The experts need about 45 GiB, so most live in host RAM and cross the link: 6.8 GB/s measured (PCIe 3.0 board). That, not the card, sets the speed, and it is why more requests at once do not add throughput.
-- No drafting: each drafted token pulls in experts of its own. Without it the 4-bit file reached 36 / 43 tok/s at 1 / 4 requests against 28 / 28 with it (2.10.1, short probe).
-- Our 3-bit build ([IQ3_XXS experts](https://huggingface.co/Tangenius/NemoChonk-Nano-95B-A7B-Preview-IQ3_XXS-Radiance)) is 1.6 times as fast for one request and 3.5 times at 4, with 356 of 400 on the quick tier. It needs an engine patch that is not ported to 2.11.0 yet.
+- The experts need about 50 GiB, so they are spread over the card, host RAM and the file itself, and cross the link: 6.8 GB/s measured (PCIe 3.0 board).
+- Beside the other models it is far slower than the table's column, which had 28 GiB of host memory for itself. Short probe on 2026-12-20, `mistral-5-nano` in the three-model config:
+
+| Experts on the card / in host RAM / on disk | 1 / 4 / 16 requests, tok/s | 24K prompt, tok/s |
+| --- | --- | --- |
+| 3 / 19 / 25 GiB (the fleet's default split) | 5.6 / 6.4 / 6.6 | 457 |
+| 19 / 19 / 14 GiB, 8,192-token steps | 11.6 / 14.6 / 15.0 | 745 |
+| 20 / 19 / 13 GiB, 4,096-token steps (this config) | 14.4 / 19.1 / 21.1 | 476 |
+
+- No drafting: each drafted token pulls in experts of its own (4.2 / 5.2 / 5.5 against 5.6 / 6.4 / 6.6 tok/s on the first split).
+- Our 3-bit build ([IQ3_XXS experts](https://huggingface.co/Tangenius/NemoChonk-Nano-95B-A7B-Preview-IQ3_XXS-Radiance)) is 1.6 times as fast for one request and 3.5 times at 4, with 356 of 400 on the quick tier. Its experts are a quarter smaller, so card and host RAM should hold all of them. It needs an engine patch that is not ported to 2.11.0 yet.
 
 ## qwen-4
 

@@ -43,7 +43,9 @@ spec:
     # (docs/llm-hosting/local-models-2026-12.md#swapping).
     config: |
       server:
-        kernels: libr4d,libavx # libr4d first; libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk).
+        # libr4d first; libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk); spechub has the drafting
+        # kernels libr4d lacks.
+        kernels: libr4d,libavx,spechub
       memory:
         gpu-headroom-mib: 1536 # Leaves 1.5 GiB VRAM free for Jellyfin and FileFlows (DgpuVramLow watches it).
       scheduler:
@@ -51,7 +53,10 @@ spec:
       defaults:
         park: unload # The leaving model unloads, so the pod pins one model's host memory at a time.
         prefix-cache-ttl: 0 # Never expire: the 3600 s default drops idle sessions.
-        prefix-cache-mib: 16384 # Host KV tier, pinned in node RAM; nothing is written to disk while serving.
+        # Host KV tier, pinned in node RAM; nothing is written to disk while serving. A model loads only if its pins fit
+        # beside the 8 GiB the engine keeps free (host-floor-mib): at 16384 qwen-4 pinned 24.53 GiB and failed to load on
+        # control-1 whenever the node was ~0.5 GiB short (2026-12-20).
+        prefix-cache-mib: 12288
         vision-tower-placement: ram # Tower read over the link once per image; its VRAM goes to the KV pool.
       models:
         muse15-30b:
@@ -117,15 +122,20 @@ spec:
           prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.
         mistral-5-nano:
           prefix-cache-save: /prefix-cache/mistral-5-nano.pcs
-          placement: expert_tiered # The experts (~45 GiB) outgrow the card: hot ones in VRAM, the rest in host RAM.
-          host-pool-mib: 24576
-          weights-disk-tier: true # The coldest experts are read from the file: the node cannot pin them all.
+          placement: expert_tiered # The experts (~50 GiB) outgrow the card: hot ones in VRAM, the rest in host RAM.
+          flex:
+            experts:
+              min-mib: 20480 # Without it the fleet gives the experts 3 GiB of the card: 6 tok/s instead of 14-21.
+          host-pool-mib: 19456 # Pins 23.6 GiB in all, about the most control-1 can give beside the 8 GiB floor.
+          weights-disk-tier: true # ~13 GiB of experts are read from the file: card and node cannot hold them all.
           prefix-cache-mib: 1024 # The host pool takes the RAM.
           embedding-placement: ram
           kv-cache-dtype: fp8 # The model's native cache format.
           max-model-len: 262144
           max-num-seqs: 4
-          max-num-batched-tokens: 8192 # Prefill streams each expert over the link once a step, so big steps pay.
+          max-num-batched-tokens: 4096 # 8192 reads prompts 1.5 times as fast but takes 1.5 GiB of the card from the experts.
+          mm-max-patches: 0 # Text only: the vision tower would pin 3 GiB the experts need.
+          vision-tower-placement: vram # `ram`, the default above, refuses a model without a tower.
           prefill-span: 4
           prefill-span-min: 0
           prefill-span-pass: step
