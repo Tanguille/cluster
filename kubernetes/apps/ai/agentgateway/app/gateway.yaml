@@ -92,6 +92,7 @@ spec:
 # the http listener) and which model (models listener). A missing value reads "unknown".
 # user_agent only once a key matched: a client-chosen value on rejected requests would mint a
 # series per request. Product token only, so a client upgrade keeps its series.
+# The access log adds the reasoning effort the request went out with: for the -auto models, the callout's pick.
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/agentgateway.dev/agentgatewaypolicy_v1alpha1.json
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayPolicy
@@ -114,3 +115,8 @@ spec:
           # mint a series per made-up name.
           - name: model
             expression: 'response.code == 401 || response.code == 404 ? "unknown" : request.headers["x-gateway-model"]'
+    accessLog:
+      attributes:
+        add:
+          - name: gen_ai.request.reasoning_effort
+            expression: llm.params.reasoning_effort

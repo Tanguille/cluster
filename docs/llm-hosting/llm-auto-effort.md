@@ -1,4 +1,4 @@
-# Effort routing for `qwen-4-auto`
+# Effort routing for `qwen-4-auto` and `muse-1.5-auto`
 
 [`qwen-4-auto.yaml`](../../kubernetes/apps/ai/agentgateway/app/models/qwen-4-auto.yaml), the primary model's route since
 2026-12-04, is a virtual model whose `callout` (agentgateway v1.7) asks Perplexity Decider Flash v1.3 a `choice` question
@@ -12,6 +12,13 @@ message, minus Hermes's appended `<memory-context>` block (a message sent as a l
 by newlines; since 2026-12-12, checked against agentgateway 1.8.1's CEL crates), and is cached on it for 24 hours, so a
 conversation keeps one effort and the model's prefix cache stays warm. If the callout fails, plain `qwen-4` answers with the
 client's effort.
+
+[`muse-1.5-auto.yaml`](../../kubernetes/apps/ai/agentgateway/app/models/muse-1.5-auto.yaml) is the same callout sent to
+`muse-1.5`, whose template takes `low`, `medium`, `high` and `xhigh`; Muse always thinks, so the engine maps `none` to `low`.
+
+The gateway access log records each request's effort as `gen_ai.request.reasoning_effort`; the `-auto` models copy their
+pick to the top-level `reasoning_effort` for this. In VictoriaLogs, `"gen_ai.request.model=qwen-4-auto"` with
+`| extract "reasoning_effort=<e> " | stats by (e) count()` gives the split.
 
 Written for qwen-3.8 (its former `-fast` split and the measurements below are qwen-3.8's). `inkling-2-mini-auto`, the same
 callout for Inkling, was removed on 2026-12-17: no requests in 9 days.
