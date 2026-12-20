@@ -7,6 +7,9 @@ metadata:
   namespace: &namespace security
 spec:
   interval: 1h
+  dependsOn:
+    - name: cloudnative-pg-databases
+      namespace: database
   path: ./kubernetes/apps/security/pocket-id/app
   prune: true
   targetNamespace: *namespace

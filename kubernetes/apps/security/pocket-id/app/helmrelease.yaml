@@ -47,9 +47,32 @@ spec:
               secretKeyRef:
                 name: pocket-id-secret
                 key: ENCRYPTION_KEY
-          persistence:
+          replicas: 2
+          # Shared by the replicas, uploads included. The pocket-id PVC keeps the old SQLite copy, and
+          # an empty database is a fresh install: see docs/pocket-id.md before changing these.
+          databaseUrl:
+            valueFrom:
+              secretKeyRef:
+                name: pocket-id-database
+                key: DB_CONNECTION_STRING
+          fileBackend: database
+          podDisruptionBudget:
             enabled: true
-            existingClaim: pocket-id
+          labels:
+            egress.home.arpa/postgres: allow
+          podTemplate:
+            spec:
+              topologySpreadConstraints:
+                - maxSkew: 1
+                  topologyKey: kubernetes.io/hostname
+                  whenUnsatisfiable: DoNotSchedule
+                  # Per ReplicaSet, or old pods pin the surge pod of an update.
+                  matchLabelKeys:
+                    - pod-template-hash
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: pocket-id
+                      app.kubernetes.io/instance: pocket-id
           podSecurityContext:
             fsGroupChangePolicy: OnRootMismatch
           resources:
