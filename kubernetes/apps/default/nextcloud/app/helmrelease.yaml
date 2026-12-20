@@ -33,9 +33,6 @@ spec:
               - op: add
                 path: /spec/jobTemplate/spec/template/spec/serviceAccountName
                 value: nextcloud-cron
-              - op: add
-                path: /spec/jobTemplate/spec/template/metadata/labels/egress.home.arpa~1kube-apiserver
-                value: allow
               # Chart has no TTL value. 24h keeps finished jobs past a multi-hour outage; a failed run keeps KubeJobFailed up to a day.
               - op: add
                 path: /spec/jobTemplate/spec/ttlSecondsAfterFinished
@@ -387,6 +384,8 @@ spec:
       cronjob:
         # Keeps a window of silent skips visible.
         successfulJobsHistoryLimit: 10
+        podLabels:
+          egress.home.arpa/kube-apiserver: allow
         affinity:
           podAffinity:
             requiredDuringSchedulingIgnoredDuringExecution:

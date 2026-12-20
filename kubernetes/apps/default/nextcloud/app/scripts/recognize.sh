@@ -1,13 +1,14 @@
 #!/bin/bash
 # Called by cron.sh every 5 minutes. recognize_backend never unloads its models and does not fit on the 2070
-# beside decision, so this swaps them while photos wait: any amount at night, up to DAY_MAX by day.
+# beside decision, so this swaps them while photos wait: any amount at night, up to MAX_FILES by day.
 # Runbook: docs/nvidia-gpu-control-1.md.
 set -euo pipefail
 
-DAY_MAX=3000 # file checks, two per photo; about 110 a minute
-DAY_GAP=3600 # seconds between daytime sessions
-STALL=1800   # longest task so far: 14 minutes
-SETTLE=30    # for a stopped pod to release its VRAM
+# By day. A session over MAX_FILES still runs on for up to an hour: keep DecisionModelOff's 7h above night plus that.
+MAX_FILES=3000 # file checks, two per photo; about 110 a minute
+GAP=3600       # seconds between sessions
+STALL=1800     # longest task so far: 14 minutes
+SETTLE=30      # for a stopped pod to release its VRAM
 
 cd "${NC_ROOT:-/var/www/html}"
 STATE="${STATE_DIR:-/var/www/tmp}"
@@ -18,8 +19,10 @@ last="$STATE/.recognize-last"
 read -r today hm now < <(TZ=Europe/Brussels date '+%F %H%M %s')
 hold="$STATE/.recognize-hold-$today" # set after a stall: no new session today
 hm=$((10#$hm))
-night=0
-if [ "$hm" -ge 100 ] && [ "$hm" -lt 630 ]; then night=1; fi
+if [ "$hm" -ge 100 ] && [ "$hm" -lt 630 ]; then # night: no limits
+    MAX_FILES=1000000000
+    GAP=0
+fi
 
 warn() { echo "WARNING: recognize: $*" >&2; }
 
@@ -47,9 +50,9 @@ stop() {
 }
 
 # Nextcloud runs these jobs only from 02:00 to 07:00 UTC, unless they are named.
-# Globals: files, tasks
+# Globals: queued, tasks
 schedule_tasks() {
-    if [ "$tasks" -lt 10 ] && [ "$files" -gt "$((256 * tasks))" ]; then
+    if [ "$tasks" -lt 10 ] && [ "$queued" -gt 0 ]; then
         php -d memory_limit=1536M -f cron.php 'OCA\Recognize\BackgroundJobs\ClassifyImagenetJob' \
             'OCA\Recognize\BackgroundJobs\ClassifyFacesJob'
     fi
@@ -80,18 +83,19 @@ start() {
     schedule_tasks
 }
 
-# Globals: DAY_MAX, DAY_GAP, STALL, STATE, session, last, hold, night, now; sets files, tasks
+# Globals: MAX_FILES, GAP, STALL, STATE, session, last, hold, now; sets queued, tasks
 main() {
-    local work running ended apps enabled=0 progress scale
+    local work files running ended apps enabled=0 progress scale
     # Both PHP calls below boot Nextcloud, so the file checks come first.
     if [ ! -e "$session" ]; then
         if [ -e "$hold" ]; then return; fi
-        if [ "$night" -eq 0 ] && [ -e "$last" ] && [ "$((now - $(stat -c %Y "$last")))" -lt "$DAY_GAP" ]; then return; fi
+        if [ -e "$last" ] && [ "$((now - $(stat -c %Y "$last")))" -lt "$GAP" ]; then return; fi
     fi
     work=$(php /scripts/recognize-work.php "$STALL")
-    read -r files tasks running ended <<<"$work"
+    read -r queued tasks running ended <<<"$work"
+    files=$((queued + 256 * tasks)) # a task holds up to 256 files
     if [ ! -e "$session" ]; then
-        if [ "$files" -eq 0 ] || { [ "$night" -eq 0 ] && [ "$files" -gt "$DAY_MAX" ]; }; then return; fi
+        if [ "$files" -eq 0 ] || [ "$files" -gt "$MAX_FILES" ]; then return; fi
     fi
     apps=$(php occ app_api:app:list)
     case "$apps" in *recognize_backend*"[enabled]"*) enabled=1 ;; esac
@@ -119,8 +123,8 @@ main() {
         stop
     elif [ "$files" -eq 0 ]; then
         if [ "$running" -eq 0 ]; then stop; fi
-    # By day a running session gets twice the room: short tasks count as full ones.
-    elif [ ! -e "$hold" ] && { [ "$night" -eq 1 ] || [ "$files" -le "$((2 * DAY_MAX))" ]; }; then
+    # A running session gets twice the room: short tasks count as full ones.
+    elif [ ! -e "$hold" ] && [ "$files" -le "$((2 * MAX_FILES))" ]; then
         schedule_tasks
     else
         # Night is over: the running task would otherwise be lost. Not after a stall, where it would hang again.

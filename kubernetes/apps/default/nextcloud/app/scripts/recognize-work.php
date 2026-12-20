@@ -1,6 +1,6 @@
 <?php
 // Work for recognize_backend, for recognize.sh: recognize-work.php <seconds after which a task counts as hung> [requeue]
-// Prints: <files waiting> <tasks waiting> <tasks running, not hung> <unix time the last task ended>
+// Prints: <files not in a task yet> <tasks waiting> <tasks running, not hung> <unix time the last task ended>
 // With requeue it only puts those running tasks back in line.
 require '/var/www/html/lib/base.php';
 
@@ -25,9 +25,8 @@ if (($argv[2] ?? '') === 'requeue') {
 
 $tasks = $count("SELECT count(*) $ours AND status = " . Task::STATUS_SCHEDULED);
 $ended = $count("SELECT coalesce(max(ended_at), 0) $ours");
-// Files leave these queues once a task (up to 256 files) holds them.
-$files = 256 * $tasks;
+$queued = 0;
 foreach (['imagenet', 'faces'] as $model) {
-    $files += $count("SELECT count(*) FROM *PREFIX*recognize_queue_$model");
+    $queued += $count("SELECT count(*) FROM *PREFIX*recognize_queue_$model");
 }
-echo "$files $tasks {$count("SELECT count(*) $running")} $ended\n";
+echo "$queued $tasks {$count("SELECT count(*) $running")} $ended\n";

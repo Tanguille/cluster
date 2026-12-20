@@ -55,7 +55,7 @@ class RecognizeTests(unittest.TestCase):
                 env={
                     "PATH": f"{stubs}:/usr/bin:/bin", "LOG": str(log), "HM": hm, "APP": app, "NC_ROOT": tmp, "STATE_DIR": str(state),
                     "SA_DIR": tmp, "KUBERNETES_SERVICE_HOST": "k", "KUBERNETES_SERVICE_PORT": "443",
-                    "WORK": f"{files} {tasks} {running} {now - ended if ended else 0}", **env,
+                    "WORK": f"{files - 256 * tasks} {tasks} {running} {now - ended if ended else 0}", **env,
                 },
                 capture_output=True, text=True, timeout=30,
             )
