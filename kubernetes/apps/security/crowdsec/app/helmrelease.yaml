@@ -47,8 +47,6 @@ spec:
             statics:
               - parsed: json
                 expression: UnmarshalJSON(evt.Parsed.message, evt.Unmarshaled, "envoy")
-              - parsed: time_local
-                expression: evt.Unmarshaled.envoy["start_time"]
               # Envoy's trusted-hop client address: the leftmost x-forwarded-for entry is client-controlled
               - parsed: remote_addr
                 expression: let a = evt.Unmarshaled.envoy["downstream_remote_address"]; trim(a[:lastIndexOf(a, ":")], "[]")
@@ -56,14 +54,10 @@ spec:
                 expression: evt.Unmarshaled.envoy["method"]
               - parsed: request
                 expression: evt.Unmarshaled.envoy["x-envoy-origin-path"]
-              - parsed: http_version
-                expression: TrimPrefix(evt.Unmarshaled.envoy["protocol"], "HTTP/")
               # %v not %.0f: the envoy access-log schema is Envoy Gateway's implicit default,
-              # so a future release emitting these as strings would silently corrupt status
+              # so a future release emitting it as a string would silently corrupt status
               - parsed: status
                 expression: Sprintf('%v', evt.Unmarshaled.envoy["response_code"])
-              - parsed: body_bytes_sent
-                expression: Sprintf('%v', evt.Unmarshaled.envoy["bytes_sent"])
               - parsed: http_user_agent
                 expression: evt.Unmarshaled.envoy["user-agent"]
               - parsed: target_fqdn
@@ -177,18 +171,18 @@ spec:
           annotations:
             app.kubernetes.io/managed-by: crowdsec
     lapi:
-      deployAnnotations:
+      deployAnnotations: &reloader
         reloader.stakater.com/auto: "true"
       podLabels:
         egress.home.arpa/postgres: allow
-      # chart default 500m cpu vs ~13m observed; 30d peak 189Mi vs 512Mi limit
+      # 7d avg 2m cpu, 56Mi; 30d peak 189Mi vs 512Mi limit
       resources:
         requests:
-          cpu: 100m
+          cpu: 10m
           memory: 32Mi
         limits:
           memory: 512Mi
-      strategy:
+      strategy: &rolling-update
         type: RollingUpdate
       env:
         - name: TZ
@@ -209,7 +203,7 @@ spec:
           enabled: false
         config:
           enabled: false
-      metrics:
+      metrics: &metrics
         serviceMonitor:
           enabled: true
     agent:
@@ -218,15 +212,15 @@ spec:
       serviceAccountName: crowdsec-agent
       # Acquisition goes through the K8s API, so the host /var/log hostPath is unused
       hostVarLog: false
-      daemonsetAnnotations:
-        reloader.stakater.com/auto: "true"
+      daemonsetAnnotations: *reloader
       startupProbe:
         initialDelaySeconds: 30
         failureThreshold: 60
+      # 7d avg 1m cpu, 56Mi; 30d peak 153Mi
       resources:
         requests:
-          cpu: 100m
-          memory: 128Mi
+          cpu: 10m
+          memory: 48Mi
       additionalAcquisition:
         # Only the gateway the crowdsec-wasm EnvoyExtensionPolicy enforces on; envoy-internal/-tls have no
         # bouncer, so their alerts would ban at the external gateway only.
@@ -242,14 +236,11 @@ spec:
             type: envoy
       env:
         - name: COLLECTIONS
-          value: >-
-            crowdsecurity/base-http-scenarios
-            crowdsecurity/http-cve
+          # Includes crowdsecurity/http-cve
+          value: crowdsecurity/base-http-scenarios
         - name: TZ
           value: ${TIMEZONE}
-      metrics:
-        serviceMonitor:
-          enabled: true
+      metrics: *metrics
       # Chart default is busybox:1.28 (2018) as root; its nc -z needs no privileges.
       wait_for_lapi: &wait-for-lapi
         image:
@@ -267,16 +258,14 @@ spec:
       # The chart mounts config.postoverflows in the agents only
       postoverflows:
         s01-whitelist: *home-ip-whitelist
-      deployAnnotations:
-        reloader.stakater.com/auto: "true"
+      deployAnnotations: *reloader
       # Recreate (chart default) leaves a gap on every roll where the bouncer's WAF calls fail open
-      strategy:
-        type: RollingUpdate
-      # chart default 500m cpu vs 3m observed; 30d peak 90Mi vs 250Mi request
+      strategy: *rolling-update
+      # 7d avg 2m cpu, 64Mi; 30d peak 99Mi vs 256Mi limit
       resources:
         requests:
-          cpu: 100m
-          memory: 128Mi
+          cpu: 10m
+          memory: 48Mi
         limits:
           memory: 256Mi
       # Serves the envoy bouncer's WAF calls on crowdsec-appsec-service:7422
@@ -289,7 +278,5 @@ spec:
       env:
         - name: COLLECTIONS
           value: crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules
-      metrics:
-        serviceMonitor:
-          enabled: true
+      metrics: *metrics
       wait_for_lapi: *wait-for-lapi
