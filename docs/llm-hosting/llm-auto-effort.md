@@ -13,6 +13,10 @@ by newlines; since 2026-12-12, checked against agentgateway 1.8.1's CEL crates),
 conversation keeps one effort and the model's prefix cache stays warm. If the callout fails, plain `qwen-4` answers with the
 client's effort.
 
+The gateway access log records each request's effort as `gen_ai.request.reasoning_effort`; `qwen-4-auto` copies its pick
+to the top-level `reasoning_effort` for this. In VictoriaLogs, `"gen_ai.request.model=qwen-4-auto"` with
+`| extract "reasoning_effort=<e> " | stats by (e) count()` gives the split.
+
 Written for qwen-3.8 (its former `-fast` split and the measurements below are qwen-3.8's). `inkling-2-mini-auto`, the same
 callout for Inkling, was removed on 2026-12-17: no requests in 9 days.
 
