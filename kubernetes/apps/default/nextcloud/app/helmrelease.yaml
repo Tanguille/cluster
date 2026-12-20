@@ -32,6 +32,10 @@ spec:
               - op: add
                 path: /spec/jobTemplate/spec/template/spec/automountServiceAccountToken
                 value: false
+              # Owned by Helm, so a value set by hand or by an earlier patch is overwritten, not left behind.
+              - op: add
+                path: /spec/jobTemplate/spec/template/spec/serviceAccountName
+                value: default
               # Chart has no TTL value. 24h keeps finished jobs past a multi-hour outage; a failed run keeps KubeJobFailed up to a day.
               - op: add
                 path: /spec/jobTemplate/spec/ttlSecondsAfterFinished
