@@ -1,74 +1,81 @@
-# Inkling 2 Mini on radiance (2026-11)
+# Local models on one R9700 (2026-12)
 
-`inkling-2-mini` replaced `qwen-3.8` as the local model on control-1's R9700 (gfx1201, 32 GB) on 2026-11-24. Since 2026-12-04 `qwen-4` (Qwen4-35B-A3B) is the primary model of the same radiance process (`qwen-4-auto`, the `default` alias) and Inkling is served on demand: see [qwen-4, the primary model](#qwen-4-the-primary-model).
+One radiance process on control-1's R9700 (gfx1201, 32 GB, 210 W cap) serves three models, one at a time: `qwen-4` (Qwen4-35B-A3B, the primary model since 2026-12-04, also `qwen-4-auto` and the `default` alias), `muse-1.5` (Muse Glimmer 1.5 30B) and `mistral-5-nano` (Mistral 5 Nano 95B-A7B, released as NemoChonk-Nano). The last two replaced `inkling-2-mini` in December 2026; its records are in git at `f2b18ef04c` (`docs/llm-hosting/inkling2-mini-2026-11.md`).
 
-## Engine and model
+| Use | Model | Why |
+| --- | --- | --- |
+| Agents, chat, anything with more than one user | `qwen-4` | Twice Muse's speed for one request, 2.5 times at 16, and 1M context |
+| Hard coding and single questions where quality matters more | `muse-1.5` | Best scores of the three; fits the card |
+| A second opinion from a much larger model | `mistral-5-nano` | 95B parameters, but its experts stream over the link, so it is slow |
 
-- Image: upstream `docker.io/stilldeadcode/radiance`, which since 2.6.0 carries our `--prefix-cache-save` (see [Prefix cache across restarts](#prefix-cache-across-restarts-2026-12-03)). Our PR [#613](https://codeberg.org/StillDeadcode/radiance/pulls/613) was closed unmerged on 11-27 and landed unchanged in 2.4.0: the `moe_gather_inv` slot table, packed 8-row verifies, live prefill splits, the compact verify workgroup and keyed WMMA mixed passes. `RADIANCE_REL_VARIANT=2` and spizzerp's `RADIANCE_REL_COMPACT_MIN=1` ([Tangenius/radiance#1](https://codeberg.org/Tangenius/radiance/pulls/1)) are off by default and set in `models/radiance.yaml`. Until 2.4.1 we ran our own `attnrel-<sha>` build of 2.3.0 plus #613; the dated sections below measure those builds.
-- After an image bump, from `docs/llm-hosting`: `python3 bench/qualitygate.py needle --model inkling-2-mini --chat-needles` (and `--model qwen-4`), then `bench/prodshape.py --levels 8` with 0 preemptions. The card holds one engine, so a bench means stopping production.
-- Model: upstream's [StillDeadcode/inkling-2-mini-iq4r-v4](https://huggingface.co/StillDeadcode/inkling-2-mini-iq4r-v4), a ready `.rad` (IQR-V4 experts, DFlash2 drafter, vision tower). 2.3.0 refuses the older NVFP4/DSpark containers by name.
+## Scores
 
-## Config and why
+BetterBench, 20 passes a category, temperature 0.7, measured 2026-12-18 to 2026-12-20 on the same card, each model alone. Aggregate tok/s at 1 to 16 concurrent requests.
 
-The engine takes only `--config`: llmkube's radiance runtime renders it from `spec.radianceConfig` in `kubernetes/apps/ai/llmkube/models/radiance.yaml`, with each key's reason beside it. A change rolls the pod through `rolloutPolicy`. The adaptive draft window beat a fixed one by 7-14%.
+| | qwen-4 | Muse, freqmodn 4-bit | Muse, keptn 5.0 bpw | Muse, keptn uncensored | Muse, 4-bit from Meta's INT4 | Muse, 5-bit | Mistral, 3-bit experts | Mistral, 4-bit experts |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Single stream, combined tok/s | 192.1 | 96.7 | 90.6 | 93.7 | 105.8 | 93.9 | 64.9 | 40.5 |
+| 1 / 2 / 4 concurrent | 120 / 203 / 320 | 87 / 138 / 179 | 85 / 139 / 208 | 85 / 137 / 215 | 94 / 163 / 220 | 85 / 146 / 194 | 57 / 91 / 125 | 34 / 36 / 36 |
+| 8 / 16 concurrent | 611 / 744 | 237 / 289 | 263 / 321 | 272 / 325 | 278 / 344 | 252 / 319 | 142 / 147 | 33 / 29 |
+| Prefill at 16K / 64K, tok/s | 7,609 / 7,712 | 2,211 / 2,023 | 1,351 / 1,281 | 1,339 / 1,269 | 2,029 / 1,872 | 1,992 / 1,843 | 2,032 / 3,034 | 913 / 930 |
+| TTFT p50, ms | 44 | 211 | 302 | 296 | 165 | 171 | 243 | 1,144 |
+| radiance | 2.9.0 | 2.11.0 + #1433 | 2.11.0 + #1433 | 2.11.0 + #1433 | 2.11.0 + #1433 | 2.10.1 | 2.10.1, patched | 2.10.1 |
 
-## Measurements (2026-11-23, 210 W cap)
+qwen-4's single stream moved between 148 and 241 tok/s over a week of runs with different draft settings and the card in its fast or slow band; the column is the run the other models were compared with (draft depth 3).
 
-- KV pool: 501K tokens at 8 slots, 466K at 16 (the drafter's own KV takes 2.9 GiB).
-- BetterBench 0.6.1 vs qwen 1.17.0: single stream 20-60% faster by category, cold prefill ~5,000 vs ~2,100 tok/s; aggregate C1/2/4/8 119/165/197/245 vs 89/161/218/254.
-- Quality: GSM8K 143-147/150, tools 12/12, vision 2/2, needles 9/9 at 20K/60K/200K through `/v1/chat/completions`. Raw `/v1/completions` without the chat template invents the code: always serve through the chat API.
-- prodshape (production-shaped agent sessions, ~52K-token prefixes), aggregate tok/s at 1/4/8 sessions: 50 / 80 / 72 (#608 build at 8: 72.1, 0 preemptions, TTFT p50 2.6 s, ITL p50 83 ms), against qwen 1.17.0's 50 / 96 / 99. At 12: 47-53 tok/s, TTFT p50 19-28 s, 11-15 preemptions. BetterBench's short prompts favour Inkling (275 vs 254 at 8); long sessions favoured qwen by ~27% on that build, superseded by the 2026-11-24 numbers below. Chosen for the faster single stream and prefill.
-- Thinking cannot be turned off: `reasoning_effort: none`, top level or in `chat_template_kwargs`, still gives ~45 reasoning tokens before the answer; `enable_thinking: false` is ignored. From `docs/llm-hosting`, run `python3 bench/qualitygate.py needle --model inkling-2-mini --chat-needles` to use the chat template with a 1,024-token output budget. Until 2026-12-05 8-ball escalated decision's (Flash) unsure answers here (now to qwen-4 with thinking off) with `reasoning_tokens = 512` (eightball config.toml): radiance sends the end of thinking as an empty token, so 8-ball finds the answer through the usage reasoning count. On 600 decision cases the thinking ran past 128 tokens 83 times and past 512 tokens 3 times.
-- At the card's own 32K/4,096 conditions we measure 102 tok/s with the drafter and 64 without (card: 217 and 87). Our R9700 runs a 210 W cap (default 300 W), which the engine reports as the binding clock limit; the card's power setting is unknown.
-- Raw logs: `~/.local/state/radiance-tune/{2026-11-23,next-inkling,gate-inkling}/` on the owner's laptop.
+QualityBench quick, 400 questions, thinking on at effort high, 131K thinking cap. GSM8K is recounted by hand: the grader misreads answers written in LaTeX.
 
-## Measurements (2026-11-24, same card, 210 W cap, same node for every pair)
+| | qwen-4, two runs | Muse, freqmodn 4-bit | Muse, keptn 5.0 bpw | Muse, 5-bit | Mistral, 3-bit experts |
+| --- | --- | --- | --- | --- | --- |
+| Total of 400 | 350, 352 | 365 | 365 | 361 | 356 |
+| GSM8K (132) | 131, 131 | 131 | 131 | 131 | 130 |
+| IFEval (55) | 47, 48 | 51 | 52 | 52 | 50 |
+| MMLU-Pro (100) | 81, 80 | 81 | 80 | 80 | 82 |
+| HumanEval+ / MBPP+ (17 / 38) | 17 / 26, 17 / 28 | 17 / 30 | 17 / 30 | 17 / 30 | 16 / 29 |
+| BFCL tool use (40) | 36, 36 | 38 | 38 | 36 | 34 |
+| LiveCodeBench v6 (18) | 12, 12 | 17 | 17 | 15 | 15 |
 
-prodshape at 8 sessions, aggregate tok/s: #608 build 72.8; replay fix and packed verify 75.0; compact verify workgroup 88.3; with the draft policy 94; with kernel variant 2 107.9 mean of 4 runs (best 111.5, ITL p50 33 ms, 0 preemptions). qwen 1.17.0: ~99. At 1 session all builds are 55-57.
+- Paired on the same questions, Muse (freqmodn) beats both qwen-4 runs: 24 won and 9 lost (p 0.014), 20 and 7 (p 0.019). The Muse versions do not differ from each other (p 0.5 to 1), nor does Mistral from qwen-4 (p 0.4 to 0.6).
+- The quick tier is close to its ceiling for these models: 317 of the 400 questions are right in all six runs. Two qwen-4 runs alone differ on 22.
+- Full LiveCodeBench v6 separates them better: Muse 5-bit solved 129 of 143, qwen-4's three full runs 87, 94 and 89 of the same. On the 102 questions both Muse builds answered, 5-bit solved 91 and the INT4 build 89, qwen-4 66 and 67.
 
-Code and JSON generation (8 prompts, greedy, thinking off), aggregate tok/s, qwen vs this build: short prompts 1 session 113 vs 129, 8 sessions 297 vs 340; ~50K-token real-text prefixes 8 sessions ~203 vs 209 (run to run spread ~10%). The drafter pays on predictable text (+59% at 1 session, +14-21% at 8 against drafter off) and costs ~10% on synthetic filler.
+## Swapping
 
-Quality against the #608 build: drafter-off greedy output identical token for token on 60 samples (100%, and 100% between two #608 runs); GSM8K 146/150 (#608 145/150); tools 12/12 alone and 5 at once; vision 2/2; needles 9/9 plus cached prefix. KLD does not exercise the decode kernels (64-token prefill batches). Drafter-on greedy agreement between any two builds, or warm against cold on one build, is only 35-80%: speculative decoding changes tokens on long generations.
+- No two models fit on the card together. A request for one that is not loaded takes the card once the current one has served its quantum (5-30 s) and drained (30 s; open streams are then cut). Under mixed traffic they swap back and forth, so keep automated clients on `qwen-4`.
+- The leaving model unloads (`park: unload`) and saves its prefix cache, so the pod pins one model's host memory at a time.
+- Equal priority, no `ttl`. `warm-up: false`: nothing loads at start, and the first request waits for its load (up to `load-timeout`, 120 s).
+- llmkube stages a new or changed file before it rolls the pod (`prefetch`), so a model change costs a restart and not a download.
+- Disk on control-1: the three files take 129 GB and the prefix cache up to 27 GB per full tier. The kubelet drops images at 75% and evicts pods at 85% of the disk.
 
-12 slots stay worse (49-52 tok/s, TTFT 27-35 s, 5-7 preemptions): the ~483K-token pool, not the engine, is the limit.
+## Engine image
 
-## Measurements (2026-11-25, compact-min, same card, 210 W cap)
+`ghcr.io/tanguille/radiance:2.11.0-muse15` is upstream 2.11.0 plus the open pull request [#1433](https://codeberg.org/StillDeadcode/radiance/pulls/1433) (head `b9b6f566a`): Muse 1.5's chat channels and tool-call parser, its own chat template, and KV splitting in its attention kernel. Upstream's host tests pass on it (0 of 227 fail), as do the changed kernels' self-tests on the card. Go back to `docker.io/stilldeadcode/radiance` at the first release that contains #1433.
 
-`attnrel-d34cc357`, `RADIANCE_REL_VARIANT=2` in every arm; baseline u2 vs `RADIANCE_REL_COMPACT_MIN=1` arms c1 and c2 (u1 lost to a port clash).
+Without the fix every Muse reply with several tool calls carries channel headers (`to=bash<|message|>`) in its text: 16 of 16 test replies on stock 2.11.0, 0 of 64 with it. Stock 2.11.0 also cannot compile the template inside the Muse file.
 
-| Workload | Baseline | Compact-min | Change |
-| --- | --- | --- | --- |
-| Code context, 1 session at 101K (run 1 / run 2) | 131.4 / 63.2 | 141.6 / 81.4 | +8% / +29% |
-| Code context, 2 sessions at 30K | 156.9 / 128.7 | 172.3 / 140.6 | +10% / +9% |
-| Code context, 4 sessions at 43K | 206.8 / 195.8 | 210.3 / 183.9 | neutral |
-| prodshape aggregate, 1 / 2 / 4 sessions | 53.9 / 70.3 / 93.8 | 54.4 / 80.9 / 97.0 | +1% / +15% / +3% |
+After an image bump, from `docs/llm-hosting`: `python3 bench/qualitygate.py needle --model qwen-4` (and `muse-1.5`, `mistral-5-nano` with `--chat-needles`), then `bench/prodshape.py --levels 8` with 0 preemptions. The card holds one model, so a bench means stopping production.
 
-Gates with compact-min on: drafter-off agreement 100% (0/60, warm vs cold 20/20), GSM8K 146/150, tools 12/12 single and concurrent, vision 2/2, needles pass at 200K.
+The engine takes only `--config`: llmkube renders it from `spec.radianceConfig` in `kubernetes/apps/ai/llmkube/models/radiance.yaml`, with each key's reason beside it. A change rolls the pod through `rolloutPolicy`.
 
-## Measurements (2026-11-27, radiance 2.3.0, IQR-V4 + DFlash2, same card, 210 W cap)
+## muse-1.5
 
-`attnrel-cf02edae` with `checkpoint-draft-window: true` against the 2.3.0 image and our previous production (`attnrel-d34cc357`, NVFP4 + DSpark). Benched alone on the card (KV pool 910K tokens).
+- Weights: [freqmodn/Muse-Glimmer-1.5-30B-iq4r-v4-df2](https://huggingface.co/freqmodn/Muse-Glimmer-1.5-30B-iq4r-v4-df2), calibrated IQ4R-V4 with the DFlash2 drafter, 26.2 GB. Against our 5-bit build over 42,655 positions it picks the same token 93.8% of the time (keptn 94.9%, the INT4 build 91.2%) at perplexity 4.177 against 4.182.
+- Chosen over [keptn's one-card file](https://huggingface.co/keptn/muse-glimmer-1.5-30b-ktq): same 365 of 400, but it reads prompts 58% faster, answers first in 211 ms against 302 and needs no third-party plugins. keptn's is 11 to 16% faster from 4 requests up, and its uncensored twin runs at the same speed.
+- The 4-bit build from Meta's INT4 files decodes 9 to 23% faster but follows the 5-bit model less closely and needs two more engine patches.
+- `draft-hybrid: "on"` gave 218 against 141 tok/s on a 20K repetitive context and 151 against 92 on a code edit, and little on chat (65 against 62; 5-bit build).
+- Muse writes 2 to 4 times as many tokens as qwen-4 for a typical answer, so it feels slower than the table suggests.
 
-| Workload | Stock 2.3.0 | Production before | This build |
-| --- | --- | --- | --- |
-| Code context, 1 session at 42K / 101K | 120.6 / 83.0 | - | 161.5 / 119.9 |
-| Code context, 8 sessions at 50K | 145.3 | 226 | 318.0 |
-| prodshape aggregate, 1 / 8 sessions (TTFT p50 at 8) | 60.2 / 83.0 (4.14 s) | - / 109.7 | 62.4 / 125.7 (3.07 s) |
+## mistral-5-nano
 
-- BetterBench single stream: combined 186.8 tok/s, TTFT p50 85 ms; 8 concurrent 460.5 tok/s aggregate; prefill 5,040-5,300 tok/s up to 16K, 4,470 at 64K.
-- Gates: GSM8K 144/150, tools 12/12 single and concurrent, vision 2/2, needles at 20K/60K/200K plus cached prefix. QualityBench quick against the previous container passes the paired gate on 7/7 tasks.
-- saber-engine on Inkling, same day and card: about half of this build's throughput and no tools or vision ([alt-engines-2026-11.md](alt-engines-2026-11.md#saber-engine-on-inkling-2-mini-2026-11-27)).
+- Weights: [StillDeadcode/mistral-5-nano-iq8r-rtn](https://huggingface.co/StillDeadcode/mistral-5-nano-iq8r-rtn) (radiance's author), int8 trunk with the original MXFP4 experts, 59.2 GB.
+- The experts need about 45 GiB, so most live in host RAM and cross the link: 6.8 GB/s measured (PCIe 3.0 board). That, not the card, sets the speed, and it is why more requests at once do not add throughput.
+- No drafting: each drafted token pulls in experts of its own. Without it the 4-bit file reached 36 / 43 tok/s at 1 / 4 requests against 28 / 28 with it (2.10.1, short probe).
+- Our 3-bit build ([IQ3_XXS experts](https://huggingface.co/Tangenius/NemoChonk-Nano-95B-A7B-Preview-IQ3_XXS-Radiance)) is 1.6 times as fast for one request and 3.5 times at 4, with 356 of 400 on the quick tier. It needs an engine patch that is not ported to 2.11.0 yet.
 
-## qwen-4, the primary model
-
-radiance 2.x serves several models from one process (upstream `docs/MULTIMODEL.md`). `qwen-4` (Qwen4-35B-A3B, `qwen4_moe`, replaced `qwen-3.8` on 2026-12-04) is the second entry of the fleet config; agentgateway sends it to the same Service (a second backend in `agentgateway/app/models.yaml`).
+## qwen-4
 
 - Weights: [StillDeadcode/qwen4-35b-a3b-iqr-v4](https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iqr-v4) `iq4r-v4-df2` since 2026-12-07, prefetched by the `qwen4-35b` Model: stock Qwen4-35B-A3B in IQ4R-V4 (mean KL 0.0216 against BF16 over 5.5M positions), BF16 vision tower, DFlash2 drafter (depth 7, adaptive window), no MTP head; weights 18.31 GiB; since 2026-12-08 i4r KV at 1M (pool 1,140,736 tokens, claim 28.37 GiB): full QualityBench 3,420 against i6r's 3,424 at 800K (28.36 GiB), needles 3/3 at ~916K, decode step ~14 ms against ~12 ms. Its 19 GiB PLE n-gram table is read from the container on disk (`ngram-placement: disk`). Against rkcth's IQ4R-v4 on the same harness: full QualityBench 3,424 vs 3,420 items, BetterBench single stream 227.5 tok/s in the fast band. Before that, [rkcth/Qwen4-35B-A3B-Radiance-IQ4R-v4](https://huggingface.co/rkcth/Qwen4-35B-A3B-Radiance-IQ4R-v4) (mean KL 0.026). Sized live on 2026-12-05 (16 sessions, i6r): weights 18.36 GiB; at 640K the claim is 27.77 GiB with 2048-token steps and 26.89 with 1024; 748K with 1024 claims 27.90 and reloaded beside a FileFlows transcode; 800K (819200) claims 28.31 (2026-12-06), leaving ~1.9 GiB for a transcode during a reload. Before that the same day: [davetha's uncensored IQ4R-V4 + DFlash2](https://huggingface.co/davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4-DFlash2), and before that [zihaomu/Qwen4-35B-A3B-Radiance-IQR-V4](https://huggingface.co/zihaomu/Qwen4-35B-A3B-Radiance-IQR-V4) (stock, MTP head, mean KL 0.040). KV streaming (`kv-resident`) loads 1M at a 24.69 GiB claim and passed 3/3 needles at ~915K, but decoded 10% (single stream) to 24% (8 sessions) slower than the resident cache on 2.6.0.
 - Carried over from qwen-3.8 untested: `prefix-resume: nearest`. Snapshot slots: see [qwen-4 snapshots](#qwen-4-snapshots-2026-12-05). The template takes only `xhigh`, `high`, `low` and `off`, so `qwen-4` defaults to `high` and the engine maps a client's `medium` to `high`. Reading the table from disk needs the `libavx` kernel library (`server.kernels`). The Sharp chat template and `preserve_thinking` were qwen-3.8 only and are gone.
-- The two never fit on the card together. A request for the one not loaded takes the card once the other has served its quantum (5-30 s) and drained (30 s; open streams are then cut). The leaving model unloads (`park: unload`) and saves its prefix cache, so the pod pins one model's host memory at a time. Under mixed traffic the two swap back and forth.
-- Equal priority, no `ttl`.
-- `warm-up: false`: nothing loads at start. The pod is ready before Inkling is, and the first request waits for its load (up to `load-timeout`, 120 s).
-- Do not send `qwen-4` before the Model reads Ready: a missing file fails only qwen's load, but the attempt can still reclaim Inkling's free KV.
 
 ### qwen-4 KV and context (2026-12-04)
 
@@ -148,21 +155,6 @@ Back to `tip-only` with 32 slots if the needle gate fails or neither ratio drops
 - The claim stays 28.37 GiB.
 - Not tested: long agent sessions. BFCL went 365 to 360 of 400 in the full run and stayed at 35 of 40 in the quick one; upstream reports -4 points on it (25 prompts).
 
-### qwen-3.8 against Inkling (2026-11-27, same build, same card)
-
-BetterBench 20 passes a category; QualityBench quick, thinking on at effort medium, on the same items (Inkling's run on `attnrel-495db507`).
-
-| | inkling-2-mini | qwen-3.8 |
-| --- | --- | --- |
-| Single stream, combined decode tok/s | 186.8 | 129.5 |
-| 1 / 2 / 4 / 8 concurrent, aggregate tok/s | 175 / 241 / 341 / 461 | 117 / 203 / 288 / 329 (6 slots) |
-| Prefill at 2K / 16K / 64K, tok/s | 5,036 / 5,242 / 4,472 | 2,424 / 2,285 / 1,970 |
-| GSM8K / IFEval / MMLU-Pro | 130/132, 46/55, 76/100 | 130/132, 47/55, 79/100 |
-| HumanEval+ / MBPP+ / LiveCodeBench v6 | 17/17, 29/38, 10/18 | 17/17, 31/38, 12/18 |
-| BFCL / needle | 36/40, 2/2 | 38/40, 2/2 |
-
-qwen scores equal or one to three items higher on every task; every paired 95% interval includes 0 (gate T5 7/7). Inkling decodes 45% faster and prefills twice as fast, but writes 2.5-3x the mean tokens on IFEval, MMLU-Pro and MBPP+. A QualityBench run against a bench pod needs a `/health` keepalive through the port-forward: its requests do not stream, and an idle tunnel dropped all of them at ~575 s.
-
 ## Prefix cache across restarts (2026-12-03)
 
 `--prefix-cache-save` is ours ([radiance#797](https://codeberg.org/StillDeadcode/radiance/pulls/797), for [#391](https://codeberg.org/StillDeadcode/radiance/issues/391)), upstream since 2.6.0; before that the pod ran our `pcs-<sha>` builds of 2.4.1 and 2.5.0. On a graceful stop or a swap's unload each model writes its host tier, snapshots and session rows to its own file on PVC `radiance-prefix-cache` (`/prefix-cache`); the next load of that model reads it once and deletes it. The identity includes the engine version, so an image bump starts cold once.
@@ -171,8 +163,8 @@ Live test on the card (12-03): two 30K-word conversations, 4.18 GiB saved in 7.0
 
 ## Outside git
 
-Clients configured on PVCs or in apps name the model themselves. The clients in git use `qwen-4-auto` since 2026-12-04 (Hermes managed config, Karakeep, kguardian, Kritika's fallback). `inkling-2-mini-auto` was removed on 2026-12-17; a client that still names it gets a 404. Home Assistant's key may call only `qwen-4-auto` (`agentgateway/app/clients.yaml`).
+Clients configured on PVCs or in apps name the model themselves. The clients in git use `qwen-4-auto` since 2026-12-04 (Hermes managed config, Karakeep, kguardian, Kritika's fallback). `muse-1.5` and `mistral-5-nano` have no `-auto` route: call them by name, with a `reasoning_effort` if the default (`high`) is too much. `inkling-2-mini` is gone; a client that still names it gets a 404. Home Assistant's key may call only `qwen-4-auto` (`agentgateway/app/clients.yaml`).
 
 ## Rollback
 
-Serve `qwen-4` as the main model: point the clients outside git at it; the gateway already routes it. To drop it, remove its `additionalModels` and `models` entries from `models/radiance.yaml`, its backend in `agentgateway/app/models.yaml`, its two `modelcatalog.yaml` rates and the `AgentgatewayRequestsFailing` mute regex. The Swift 1.5 stack (W4A16 Model, rad-convert Job, `qwen38-27b-vllm` InferenceService) is gone: bringing it back means reverting that commit and porting its flags to 2.x keys.
+To drop `mistral-5-nano`, remove its `additionalModels` and `models` entries from `models/radiance.yaml`, its Model, its backend in `agentgateway/app/models.yaml`, its two `modelcatalog.yaml` rates and its name in the `AgentgatewayRequestsFailing` mute regex. `muse-1.5` holds the service's `modelRef`: dropping it means making `qwen4-35b` the `modelRef`, which moves qwen-4's files from `/radiance-m1/models` to `/models` (its `control-vector-file`) and its `models` key to `qwen4-35b` with `qwen-4` as an alias. Back to Inkling: revert the commit; its file downloads again.

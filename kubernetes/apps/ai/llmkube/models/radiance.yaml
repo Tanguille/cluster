@@ -1,5 +1,5 @@
 ---
-# The radiance pod: serves inkling2-mini and qwen-4.
+# The radiance pod: serves qwen-4, muse-1.5 and mistral-5-nano.
 # hostpath: size unenforced. The fleet's prefix-cache-save files; a full tier plus its snapshots is ~25 GiB.
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -18,73 +18,74 @@ kind: InferenceService
 metadata:
   name: radiance
 spec:
-  modelRef: inkling2-mini
+  modelRef: muse15-30b
   runtime: radiance
-  # Bench gates after a bump: docs/llm-hosting/inkling2-mini-2026-11.md.
-  image: docker.io/stilldeadcode/radiance:2.11.0@sha256:b56da29bb34220667a785a6f0c576ab4ba8d5a371dfea884c1f62b3f79502c51
-  # Inkling's relative attention only. Variant 2 reads K and V straight from memory (~12% faster at 8 sessions);
-  # COMPACT_MIN=1 lets one or two sessions' long verifies take the compact band too (default: 4 sessions and up).
-  env:
-    - name: RADIANCE_REL_VARIANT
-      value: "2"
-    - name: RADIANCE_REL_COMPACT_MIN
-      value: "1"
+  # Upstream 2.11.0 plus its open PR 1433: without it every muse-1.5 reply with several tool calls leaks channel headers
+  # into the text. Back to docker.io/stilldeadcode/radiance at the first release that has it.
+  # Bench gates after a bump: docs/llm-hosting/local-models-2026-12.md.
+  image: ghcr.io/tanguille/radiance:2.11.0-muse15@sha256:2b425e6712649885eb4701f20b0eb7e8a6f96baae8830ef0399278b10f6f4434
   # Roll only when vllm:num_requests_running is 0, else after 15 min.
   rolloutPolicy:
     waitForIdle: true
     idleTimeoutSeconds: 900
   modelCache:
-    claimName: inkling2-mini-model-cache
+    claimName: muse15-30b-model-cache
+    prefetch: true # A new revision is staged before the pod rolls.
   radianceConfig:
-    # qwen-4, the fleet's other model: llmkube mounts its prefetched claim (qwen4-35b.yaml) read-only.
+    # llmkube mounts their prefetched claims read-only, in this order, at /radiance-m1 and /radiance-m2.
     additionalModels:
       - name: qwen-4
         modelRef: qwen4-35b
+      - name: mistral-5-nano
+        modelRef: mistral5-nano
     # Merged over what llmkube writes: server.port/host and each model's path. Any change, comments included, rolls the pod.
-    # qwen-4 (the primary) and inkling2-mini swap on the card on demand
-    # (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-the-primary-model).
+    # qwen-4 (the primary), muse-1.5 and mistral-5-nano swap on the card on demand
+    # (docs/llm-hosting/local-models-2026-12.md#swapping).
     config: |
       server:
         kernels: libr4d,libavx # libr4d first; libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk).
       memory:
         gpu-headroom-mib: 1536 # Leaves 1.5 GiB VRAM free for Jellyfin and FileFlows (DgpuVramLow watches it).
       scheduler:
-        warm-up: false # The warm-up would load qwen first and keep inkling waiting behind it.
+        warm-up: false # Nothing loads at start; the first request brings its model.
       defaults:
         park: unload # The leaving model unloads, so the pod pins one model's host memory at a time.
         prefix-cache-ttl: 0 # Never expire: the 3600 s default drops idle sessions.
         prefix-cache-mib: 16384 # Host KV tier, pinned in node RAM; nothing is written to disk while serving.
         vision-tower-placement: ram # Tower read over the link once per image; its VRAM goes to the KV pool.
       models:
-        inkling2-mini:
+        muse15-30b:
           aliases:
-            - inkling-2-mini # The ModelRouter's displayName (agentgateway/app/models.yaml).
+            - muse-1.5 # The ModelRouter's displayName (agentgateway/app/models.yaml).
           # The host tier and snapshots, saved on a graceful stop or unload, loaded once at the next load. One file per
           # model: a load deletes a file another model wrote.
-          prefix-cache-save: /prefix-cache/inkling-2-mini.pcs
+          prefix-cache-save: /prefix-cache/muse-1.5.pcs
           max-model-len: 262144
-          kv-cache-dtype: i8 # bf16 cannot hold one 262K sequence beside its experts; i8 passes the needles through the chat template.
-          reasoning-effort: medium # For requests that name no effort; the -auto routes pick per request.
-          max-num-seqs: 8 # 12 x ~52K sessions overflowed the old container's ~483K pool; not retested on the current one.
-          num-speculative-tokens: 7 # The DFlash2 block drafter; adaptive verifies only what pays.
-          draft-window: adaptive
-          checkpoint-draft-window: true # A prefix hit restores the drafter's 2048-token window from its checkpoint slot instead of refilling it.
+          kv-cache-dtype: i8
           flex:
             kv:
-              # KV claim floor in tokens (14.05 GiB at 2 GiB headroom, inkling2-mini-2026-11.md). Recompute on a .rad or headroom change.
-              min-tokens: 884736
+              min-tokens: 1048576 # Four full sessions. Recompute on a .rad or headroom change.
+          max-num-seqs: 16
+          max-num-batched-tokens: 4096
+          draft-window: adaptive # DFlash2 at its own depth (15).
+          draft-hybrid: "on" # Also drafts from the prompt: up to twice as fast on long repetitive contexts and code edits.
+          reasoning-effort: high # For requests that name no effort; what the scores were measured at.
+          reasoning-effort-map:
+            none: low # Muse always thinks.
+            minimal: low
+            max: xhigh
         qwen-4:
           aliases:
             - default # The primary model: a request without a model field gets qwen-4.
           prefix-cache-save: /prefix-cache/qwen-4.pcs
           # Loaded but off; a request opts in with control_vector: true. They cut tokens 58-66% but fail hard coding: 80 of 169
-          # LiveCodeBench problems against 109 (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-control-vectors-2026-12-11).
+          # LiveCodeBench problems against 109 (docs/llm-hosting/local-models-2026-12.md#qwen-4-control-vectors-2026-12-11).
           # Without the file qwen-4 does not load. llmkube mounts qwen-4's claim at /radiance-m1 (additionalModels[0]);
           # 582c49a1f6230102 is qwen4-35b-control-vectors' cache key (sha256 of its source, first 16 hex).
           control-vector-file: /radiance-m1/models/582c49a1f6230102/control-vector.gguf
           # One session up to 1M: the claim (28.37 GiB, measured) leaves ~1.9 GiB for a transcode while qwen-4 reloads;
           # at 29.22 GiB a FileFlows transcode blocked the reload. i4r is 6.27 KiB a token against i6r's 9.02; full QualityBench
-          # 3,420 against i6r's 3,424, needles 3/3 at ~916K (docs/llm-hosting/inkling2-mini-2026-11.md#qwen-4-kv-and-context-2026-12-04).
+          # 3,420 against i6r's 3,424, needles 3/3 at ~916K (docs/llm-hosting/local-models-2026-12.md#qwen-4-kv-and-context-2026-12-04).
           kv-cache-dtype: i4r
           max-model-len: 1048576
           flex:
@@ -110,10 +111,35 @@ spec:
           # instead of re-reading its whole context.
           checkpoint-policy: geometric-backoff
           # bf16 halves a snapshot's f32 state (a resume rounds it once): 128 slots pin 5.0 GiB of host RAM. Not auto
-          # (KFD evictions at 320): inkling2-mini-2026-11.md#qwen-4-snapshots-2026-12-05.
+          # (KFD evictions at 320): local-models-2026-12.md#qwen-4-snapshots-2026-12-05.
           checkpoint-dtype: bf16
           checkpoint-slots: 128
           prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.
+        mistral-5-nano:
+          prefix-cache-save: /prefix-cache/mistral-5-nano.pcs
+          placement: expert_tiered # The experts (~45 GiB) outgrow the card: hot ones in VRAM, the rest in host RAM.
+          host-pool-mib: 24576
+          weights-disk-tier: true # The coldest experts are read from the file: the node cannot pin them all.
+          prefix-cache-mib: 1024 # The host pool takes the RAM.
+          embedding-placement: ram
+          kv-cache-dtype: fp8 # The model's native cache format.
+          max-model-len: 262144
+          max-num-seqs: 4
+          max-num-batched-tokens: 8192 # Prefill streams each expert over the link once a step, so big steps pay.
+          prefill-span: 4
+          prefill-span-min: 0
+          prefill-span-pass: step
+          prefill-span-first: "on"
+          prefill-tail-snapshot: "off"
+          checkpoint-interval: 8192
+          checkpoint-dtype: bf16
+          checkpoint-slots: 32
+          num-speculative-tokens: 0 # Drafting pulls in extra experts over the link: slower at every level measured.
+          reasoning-effort: high
+          reasoning-effort-map:
+            medium: high
+            xhigh: high
+            none: low
   extraVolumes:
     - name: prefix-cache
       persistentVolumeClaim:
@@ -139,8 +165,7 @@ spec:
       add: [IPC_LOCK]
   resources:
     cpu: "2"
-    # Inkling pinned 25.0 GiB on 2.3.0 (16 tier + 7.8 checkpoints + 1.03 host pool); qwen-4 26.0 GiB on 2.9.0.
-    # One model's pins at a time (park: unload).
+    # qwen-4 pinned 26.0 GiB on 2.9.0. One model's pins at a time (park: unload).
     memory: 27Gi
     # The engine warns when it pins over 80% of the limit. A ceiling, not a reservation: 64Gi would pass
     # control-1's 59 GiB allocatable.

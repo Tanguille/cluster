@@ -1,0 +1,35 @@
+---
+# hostpath: size unenforced (real limit is control-1 free disk) and unraisable: any size change fails the dry-run and wedges llmkube-models.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mistral5-nano-model-cache
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: openebs-hostpath
+  resources:
+    requests:
+      # The .rad is 59.2 GB.
+      storage: 64Gi
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
+apiVersion: inference.llmkube.dev/v1alpha1
+kind: Model
+metadata:
+  name: mistral5-nano
+spec:
+  # Mistral 5 Nano (NemoChonk-Nano 95B-A7B), an additionalModels entry of radiance.yaml: StillDeadcode's int8 trunk with
+  # the original MXFP4 experts, which do not fit on the card (docs/llm-hosting/local-models-2026-12.md#mistral-5-nano).
+  source: hf://StillDeadcode/mistral-5-nano-iq8r-rtn@a306a8d7d421d3bf1e27083e0341843e9950e331
+  format: custom
+  quantization: IQ8R-MXFP4
+  files:
+    - mistral-5-nano-iq8r-rtn.rad
+  fileSha256:
+    mistral-5-nano-iq8r-rtn.rad: be890654dc21d9ca4970650c10ec5e19ca51053cc3f8bfa77937a3f72ff30073
+  # No InferenceService of its own fetches it, so the operator does, into this claim on control-1.
+  prefetch: true
+  prefetchNodeSelector:
+    amd.com/gpu: "true"
+  modelCache:
+    claimName: mistral5-nano-model-cache

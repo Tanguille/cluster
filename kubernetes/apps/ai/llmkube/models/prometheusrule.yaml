@@ -21,14 +21,14 @@ spec:
               card is wedged while /health still answers. Restart the pod.
           labels:
             severity: critical
-        # Latched adds ~30 ms/step (vLLM 31 -> 62 ms, unseen on radiance). Inkling's single-stream update gap is
-        # ~20-23 ms (BetterBench, 2026-11-23); running<2 is load-bearing. No liveness band probe, so this is the only guard.
+        # Latched adds ~30 ms/step (vLLM 31 -> 62 ms, unseen on radiance). qwen-4 only: a healthy muse-1.5 step already takes
+        # ~45 ms and mistral-5-nano's is bound by the link; running<2 is load-bearing. No liveness band probe, so this is the only guard.
         - alert: LLMDecodeStepLatched
           expr: |-
             (
-              sum by (model_name) (rate(vllm:inter_token_latency_seconds_sum[15m]))
+              sum by (model_name) (rate(vllm:inter_token_latency_seconds_sum{model_name="qwen-4"}[15m]))
               /
-              sum by (model_name) (rate(vllm:inter_token_latency_seconds_count[15m]))
+              sum by (model_name) (rate(vllm:inter_token_latency_seconds_count{model_name="qwen-4"}[15m]))
               > 0.055
             )
             and
