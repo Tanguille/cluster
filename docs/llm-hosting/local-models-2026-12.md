@@ -177,7 +177,7 @@ Live test on the card (12-03): two 30K-word conversations, 4.18 GiB saved in 7.0
 
 ## Outside git
 
-Clients configured on PVCs or in apps name the model themselves. The clients in git use `qwen-4-auto` since 2026-12-04 (Hermes managed config, Karakeep, kguardian, Kritika's fallback). `muse-1.5` has no `-auto` route: call it by name, with a `reasoning_effort` if the default (`high`) is too much. `inkling-2-mini` is gone; a client that still names it gets a 404. Home Assistant's key may call only `qwen-4-auto` (`agentgateway/app/clients.yaml`).
+Clients configured on PVCs or in apps name the model themselves. The clients in git use `qwen-4-auto` since 2026-12-04 (Hermes managed config, Karakeep, kguardian, Kritika's fallback). `muse-1.5-auto` routes Muse's effort the same way; call `muse-1.5` by name for a fixed effort (default `high`). `inkling-2-mini` is gone; a client that still names it gets a 404. Home Assistant's key may call only `qwen-4-auto` (`agentgateway/app/clients.yaml`).
 
 ## Rollback
 
