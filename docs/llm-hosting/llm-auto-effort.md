@@ -17,7 +17,8 @@ client's effort.
 `muse-1.5`, with no `none` pick since Muse always thinks; its template takes `medium` as is.
 
 The gateway access log records each request's effort, before the engine's `reasoning-effort-map`, as
-`gen_ai.request.reasoning_effort`. In VictoriaLogs, `"gen_ai.request.model=qwen-4-auto"` with
+`gen_ai.request.reasoning_effort`. Only the models listener's line carries the pick (the http listener's shows the
+client's effort): in VictoriaLogs, `"agw.ai.original_model=qwen-4-auto"` with
 `| extract "reasoning_effort=<e> " | stats by (e) count()` gives the split.
 
 Written for qwen-3.8 (its former `-fast` split and the measurements below are qwen-3.8's). `inkling-2-mini-auto`, the same
