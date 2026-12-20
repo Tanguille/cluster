@@ -47,9 +47,31 @@ spec:
               secretKeyRef:
                 name: pocket-id-secret
                 key: ENCRYPTION_KEY
-          persistence:
+          # Two replicas need everything shared: database and uploads both live in Postgres.
+          replicas: 2
+          databaseUrl:
+            valueFrom:
+              secretKeyRef:
+                name: pocket-id-database
+                key: DB_CONNECTION_STRING
+          fileBackend: database
+          podDisruptionBudget:
             enabled: true
-            existingClaim: pocket-id
+          labels:
+            egress.home.arpa/postgres: allow
+          podTemplate:
+            spec:
+              topologySpreadConstraints:
+                - maxSkew: 1
+                  topologyKey: kubernetes.io/hostname
+                  whenUnsatisfiable: DoNotSchedule
+                  # Per ReplicaSet, or old pods pin the surge pod of an update.
+                  matchLabelKeys:
+                    - pod-template-hash
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: pocket-id
+                      app.kubernetes.io/instance: pocket-id
           podSecurityContext:
             fsGroupChangePolicy: OnRootMismatch
           resources:
