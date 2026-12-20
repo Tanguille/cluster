@@ -38,10 +38,10 @@ spec:
               CROWDSEC_LAPI_BOUNCER_CERT_PATH: /bouncer-tls/tls.crt
               CROWDSEC_LAPI_BOUNCER_KEY_PATH: /bouncer-tls/tls.key
               INTERVAL: 3600
-              # Spamhaus DROP, ET compromised and IPsum 3+/4+ (~21k IPs)
-              PRESET: embedded
-              # The preset's 15k cap guards UDM ipsets and counts CAPI decisions too, so at the cap refreshes
-              # stop and imports lapse; the envoy bouncers hold decisions in memory
+              # Every feed except Firehol level3, VXVault and Tor (~154k IPs)
+              PRESET: server
+              # MAX_DECISIONS counts CAPI decisions too, so at a cap refreshes stop and imports lapse; the
+              # envoy bouncers hold decisions in memory
               MAX_DECISIONS: 0
               # Feodo lists botnet C2 servers, not inbound attackers, and upstream retired URLhaus (410)
               ENABLE_ABUSE_CH: false
