@@ -103,9 +103,7 @@ spec:
             medium: high
             none: none
             off: none
-          # The DFlash2 block drafter (no MTP head in the container); adaptive verifies only what pays. 3 over the container's
-          # 7: inkling2-mini-2026-11.md#qwen-4-draft-depth-2026-12-17.
-          num-speculative-tokens: 3
+          num-speculative-tokens: 7 # The DFlash2 block drafter (no MTP head in the container); adaptive verifies only what pays.
           draft-window: adaptive
           checkpoint-draft-window: true
           # Keeps a session's earlier snapshots and the shared tool prompt's: a rewritten message or a new subagent resumes
