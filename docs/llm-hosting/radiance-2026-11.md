@@ -2,7 +2,7 @@
 
 qwen-3.8 (Swift 1.5 W4A16-AWQ) was served by [radiance](https://codeberg.org/StillDeadcode/radiance), a C++/HIP
 engine (Apache-2.0, single maintainer, own `.rad` container), replacing vLLM nightly `9cef623` with UltraQuant KV, from
-2026-11-01 on the R9700 until Inkling took over on 2026-11-24 ([inkling2-mini-2026-11.md](inkling2-mini-2026-11.md)). This
+2026-11-01 on the R9700 until Inkling 2 Mini took over on 2026-11-24 (today's models: [local-models-2026-12.md](local-models-2026-12.md)). This
 records that 1.x deployment (`InferenceService` `qwen38-27b-vllm`, since removed).
 
 ## Method
@@ -124,7 +124,7 @@ Full context 2026-11-09, same engine and flags: five tasks at 261,888 tokens (th
 ## Operations
 
 - Alerts: `LLMDecodeStepLatched` is the only slow-band guard (no liveness band probe). `LLMPrefixCacheHitRateLow` was
-  removed on 2026-12-04 when qwen-4 became the primary model: inkling-2-mini, which it watched, is now on demand.
+  removed on 2026-12-04 when qwen-4 replaced the model it watched as the primary.
 - Dashboard: upstream's `deploy/grafana/radiance.json`, pinned to the image's tag. Renovate's `radiance` group moves the
   image and the dashboard together; merging stays manual.
 - Roll: llmkube's radiance runtime (config in `spec.radianceConfig` of `models/radiance.yaml`) gives idle-gated rollouts
