@@ -3,7 +3,7 @@
 The RTX 2070 (TU106) is passed through to the control-1 VM next to the R9700. Stack: the stock
 Image Factory extensions (NVIDIA open modules and driver userspace) and the GPU Operator (driver
 disabled; its toolkit registers with containerd through NRI, so there is no `nvidia` RuntimeClass)
-with time-slicing, `nvidia.com/gpu` x8. Driver and kernel only change with a Talos bump. Plan and spike
+with time-slicing, `nvidia.com/gpu` x5. Driver and kernel only change with a Talos bump. Plan and spike
 record: `docs/plans/nvidia-gpu-operator-control-1.md` in git at `764b538101`. Workloads on it:
 [llama.cpp services](#llamacpp-services-on-the-2070) and the solar-gated
 [Pearl miner](pearl-solar-mining.md). [Fenrir](../kubernetes/apps/games/fenrir/) game streaming is
@@ -43,13 +43,13 @@ Do not start unless all hold. Control-1 reboots and hosts osd.3.
 
 ## After the change
 
-1. Allocatable equals the time-slicing replicas (8):
+1. Allocatable equals the time-slicing replicas (5):
 
    ```sh
    kubectl get node control-1 -o jsonpath='{.status.allocatable}' | jq 'with_entries(select(.key|test("gpu")))'
    ```
 
-   Expect `nvidia.com/gpu: "8"` and `amd.com/gpu` unchanged.
+   Expect `nvidia.com/gpu: "5"` and `amd.com/gpu` unchanged.
 
 2. A test pod sees the TU106. The image must be glibc (CDI injects `nvidia-smi`; busybox
    will not run it), for example any Debian or Ubuntu image already pinned in the repo:

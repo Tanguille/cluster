@@ -61,4 +61,5 @@ spec:
               limits:
                 cpu: "1"
                 memory: 3Gi
-                nvidia.com/gpu: 1
+                # Two slots of the same card, so evicting the miner fits a game session (app and wolf containers).
+                nvidia.com/gpu: 2
