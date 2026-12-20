@@ -35,7 +35,7 @@ spec:
               CONFIG_INSTANCE_LAPI_URL: https://crowdsec-service.security.svc.cluster.local:8080
               # crowdsec-root-secret (Certificate crowdsec-ca) is the LAPI chain's CA
               CONFIG_INSTANCE_LAPI_TLS_CA_FILE: /certs/ca.crt
-              # Hide the hourly blocklist import (~17k bans in 3 alerts)
+              # Hide the hourly blocklist-import alerts: bulk feed bans, not detections
               CONFIG_CROWDSEC_ALERT_FILTERS_EXCLUDE_ORIGINS_0: blocklist-import
               # The agent service reaches one DaemonSet pod per scrape
               CONFIG_INSTANCES_0_METRICS_0_NAME: LAPI
@@ -77,7 +77,7 @@ spec:
               allowPrivilegeEscalation: false
             resources:
               requests:
-                cpu: 50m
+                cpu: 10m
                 memory: 128Mi
               limits:
                 memory: 512Mi

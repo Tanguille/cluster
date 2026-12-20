@@ -55,6 +55,17 @@ metadata:
 spec:
   # Inherit the shared DaemonSet, resources, worker count and probe settings.
   mergeType: StrategicMerge
+  # The bouncer pulls LAPI decisions through Envoy's async HTTP client, which caps responses at
+  # 32 MiB by default; keep this in step with the bouncer's lapi.max_body_size_kb (extensions.yaml)
+  bootstrap:
+    type: JSONPatch
+    jsonPatches:
+      - op: add
+        path: /layered_runtime/layers/-
+        value:
+          name: crowdsec-lapi-snapshot
+          static_layer:
+            http.async_response_buffer_limit: 67108864
   provider:
     type: Kubernetes
     kubernetes:
