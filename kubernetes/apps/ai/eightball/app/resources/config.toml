@@ -8,9 +8,9 @@ url = "http://decision.ai.svc.cluster.local:8080"
 kind = "systemone"
 
 # decision's (Flash) unsure answers are re-asked here: qwen-4 with thinking off, so the first token is the answer
-# (no reasoning budget) and the card stays on the primary model instead of swapping to Inkling. Sampling is Qwen4's
+# (no reasoning budget) and the card stays on the primary model instead of swapping. Sampling is Qwen4's
 # non-thinking recommendation; radiance returns raw logprobs, so it does not move the scores (tested). Not yet re-run
-# on the 600-case benchmark Inkling was tuned on (18 of 25 unsure right).
+# on the 600-case benchmark the former escalation model was tuned on (18 of 25 unsure right).
 # Concurrency 2 leaves qwen-4's other sequences to Hermes.
 [endpoints.local]
 url = "http://agentgateway.ai.svc.cluster.local:4000"

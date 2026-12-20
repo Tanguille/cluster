@@ -154,7 +154,7 @@ spec:
               name: Authorization
               prefix: "Bearer "
     http:
-      # Past the longest inner chain (the models listener's 1800s inkling-2-mini call), so the
+      # Past the longest inner chain (the models listener's 1800s call), so the
       # models listener or Headroom always answers first. A timeout here has no status code and
       # would replay the whole call uncompressed.
       requestTimeout: 2100s

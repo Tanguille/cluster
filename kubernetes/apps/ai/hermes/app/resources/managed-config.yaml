@@ -50,8 +50,7 @@ auxiliary:
     # would assume 131072.
     context_length: *window
     timeout: 600
-  # qwen-4 reads images itself (tested); every profile pinned inkling-2-mini, which swapped the card to Inkling
-  # for each image and back.
+  # qwen-4 reads images itself (tested); any other local model would swap the card for each image and back.
   vision:
     provider: main
     model: qwen-4
