@@ -21,8 +21,6 @@ extend-select = ["S"]
 # Nextcloud lifecycle hooks mounted into the pod: no file header comment.
 "kubernetes/apps/default/nextcloud/app/scripts/cron.sh" = ["S081"]
 "kubernetes/apps/default/nextcloud/app/scripts/post-start.sh" = ["S081"]
-# One state machine with its comments, just over the line limit.
-"kubernetes/apps/default/nextcloud/app/scripts/recognize.sh" = ["S080"]
 # Satisfactory init container script: no file header comment (S081), and `rm -rf "$HOME"` (K006) is
 # safe because helmrelease.yaml sets HOME=/tmp/ficsit. An inline directive would change the
 # ConfigMap and restart the pod, so both are ignored here.

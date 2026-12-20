@@ -138,7 +138,8 @@ matched across passes. The table pools the two passes for each mode.
 | External (48) | 213 / 270 ms | 149 / 210 ms |
 | All (108) | 179 / 265 ms | 115 / 198 ms |
 
-Flash now runs fully on the GPU. Its process used 4088 MiB after warm-up, up from 2828–2838 MiB with CPU output.
+Flash ran fully on the GPU until 2026-12-20: 4088 MiB after warm-up, against 2828–2838 MiB with CPU output. It
+uses CPU output again now, to make room for [recognize](#recognize-on-demand).
 The board had 1787 MiB free with the miner paused. After rollout, one overlapping request to each of Flash,
 EmbeddingGemma and BGE succeeded. The lowest of 50 GPU readings was 1793 MiB free. Pearl stayed idle because
 UPS load and the R9700 junction temperature blocked startup. See [Pearl's gate](pearl-solar-mining.md#gate) for the mining margin.
@@ -207,19 +208,16 @@ itself. Metrics come from `nvidia_smi_*`; DCGM is disabled.
 ## Recognize on demand
 
 Nextcloud's `recognize_backend` ExApp (deployed by HaRP into `nextcloud-exapps`, not by Flux) never unloads its
-models and does not fit beside `decision`. Nextcloud's cron job runs `scripts/recognize.sh` every 5 minutes,
-which swaps the two while photos wait: `decision` to 0, ExApp on, and back once the queue is empty.
+models, so Nextcloud's cron job (`scripts/cron.sh`, every 5 min) enables it while photos wait and disables it
+once `scripts/recognize-work.php` counts nothing left. It runs beside `decision`, which keeps its output tensor
+in host RAM to make room. Nothing scales `decision`.
 
-- 01:00-06:30 local: any amount of work. By day: up to 3000 file checks (two per photo, about 110 a minute), at
-  most one session an hour. A bigger backlog waits for the night.
-- No finished task in 30 minutes counts as a hang: the session stops and the next one is tomorrow.
-- While `decision` is off, `qwen-4-auto` falls back to plain `qwen-4` and 8-ball cannot decide.
-- The ExApp's task types exist only while it is on, so new photos wait in recognize's own queue
-  (`oc_recognize_queue_*`) until a session turns them into tasks.
+Measured side by side on 2026-12-20, 25 tasks in 30 minutes: 3113 MiB free before the ExApp loaded, 793 MiB free
+at its peak, flat from minute 3 on, no out-of-memory retries. Faces ran at batch 7 and image tags at batch 2, both
+about 63 s per 256-file task. `decision` kept p50 0.12 s, and restarted in 11 s while recognize held its memory.
 
-State is in `/var/www/tmp/.recognize-*` in the nextcloud pod: `session` (swap active), `last`, `hold-<date>`.
-If `DecisionModelOff` fires, disable the ExApp (`php occ app_api:app:disable recognize_backend`), run
-`kubectl scale -n ai inferenceservice/decision --replicas=1` and delete the `session` file.
+If tagging is slow, look for `switching to CPU permanently` in the ExApp's log: it ran out of VRAM at batch
+size 1. Disabling the ExApp (`php occ app_api:app:disable recognize_backend`) resets it; cron starts it again.
 
 Measured on 2026-12-02: image tags (convnextv2-large, batch 19) plus faces (buffalo_l, batch 16) held
 4.6 GiB and peaked at 5.8 GiB (35 MiB free), 55-90 s per 256-file task. The batch size is a share of
@@ -232,7 +230,7 @@ over-178-MP images are upstream and skip only that file.
 
 Deploy options live in Nextcloud's database, not in Git, and AppAPI only passes `--env` for variables
 the app's `info.xml` declares; 1.1.0 declares neither of ours. Re-register (also after an app update)
-with `decision` scaled to 0, so the models never load beside it, with the upstream
+with the upstream
 `appinfo/info.xml` of the release plus `<variable>` entries for `RECOGNIZE_VRAM_BUDGET` and
 `PYTORCH_CUDA_ALLOC_CONF`, copied into the nextcloud pod:
 
@@ -241,10 +239,6 @@ php occ app_api:app:unregister recognize_backend   # keeps the model volume
 php occ app_api:app:register recognize_backend k8s_harp --wait-finish --info-xml /tmp/rb-info.xml \
   --env RECOGNIZE_VRAM_BUDGET=0.25 --env PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 ```
-
-Manual session: `kubectl scale -n ai inferenceservice/decision --replicas=0`, wait for its pod to go
-(`kubectl wait -n ai --for=delete pod -l app=decision`), then `php occ app_api:app:enable recognize_backend`.
-`recognize.sh` leaves an ExApp it did not start alone. To close: disable the ExApp, then scale `decision` to 1.
 
 ## Undervolt (`kube-system/nvidia-undervolt`)
 
