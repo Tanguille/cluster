@@ -34,6 +34,8 @@ spec:
             # Karakeep and Mealie link accounts by the email claim: users must not set their own email.
             # Admins still edit users; passkeys stay self-service.
             allowOwnAccountEdit: false
+            # Mealie refuses unverified emails, and the UI hides the checkbox while email verification is off.
+            emailsVerified: true
           encryptionKey:
             valueFrom:
               secretKeyRef:

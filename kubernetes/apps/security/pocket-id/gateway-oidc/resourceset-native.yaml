@@ -70,6 +70,7 @@ spec:
         skipConsent: true
         allowedUserGroups:
           - groupName: admins
+          - groupName: family
         secret:
           keys:
             discoveryUrl: OIDC_CONFIGURATION_URL
@@ -90,6 +91,7 @@ spec:
         skipConsent: true
         allowedUserGroups:
           - groupName: admins
+          - groupName: family
     - apiVersion: pocketid.internal/v1alpha1
       kind: PocketIDOIDCClient
       metadata:

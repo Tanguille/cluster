@@ -8,6 +8,7 @@ spec:
   # Pocket ID login in front of a browser-only HTTPRoute: a client plus an Envoy SecurityPolicy per route.
   # routes: HTTPRoute (and client) name to hostname prefix.
   # sections (optional): route name to the one named rule the login covers; the route's other rules stay open.
+  # family (optional): routes the family group may open too; the operator reverts groups set in the Pocket ID UI.
   # No wait: a client is not Ready while Pocket ID is down, and that must not fail the set.
   inputs:
     - namespace: ai
@@ -26,6 +27,10 @@ spec:
         homepage: home
         it-tools: it-tools
         searxng: search
+      family:
+        - dumbassets
+        - homepage
+        - searxng
     - namespace: flux-system
       routes:
         flux-operator: flux
@@ -56,6 +61,8 @@ spec:
         vlsingle-victoria-metrics: logs
         vmalert-victoria-metrics: vmalert
         vmalertmanager-victoria-metrics: vmalertmanager
+      family:
+        - gatus
     - namespace: renovate
       routes:
         renovate-operator: renovate
@@ -88,6 +95,9 @@ spec:
       skipConsent: true
       allowedUserGroups:
         - groupName: admins
+        <<- if has $name (get inputs "family" | default list) >>
+        - groupName: family
+        <<- end >>
       # Envoy's SecurityPolicy reads these two key names.
       secret:
         keys:
