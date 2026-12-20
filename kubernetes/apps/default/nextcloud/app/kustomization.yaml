@@ -13,6 +13,7 @@ configMapGenerator:
     files:
       - scripts/cron.sh
       - scripts/post-start.sh
+      - scripts/recognize-work.php
     options:
       annotations:
         # Shell scripts, not flux templates: keep postBuild envsubst off them.

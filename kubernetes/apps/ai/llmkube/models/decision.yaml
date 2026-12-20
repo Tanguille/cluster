@@ -26,7 +26,7 @@ spec:
   modelRef: decision
   # CUDA 13 image: its PTX loads on Turing because toolkit >= 1.19.1 injects the image's compat libcuda
   # (llama.cpp #31503); measured on the 2070 in docs/nvidia-gpu-control-1.md.
-  image: ghcr.io/ggml-org/llama.cpp:server-cuda13@sha256:c38956de6778aeca99844f53ba4d216ddb59d855754da63a4067c70cd83352fa
+  image: ghcr.io/ggml-org/llama.cpp:server-cuda13@sha256:71adf5217b2825ea9b5339d17f84e4f7df56cc8c63fa74b4f69b3b28fd6bf2b5
   # Turing is PTX-only: a cold JIT cache costs ~60 s at start and ~25 s at the first request, a warm one 1-2 s.
   # A per-service subPath of the model-cache PVC keeps it writable while the models stay read-only.
   env:
@@ -47,6 +47,10 @@ spec:
   # typically fits in 1300 tokens. Above 2048 tokens the effort router falls back.
   uBatchSize: 2048
   extraArgs:
+    # The output tensor stays in host RAM: 2830 MiB of VRAM instead of 4088, which leaves room for Nextcloud's
+    # recognize_backend beside it. Costs 64 ms at p50, same verdicts (docs/nvidia-gpu-control-1.md).
+    - --override-tensor
+    - output.weight=CPU
     - --load-mode
     - none
     # Serve the id `decision`, not the GGUF file name.
@@ -88,6 +92,6 @@ spec:
   # are dead fields here.
   resources:
     cpu: "500m"
-    # Loading the weights also uses host RAM.
+    # The CPU output tensor and model loading use host RAM alongside the GPU buffers.
     memory: 1536Mi
     memoryLimit: 3Gi

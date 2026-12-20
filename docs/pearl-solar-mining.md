@@ -34,6 +34,17 @@ missing room sensor counts as warm. The threshold follows the tech cave heater s
 (20 C since 2026-12-01, was 18 C). The room was under 20 C 81 % of the time over the 30 days to
 2026-12-01 (36 % under 18 C).
 
+## Preemption
+
+The 2070 has 5 `nvidia.com/gpu` slots. The model servers take one each and the miner takes two, so the card
+is full while mining. Any pod with a priority above -1000 that asks for one or two slots makes the scheduler
+evict the miner; the model servers (10000) stay. The miner waits as Pending until the slots are free again.
+Slots count pods, not VRAM: a pod that needs more than the miner's 1.6 GiB still has to fit beside the models.
+Nextcloud's recognize takes one slot while it tags photos, so it evicts the miner too.
+
+The gpu-operator does not reload a changed slot count:
+`kubectl -n gpu-operator rollout restart daemonset/nvidia-device-plugin-daemonset`.
+
 ## Expected behaviour
 
 Measured offline on the 2070 with `--mock`: 44 to 47 TH/s at about 168 W, 70 C, 1.6 GiB VRAM.

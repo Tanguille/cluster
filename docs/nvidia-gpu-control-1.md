@@ -3,7 +3,7 @@
 The RTX 2070 (TU106) is passed through to the control-1 VM next to the R9700. Stack: the stock
 Image Factory extensions (NVIDIA open modules and driver userspace) and the GPU Operator (driver
 disabled; its toolkit registers with containerd through NRI, so there is no `nvidia` RuntimeClass)
-with time-slicing, `nvidia.com/gpu` x8. Driver and kernel only change with a Talos bump. Plan and spike
+with time-slicing, `nvidia.com/gpu` x5. Driver and kernel only change with a Talos bump. Plan and spike
 record: `docs/plans/nvidia-gpu-operator-control-1.md` in git at `764b538101`. Workloads on it:
 [llama.cpp services](#llamacpp-services-on-the-2070) and the solar-gated
 [Pearl miner](pearl-solar-mining.md). [Fenrir](../kubernetes/apps/games/fenrir/) game streaming is
@@ -43,13 +43,13 @@ Do not start unless all hold. Control-1 reboots and hosts osd.3.
 
 ## After the change
 
-1. Allocatable equals the time-slicing replicas (8):
+1. Allocatable equals the time-slicing replicas (5):
 
    ```sh
    kubectl get node control-1 -o jsonpath='{.status.allocatable}' | jq 'with_entries(select(.key|test("gpu")))'
    ```
 
-   Expect `nvidia.com/gpu: "8"` and `amd.com/gpu` unchanged.
+   Expect `nvidia.com/gpu: "5"` and `amd.com/gpu` unchanged.
 
 2. A test pod sees the TU106. The image must be glibc (CDI injects `nvidia-smi`; busybox
    will not run it), for example any Debian or Ubuntu image already pinned in the repo:
@@ -138,7 +138,8 @@ matched across passes. The table pools the two passes for each mode.
 | External (48) | 213 / 270 ms | 149 / 210 ms |
 | All (108) | 179 / 265 ms | 115 / 198 ms |
 
-Flash now runs fully on the GPU. Its process used 4088 MiB after warm-up, up from 2828–2838 MiB with CPU output.
+Flash ran fully on the GPU until 2026-12-20: 4088 MiB after warm-up, against 2828–2838 MiB with CPU output. It
+uses CPU output again now, to make room for [recognize](#recognize-on-demand).
 The board had 1787 MiB free with the miner paused. After rollout, one overlapping request to each of Flash,
 EmbeddingGemma and BGE succeeded. The lowest of 50 GPU readings was 1793 MiB free. Pearl stayed idle because
 UPS load and the R9700 junction temperature blocked startup. See [Pearl's gate](pearl-solar-mining.md#gate) for the mining margin.
@@ -204,15 +205,19 @@ the three services, starts with at least 1776 MiB free, stops below 96 MiB, and 
 (control-1 has no taint). Its gate reads the UPS load
 itself. Metrics come from `nvidia_smi_*`; DCGM is disabled.
 
-## Weekly recognize window
+## Recognize on demand
 
-Nextcloud's `recognize_backend` ExApp (deployed by HaRP into `nextcloud-exapps`, not by Flux) never
-unloads its models, so it only runs on Sunday 01:00-07:00 local. `ai/gpu-window-open` scales `decision`
-to 0 at 01:00, the nextcloud cron (`scripts/cron.sh`, every 5 min) enables the ExApp while decision's
-`/health` refuses connections, and disables it from 06:30 (waiting for a running task until 06:45).
-`ai/gpu-window-close` scales decision back at 07:00. A missed close leaves decision off: check that
-`php occ app_api:app:list` shows `recognize_backend` disabled (disable it if not), then run
-`kubectl create job -n ai --from=cronjob/gpu-window-close gpu-window-close-manual`.
+Nextcloud's `recognize_backend` ExApp (deployed by HaRP into `nextcloud-exapps`, not by Flux) never unloads its
+models, so Nextcloud's cron job (`scripts/cron.sh`, every 5 min) enables it while photos wait and disables it
+once `scripts/recognize-work.php` counts nothing left. It runs beside `decision`, which keeps its output tensor
+in host RAM to make room. Nothing scales `decision`.
+
+Measured side by side on 2026-12-20, 25 tasks in 30 minutes: 3113 MiB free before the ExApp loaded, 793 MiB free
+at its peak, flat from minute 3 on, no out-of-memory retries. Faces ran at batch 7 and image tags at batch 2, both
+about 63 s per 256-file task. `decision` kept p50 0.12 s, and restarted in 11 s while recognize held its memory.
+
+If tagging is slow, look for `switching to CPU permanently` in the ExApp's log: it ran out of VRAM at batch
+size 1. Disabling the ExApp (`php occ app_api:app:disable recognize_backend`) resets it; cron starts it again.
 
 Measured on 2026-12-02: image tags (convnextv2-large, batch 19) plus faces (buffalo_l, batch 16) held
 4.6 GiB and peaked at 5.8 GiB (35 MiB free), 55-90 s per 256-file task. The batch size is a share of
@@ -225,7 +230,7 @@ over-178-MP images are upstream and skip only that file.
 
 Deploy options live in Nextcloud's database, not in Git, and AppAPI only passes `--env` for variables
 the app's `info.xml` declares; 1.1.0 declares neither of ours. Re-register (also after an app update)
-inside a window, so the models never load beside decision, with the upstream
+with the upstream
 `appinfo/info.xml` of the release plus `<variable>` entries for `RECOGNIZE_VRAM_BUDGET` and
 `PYTORCH_CUDA_ALLOC_CONF`, copied into the nextcloud pod:
 
@@ -234,14 +239,6 @@ php occ app_api:app:unregister recognize_backend   # keeps the model volume
 php occ app_api:app:register recognize_backend k8s_harp --wait-finish --info-xml /tmp/rb-info.xml \
   --env RECOGNIZE_VRAM_BUDGET=0.25 --env PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 ```
-
-Manual window: `flux suspend hr nextcloud -n default` first (its drift fix reverts a cron suspend),
-`kubectl patch cronjob -n default nextcloud-cron -p '{"spec":{"suspend":true}}'`, run
-`gpu-window-open` as a Job and wait for it (`kubectl wait --for=condition=complete`, then
-`--for=delete pod -l app=decision`), then `php occ app_api:app:enable recognize_backend`. To close:
-`php occ app_api:app:disable recognize_backend`, run `gpu-window-close` as a Job, wait until decision
-is Ready, then `flux resume hr nextcloud -n default` (restores the cron; earlier, it could re-enable
-the ExApp while decision is still down).
 
 ## Undervolt (`kube-system/nvidia-undervolt`)
 
