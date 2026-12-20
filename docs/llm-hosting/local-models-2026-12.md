@@ -169,6 +169,64 @@ Back to `tip-only` with 32 slots if the needle gate fails or neither ratio drops
 - The claim stays 28.37 GiB.
 - Not tested: long agent sessions. BFCL went 365 to 360 of 400 in the full run and stayed at 35 of 40 in the quick one; upstream reports -4 points on it (25 prompts).
 
+### qwen-4 draft depth (2026-12-17 and 12-20)
+
+Radiance 2.9.0, the 1215 container, one run each with live traffic on top. BetterBench aggregate tok/s, prodshape at 8 sessions, QualityBench quick (IFEval, MMLU-Pro, HumanEval+, MBPP+, BFCL, LiveCodeBench):
+
+| | depth 7 (container) | depth 3 | load-aware depth |
+| --- | --- | --- | --- |
+| BetterBench 1 / 8 / 16 | 203 / 557 / 701 | 202 / 614 / 748 | 196 / 667 / 798 |
+| prodshape tok/s (TTFT p50) | 343 (1.25 s) | 366 (1.01 s) | 319 (1.25 s) |
+| QualityBench quick | 46/81/17/30/36/13 | 48/80/17/28/36/12 | 45/80/17/30/36/11 |
+
+Radiance 2.11.0, 2026-12-20, same method:
+
+| | depth 7 (container) | depth 3 |
+| --- | --- | --- |
+| BetterBench 1 / 8 / 16 | 220 / 590 / 738 | 206 / 631 / 783 |
+| prodshape tok/s (TTFT p50) | 381 (0.82 s) | 369 (1.00 s) |
+| agent replay | 74 s | 76 s |
+| QualityBench quick, with GSM8K | 126/48/79/17/28/36/13 | 129/44/82/17/29/35/12 |
+
+- Depth 7 stays (owner, 2026-12-20): on 2.11.0 depth 3 gains only on short prompts and loses on long agent sessions. 2.11.0 itself raised prodshape at depth 7 from 343 to 381. Needles 3/3 on every arm. The 1215 card recommends 3 for 2x R9700.
+- Load-aware depth (`draft-depth-load: on` with `draft-depth: adaptive`, `draft-window: fixed` and `draft-coupling: on`; needs `spechub` in `server.kernels`) wins on BetterBench's short prompts and loses on prodshape's long ones.
+- `RADIANCE_HC_WRITE_READ=0` on top of depth 3: no gain at 8 or 16 sessions (594 / 755, prodshape 358).
+
+### qwen-4 builds (2026-12-11 to 2026-12-18)
+
+Method: one R9700 at 210 W, live traffic on top, one run each. Each build served as `qwen-4` for its arm (llmkube's entry renamed `q4-base` so the config could set `qwen-4`'s `model`), at depth 3 unless noted, with the KV floor moved by the file size so every arm claims the same VRAM. Needles 3/3 before each bench. QualityBench quick: GSM8K / IFEval / MMLU-Pro / HumanEval+ / MBPP+ / BFCL / LiveCodeBench of 132/55/100/17/38/40/18; LiveCodeBench alone swings ±3 between identical runs. The base repeat sets the noise: 8 / 16 sessions and prodshape within 2%, 1-4 sessions up to 40% with daytime traffic, quick quality ±2 a task.
+
+| build (radiance 2.9.0) | BetterBench 1 / 8 / 16 | prodshape 8 (TTFT p50) | QualityBench quick |
+| --- | --- | --- | --- |
+| StillDeadcode IQ4R 1215 | 202 / 614 / 748 | 366 (1.01 s) | 128/48/80/17/28/36/12 |
+| StillDeadcode IQ4R 1215, repeat (2026-12-18 12:44, daytime) | 120 / 611 / 744 | 359 (0.82 s) | 126/47/81/17/26/36/12 |
+| davetha Swift IQ4R | 165 / 631 / 711 | 393 (1.14 s) | 124/45/83/17/30/35/8 |
+| VND3200 Unbound v1.4 IQR-V4 (uncensored) | 212 / 626 / 798 | 401 (1.18 s) | 128/49/75/17/29/36/7 |
+| NeuralNotwerk Heretic-v2 IQ4R attn8 e4m3 (uncensored) | 216 / 348 / 423 | 376 (1.27 s) | 126/48/80/17/30/37/12 |
+| davetha uncensored IQ4R, 12-05 drafter | 208 / 618 / 777 | 240 (3.28 s) | 122/46/82/17/31/35/11 |
+| F1nderr2 Fable-5-Coding IQ4R, MTP drafter | 220 / 665 / 813 | 389 (1.08 s) | 126/47/79/15/31/37/9 |
+| davetha Swift MX3.2 (36.9 GiB, 1.75M-token floor) | 197 / 569 / 693 | 376 (0.67 s) | 128/46/81/16/32/35/10 |
+| StillDeadcode IQ4R-L 1215 (41.8 GiB, 930K-token floor) | 198 / 602 / 751 | 351 (1.02 s) | 128/44/82/17/30/36/12 |
+| StillDeadcode IQ3R-L 1215 (39.4 GiB, 1.33M-token floor), daytime | 149 / 501 / 704 | 361 (0.82 s) | 125/47/80/17/28/35/10 |
+| StillDeadcode IQ5R-S 1215 (43.0 GiB, 512K context: at 1M one session leaves the experts 0.8 GiB short) | 201 / 591 / 723 | 363 (0.98 s) | 127/45/79/17/30/36/11 |
+
+- Swift on 2026-12-15 (depth 7, against the pre-1215 IQ4R): 618 / 748 at 8 / 16 against 600 / 758, prodshape 343 against 346, LiveCodeBench 12 against 11 of 18, and about a third of the tokens (IFEval 1,575 against 6,635 a reply, MMLU-Pro 829 against 2,205).
+- Swift and Unbound beat the base on prodshape (+7%, +10%) and lose on LiveCodeBench; Unbound also on MMLU-Pro. Heretic-v2 keeps the quality but loses 43% at 8 sessions on BetterBench (prodshape +3%). davetha's uncensored build carries the pre-1215 drafter and loses 34% on prodshape. Fable-5-Coding (a coding fine-tune with an MTP head) is the fastest on BetterBench but does not code better here. The IQ3R-L to IQ5R-S sizes score within noise of IQ4R; the larger ones only cost cache room. Finalists get the full QualityBench before any switch.
+
+KTQ (keptn's `ktq-v1` trellis format through the radiance-ktq plugins, Apache-2.0, on the stock image) on 2026-12-11, radiance 2.9.0 + r0.6.6, m401 against the IQ4R of that day (depth 7):
+
+| | IQ4R | KTQ m401 MTP | KTQ m401 DFlash2 |
+| --- | --- | --- | --- |
+| BetterBench 1 / 8 / 16 | 215 / 611 / 775 | 223 / crashed / 792 | 222 / 610 / 766 |
+| prodshape 8 (TTFT p50) | 365 (0.86 s) | 391 (0.88 s) | 384 (1.06 s) |
+| QualityBench quick, correct of 382 | 331 | 335 | same weights as MTP |
+| 32K prefill tok/s / max context | 7,677 / 1M | 7,176 / 896K | 7,129 / 896K |
+
+- Not switched: the quality gap is within chance and the rule is clearly better quality at similar speed. The MTP crash was the gemm GPU memory fault also seen on IQ4R.
+- Radiance 2.10.1 refuses our IQR experts on gfx1201 (radiance #1343), but KTQ models load on it through KTQ's own MoE plugin. 2026-12-18, stock 2.10.1 + r0.6.14, m400 DFlash2 at keptn's tp1 settings (depth 7, coupled, traversal verify), 896K: BetterBench 226 / 601 / 728, prodshape 293 (TTFT p50 2.14 s), agent replay 97 s against IQ4R depth 3's 81 s with the same prefix hits (prefill about 15-20% slower, single-session decode 185 against 173 tok/s), needles 3/3, QualityBench quick 124/46/83/16/30/36/9. m464 DFlash2, same settings: BetterBench 227 / 585 / 656, prodshape 353 (1.07 s), needles 3/3, QualityBench quick 124/46/79/17/28/37/12. Neither beats IQ4R on 2.9.0.
+
+saber-engine 26.12.4.1 (FITQ packs, radiance suspended), 2026-12-18. Three earlier nights failed before a bench ran, on an llmkube config refusal, the Renovate rename (#8026) and saber's `--fn-pin auto`, which only accepts 24 CPUs (the pod sees 12; `--fn-pin off`). Launch80 stock FITQ (30.5 GiB): BetterBench 243 / 610 / 606, prodshape 37 tok/s (TTFT p50 10.0 s) against radiance's 366, the agent replay 1,106 s against 81 s, QualityBench quick 129/42/82/17/28/34 without LiveCodeBench (its scoring container crashed). saber wins one short request and loses every long, prefix-sharing session by about 10x. The Swift, ThinkingCap and Swift Uncensored packs (37.3 GiB) ran out of VRAM at start with the stock pack's 1M context.
+
 ## Prefix cache across restarts (2026-12-03)
 
 `--prefix-cache-save` is ours ([radiance#797](https://codeberg.org/StillDeadcode/radiance/pulls/797), for [#391](https://codeberg.org/StillDeadcode/radiance/issues/391)), upstream since 2.6.0; before that the pod ran our `pcs-<sha>` builds of 2.4.1 and 2.5.0. On a graceful stop or a swap's unload each model writes its host tier, snapshots and session rows to its own file on PVC `radiance-prefix-cache` (`/prefix-cache`); the next load of that model reads it once and deletes it. The identity includes the engine version, so an image bump starts cold once.
