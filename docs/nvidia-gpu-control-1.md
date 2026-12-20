@@ -204,15 +204,22 @@ the three services, starts with at least 1776 MiB free, stops below 96 MiB, and 
 (control-1 has no taint). Its gate reads the UPS load
 itself. Metrics come from `nvidia_smi_*`; DCGM is disabled.
 
-## Weekly recognize window
+## Recognize on demand
 
-Nextcloud's `recognize_backend` ExApp (deployed by HaRP into `nextcloud-exapps`, not by Flux) never
-unloads its models, so it only runs on Sunday 01:00-07:00 local. `ai/gpu-window-open` scales `decision`
-to 0 at 01:00, the nextcloud cron (`scripts/cron.sh`, every 5 min) enables the ExApp while decision's
-`/health` refuses connections, and disables it from 06:30 (waiting for a running task until 06:45).
-`ai/gpu-window-close` scales decision back at 07:00. A missed close leaves decision off: check that
-`php occ app_api:app:list` shows `recognize_backend` disabled (disable it if not), then run
-`kubectl create job -n ai --from=cronjob/gpu-window-close gpu-window-close-manual`.
+Nextcloud's `recognize_backend` ExApp (deployed by HaRP into `nextcloud-exapps`, not by Flux) never unloads its
+models and does not fit beside `decision`. Nextcloud's cron job runs `scripts/recognize.sh` every 5 minutes,
+which swaps the two while photos wait: `decision` to 0, ExApp on, and back once the queue is empty.
+
+- 01:00-06:30 local: any amount of work. By day: up to 3000 file checks (two per photo, about 110 a minute), at
+  most one session an hour. A bigger backlog waits for the night.
+- No finished task in 30 minutes counts as a hang: the session stops and the next one is tomorrow.
+- While `decision` is off, `qwen-4-auto` falls back to plain `qwen-4` and 8-ball cannot decide.
+- The ExApp's task types exist only while it is on, so new photos wait in recognize's own queue
+  (`oc_recognize_queue_*`) until a session turns them into tasks.
+
+State is in `/var/www/tmp/.recognize-*` in the nextcloud pod: `session` (swap active), `last`, `hold-<date>`.
+If `DecisionModelOff` fires, disable the ExApp (`php occ app_api:app:disable recognize_backend`), run
+`kubectl scale -n ai inferenceservice/decision --replicas=1` and delete the `session` file.
 
 Measured on 2026-12-02: image tags (convnextv2-large, batch 19) plus faces (buffalo_l, batch 16) held
 4.6 GiB and peaked at 5.8 GiB (35 MiB free), 55-90 s per 256-file task. The batch size is a share of
@@ -225,7 +232,7 @@ over-178-MP images are upstream and skip only that file.
 
 Deploy options live in Nextcloud's database, not in Git, and AppAPI only passes `--env` for variables
 the app's `info.xml` declares; 1.1.0 declares neither of ours. Re-register (also after an app update)
-inside a window, so the models never load beside decision, with the upstream
+with `decision` scaled to 0, so the models never load beside it, with the upstream
 `appinfo/info.xml` of the release plus `<variable>` entries for `RECOGNIZE_VRAM_BUDGET` and
 `PYTORCH_CUDA_ALLOC_CONF`, copied into the nextcloud pod:
 
@@ -235,13 +242,9 @@ php occ app_api:app:register recognize_backend k8s_harp --wait-finish --info-xml
   --env RECOGNIZE_VRAM_BUDGET=0.25 --env PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 ```
 
-Manual window: `flux suspend hr nextcloud -n default` first (its drift fix reverts a cron suspend),
-`kubectl patch cronjob -n default nextcloud-cron -p '{"spec":{"suspend":true}}'`, run
-`gpu-window-open` as a Job and wait for it (`kubectl wait --for=condition=complete`, then
-`--for=delete pod -l app=decision`), then `php occ app_api:app:enable recognize_backend`. To close:
-`php occ app_api:app:disable recognize_backend`, run `gpu-window-close` as a Job, wait until decision
-is Ready, then `flux resume hr nextcloud -n default` (restores the cron; earlier, it could re-enable
-the ExApp while decision is still down).
+Manual session: `kubectl scale -n ai inferenceservice/decision --replicas=0`, wait for its pod to go
+(`kubectl wait -n ai --for=delete pod -l app=decision`), then `php occ app_api:app:enable recognize_backend`.
+`recognize.sh` leaves an ExApp it did not start alone. To close: disable the ExApp, then scale `decision` to 1.
 
 ## Undervolt (`kube-system/nvidia-undervolt`)
 
