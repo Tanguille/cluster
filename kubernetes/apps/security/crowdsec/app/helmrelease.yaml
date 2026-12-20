@@ -220,7 +220,7 @@ spec:
       resources:
         requests:
           cpu: 10m
-          memory: 48Mi
+          memory: 32Mi
       additionalAcquisition:
         # Only the gateway the crowdsec-wasm EnvoyExtensionPolicy enforces on; envoy-internal/-tls have no
         # bouncer, so their alerts would ban at the external gateway only.
@@ -261,11 +261,11 @@ spec:
       deployAnnotations: *reloader
       # Recreate (chart default) leaves a gap on every roll where the bouncer's WAF calls fail open
       strategy: *rolling-update
-      # 7d avg 2m cpu, 64Mi; 30d peak 99Mi vs 256Mi limit
+      # 7d avg 2m cpu, 63Mi; 30d peak 99Mi vs 256Mi limit
       resources:
         requests:
           cpu: 10m
-          memory: 48Mi
+          memory: 32Mi
         limits:
           memory: 256Mi
       # Serves the envoy bouncer's WAF calls on crowdsec-appsec-service:7422

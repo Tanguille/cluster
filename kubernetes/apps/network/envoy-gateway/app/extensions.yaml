@@ -73,7 +73,8 @@ items:
                 cluster: envoyextensionpolicy/network/crowdsec-wasm/backend/lapi/gateway/network/envoy-external/0
                 host: crowdsec-service.security.svc.cluster.local:8080
                 fail_open: true
-                # The server-preset snapshot is ~41 MB at ~244 B per decision, over the 32 MiB default
+                # The server-preset snapshot is ~41 MB at ~244 B per decision, over the 32 MiB default;
+                # Envoy's async response buffer (crowdsec-wasm EnvoyProxy bootstrap in envoy.yaml) must match
                 max_body_size_kb: 65536
                 # Firehol level1 alone lists ~4.6k CIDRs, over the 4096 per-family default
                 max_range_decisions: 0
