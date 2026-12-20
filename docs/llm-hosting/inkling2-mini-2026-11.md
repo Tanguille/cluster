@@ -159,7 +159,7 @@ Radiance 2.9.0, the 1215 container, one run each with live traffic on top. Bette
 | QualityBench quick | 46/81/17/30/36/13 | 48/80/17/28/36/12 | 45/80/17/30/36/11 |
 
 - Needles 3/3. The 1215 card recommends 3 for 2x R9700.
-- Load-aware depth (`draft-depth-load`, needs `spechub` in `server.kernels`) wins on BetterBench's short prompts and loses on prodshape's long ones.
+- Load-aware depth (`draft-depth-load: on` with `draft-depth: adaptive`, `draft-window: fixed` and `draft-coupling: on`; needs `spechub` in `server.kernels`) wins on BetterBench's short prompts and loses on prodshape's long ones.
 - `RADIANCE_HC_WRITE_READ=0` on top of depth 3: no gain at 8 or 16 sessions (594 / 755, prodshape 358).
 
 ### qwen-4 builds (2026-12-11 to 2026-12-18)
