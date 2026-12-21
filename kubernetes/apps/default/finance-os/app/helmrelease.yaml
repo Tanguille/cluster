@@ -12,8 +12,7 @@ spec:
 
   values:
     defaultPodOptions:
-      labels:
-        egress.home.arpa/postgres: allow
+      # From default/rsume/app/secret.sops.yaml: one PAT reads every private image.
       imagePullSecrets:
         - name: rsume-ghcr
       securityContext:
@@ -27,11 +26,14 @@ spec:
       api:
         annotations:
           reloader.stakater.com/auto: "true"
+        pod:
+          labels:
+            egress.home.arpa/postgres: allow
         initContainers:
           migrate:
             image: &image
               repository: ghcr.io/tanguille/finance-os
-              tag: test@sha256:9329c587c11f556169477fd70ecd262024dd57075f0be5bac2ae2e564d06316d
+              tag: 99a1fd1@sha256:7449293d5f0df7e200a68526fc8264a0fec53faf14c3d389b10f1280e0eee5cf
             command: ["node", "apps/api/database/migrate.ts"]
             envFrom: &envFrom
               - secretRef:
@@ -48,7 +50,11 @@ spec:
             command: ["node", "apps/api/dist/server.js"]
             env:
               WEB_URL: &webUrl "https://{{ .Release.Name }}.${SECRET_DOMAIN}"
-            envFrom: *envFrom
+            envFrom:
+              - secretRef:
+                  name: finance-os-secret
+              - secretRef:
+                  name: finance-os-oidc-credentials
             probes:
               liveness: &probe
                 enabled: true
@@ -94,6 +100,11 @@ spec:
           backoffLimit: 1
           # A kept failed Job holds KubeJobFailed until it is deleted (same as etcd-defrag).
           ttlSecondsAfterFinished: 3600
+          # Under Forbid a hung run blocks every later tick and CronJobNotScheduled does not see it.
+          activeDeadlineSeconds: 1800
+        pod:
+          labels:
+            egress.home.arpa/postgres: allow
         containers:
           app:
             image: *image
