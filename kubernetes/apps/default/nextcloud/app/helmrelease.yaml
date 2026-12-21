@@ -329,6 +329,12 @@ spec:
                 type: PathPrefix
                 value: /.well-known/webfinger
           filters:
+            # ExApps call the in-cluster Service, so a login with an ExApp's secret never comes from here.
+            - &dropExAppAuth
+              type: RequestHeaderModifier
+              requestHeaderModifier:
+                remove:
+                  - AUTHORIZATION-APP-API
             - type: URLRewrite
               urlRewrite:
                 path:
@@ -339,6 +345,7 @@ spec:
                 type: PathPrefix
                 value: /.well-known/nodeinfo
           filters:
+            - *dropExAppAuth
             - type: URLRewrite
               urlRewrite:
                 path:
@@ -349,6 +356,7 @@ spec:
                 type: Exact
                 value: /.well-known/host-meta
           filters:
+            - *dropExAppAuth
             - type: URLRewrite
               urlRewrite:
                 path:
@@ -359,6 +367,7 @@ spec:
                 type: Exact
                 value: /.well-known/host-meta.json
           filters:
+            - *dropExAppAuth
             - type: URLRewrite
               urlRewrite:
                 path:
@@ -368,6 +377,8 @@ spec:
             - path:
                 type: PathPrefix
                 value: /
+          filters:
+            - *dropExAppAuth
 
     persistence:
       enabled: true
