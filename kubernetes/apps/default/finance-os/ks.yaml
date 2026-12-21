@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: finance-os
+  namespace: &namespace default
+spec:
+  dependsOn:
+    - name: cloudnative-pg-databases
+      namespace: database
+  interval: 1h
+  path: ./kubernetes/apps/default/finance-os/app
+  prune: true
+  targetNamespace: *namespace
+  wait: true
