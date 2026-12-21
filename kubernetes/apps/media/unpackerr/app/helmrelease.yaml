@@ -50,8 +50,16 @@ spec:
               UN_RADARR_0_URL: http://radarr.media.svc.cluster.local
               UN_RADARR_0_PATHS_0: /media/Downloads/radarr
               UN_RADARR_0_START_DELAY: 10s
-              UN_RADARR_0_API_KEY: ${RADARR_API_KEY}
-              UN_SONARR_0_API_KEY: ${SONARR_API_KEY}
+              UN_RADARR_0_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: cluster-secrets
+                    key: RADARR_API_KEY
+              UN_SONARR_0_API_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: cluster-secrets
+                    key: SONARR_API_KEY
             probes:
               startup:
                 enabled: true

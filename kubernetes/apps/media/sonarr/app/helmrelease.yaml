@@ -34,7 +34,11 @@ spec:
               SONARR__LOG__LEVEL: info
               SONARR__APP__THEME: dark
               SONARR__LOG__ANALYTICSENABLED: "false"
-              SONARR__AUTH__APIKEY: ${SONARR_API_KEY}
+              SONARR__AUTH__APIKEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: cluster-secrets
+                    key: SONARR_API_KEY
               TZ: ${TIMEZONE}
             envFrom:
               - secretRef:
