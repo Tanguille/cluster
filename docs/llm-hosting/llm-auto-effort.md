@@ -14,10 +14,11 @@ conversation keeps one effort and the model's prefix cache stays warm. If the ca
 client's effort.
 
 [`muse-1.5-auto.yaml`](../../kubernetes/apps/ai/agentgateway/app/models/muse-1.5-auto.yaml) is the same callout sent to
-`muse-1.5`, whose template takes `low`, `medium`, `high` and `xhigh`; Muse always thinks, so the engine maps `none` to `low`.
+`muse-1.5`, with no `none` pick since Muse always thinks; its template takes `medium` as is.
 
-The gateway access log records each request's effort as `gen_ai.request.reasoning_effort`; the `-auto` models copy their
-pick to the top-level `reasoning_effort` for this. In VictoriaLogs, `"gen_ai.request.model=qwen-4-auto"` with
+The gateway access log records each request's effort, before the engine's `reasoning-effort-map`, as
+`gen_ai.request.reasoning_effort`. Only the models listener's line carries the pick (the http listener's shows the
+client's effort): in VictoriaLogs, `"agw.ai.original_model=qwen-4-auto"` with
 `| extract "reasoning_effort=<e> " | stats by (e) count()` gives the split.
 
 Written for qwen-3.8 (its former `-fast` split and the measurements below are qwen-3.8's). `inkling-2-mini-auto`, the same
