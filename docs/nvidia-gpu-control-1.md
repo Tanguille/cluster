@@ -236,9 +236,9 @@ hangs on HEVC files in PyAV's threaded decoder and blocks the whole ExApp. Audio
 over-178-MP images are upstream and skip only that file.
 
 Deploy options live in Nextcloud's database, not in Git, and AppAPI only passes `--env` for variables
-the app's `info.xml` declares; 1.1.0 declares neither of ours. Re-register (also after an app update)
-with the upstream `appinfo/info.xml` of the release plus `<variable>` entries for `RECOGNIZE_BATCH_SIZE` and
-`PYTORCH_CUDA_ALLOC_CONF`, copied into the nextcloud pod:
+the app's `info.xml` declares: neither of ours in 1.1.0, only `RECOGNIZE_BATCH_SIZE` in 1.1.1. Re-register (also
+after an app update) with the upstream `appinfo/info.xml` of the release plus a `<variable>` entry for each one it
+lacks, copied into the nextcloud pod:
 
 ```sh
 php occ app_api:app:unregister recognize_backend   # keeps the model volume
