@@ -22,6 +22,12 @@ spec:
               TZ: ${TIMEZONE}
               # UID 1000 has no passwd entry, so HOME is /; gunicorn puts its control socket under $HOME.
               HOME: /tmp
+              # Rate limits per visitor; safe because of networkpolicy.yaml and the route filter below.
+              TRUST_PROXY_HEADERS: "true"
+              # Envoy passes these through from the client.
+              PROXY_FIX_X_HOST: "0"
+              PROXY_FIX_X_PORT: "0"
+              PROXY_FIX_X_PREFIX: "0"
             probes:
               liveness:
                 enabled: true
@@ -72,6 +78,16 @@ spec:
         parentRefs:
           - name: envoy-external
             namespace: network
+        rules:
+          - backendRefs:
+              - identifier: app
+            filters:
+              # Envoy appends to what the client sent; replace the list with the visitor it resolved (ClientTrafficPolicy).
+              - type: RequestHeaderModifier
+                requestHeaderModifier:
+                  set:
+                    - name: X-Forwarded-For
+                      value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
 
     persistence:
       data:
