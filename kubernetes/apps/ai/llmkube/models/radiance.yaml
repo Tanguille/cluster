@@ -20,10 +20,8 @@ metadata:
 spec:
   modelRef: muse15-30b
   runtime: radiance
-  # Upstream 2.11.0 plus its open PR 1433: without it every muse-1.5 reply with several tool calls leaks channel headers
-  # into the text. Back to docker.io/stilldeadcode/radiance at the first release that has it.
   # Bench gates after a bump: docs/llm-hosting/local-models-2026-12.md.
-  image: ghcr.io/tanguille/radiance:2.11.0-muse15@sha256:2b425e6712649885eb4701f20b0eb7e8a6f96baae8830ef0399278b10f6f4434
+  image: docker.io/stilldeadcode/radiance:2.12.0@sha256:492916619739d14bfa5fb972c5e6a87f0d8e0637e65044f7b3daf2873d4460e8
   # Roll only when vllm:num_requests_running is 0, else after 15 min.
   rolloutPolicy:
     waitForIdle: true

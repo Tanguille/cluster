@@ -52,9 +52,9 @@ Mistral with 4-bit experts finished only BFCL, with 36 of 40: at its speed besid
 
 ## Engine image
 
-`ghcr.io/tanguille/radiance:2.11.0-muse15` is upstream 2.11.0 plus the open pull request [#1433](https://codeberg.org/StillDeadcode/radiance/pulls/1433) (head `b9b6f566a`): Muse 1.5's chat channels and tool-call parser, its own chat template, and KV splitting in its attention kernel. Upstream's host tests pass on it (0 of 227 fail), as do the changed kernels' self-tests on the card. Go back to `docker.io/stilldeadcode/radiance` at the first release that contains #1433.
+`docker.io/stilldeadcode/radiance`, 2.12.0 or later: the first release with [#1433](https://codeberg.org/StillDeadcode/radiance/pulls/1433), Muse 1.5's chat channels and tool-call parser, its own chat template, and KV splitting in its attention kernel. To roll back, use `ghcr.io/tanguille/radiance:2.11.0-muse15` (2.11.0 plus #1433), not stock 2.11.0: that leaks channel headers into Muse replies with several tool calls (16 of 16) and cannot compile the template in the Muse file.
 
-Without the fix every Muse reply with several tool calls carries channel headers (`to=bash<|message|>`) in its text: 16 of 16 test replies on stock 2.11.0, 0 of 96 with it. Stock 2.11.0 also cannot compile the template inside the Muse file.
+2.12.0 always admits the waiting request with the least prefill left after its prefix-cache hit first; 2.11.0 took them in order of arrival.
 
 After an image bump, from `docs/llm-hosting`: `python3 bench/qualitygate.py needle --model qwen-4`, the `tools` and `vision` modes for both models, then `bench/prodshape.py --levels 8` with 0 preemptions. The card holds one model, so a bench means stopping production.
 
