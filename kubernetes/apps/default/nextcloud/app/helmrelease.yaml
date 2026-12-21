@@ -14,28 +14,13 @@ spec:
       ref:
         tag: 9.4.7
       url: oci://ghcr.io/nextcloud/helm/nextcloud
-  # Chart has no automountServiceAccountToken value, and this internet-exposed pod needs no SA token.
   postRenderers:
     - kustomize:
         patches:
           - target:
-              kind: Deployment
-              name: nextcloud
-            patch: |-
-              - op: add
-                path: /spec/template/spec/automountServiceAccountToken
-                value: false
-          - target:
               kind: CronJob
               name: nextcloud-cron
             patch: |-
-              - op: add
-                path: /spec/jobTemplate/spec/template/spec/automountServiceAccountToken
-                value: false
-              # Owned by Helm, so a value set by hand or by an earlier patch is overwritten, not left behind.
-              - op: add
-                path: /spec/jobTemplate/spec/template/spec/serviceAccountName
-                value: default
               # Chart has no TTL value. 24h keeps finished jobs past a multi-hour outage; a failed run keeps KubeJobFailed up to a day.
               - op: add
                 path: /spec/jobTemplate/spec/ttlSecondsAfterFinished
@@ -279,6 +264,14 @@ spec:
             'preview_max_y' => 2048,
             'preview_concurrency_all' => 4,
           );
+
+    # The app and cron pods run as serviceaccount.yaml's account, which mounts no token. rbac.enabled is the chart's
+    # only way to name an account; it also adds a PodSecurityPolicy Role that does nothing on this Kubernetes.
+    rbac:
+      enabled: true
+      serviceaccount:
+        create: false
+        name: nextcloud
 
     deploymentAnnotations:
       reloader.stakater.com/auto: "true"
