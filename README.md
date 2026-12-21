@@ -138,7 +138,7 @@ FlareSolverr · BRRPolice · FileFlows · Qui · Bitmagnet · Maintainerr · Mir
 
 Nextcloud · Homepage (overview) · Karakeep · Change Detection · SearXNG ·
 Ghostfolio · IT-Tools · PicoShare · DumbAssets · Forgejo · Mealie · Wakapi ·
-Continuwuity · Sable · rsume · family-blog · Orbit
+Continuwuity · Sable · rsume · finance-os · family-blog · Orbit
 
 </details>
 

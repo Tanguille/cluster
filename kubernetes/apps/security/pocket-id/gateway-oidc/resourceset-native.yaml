@@ -42,6 +42,24 @@ spec:
     - apiVersion: pocketid.internal/v1alpha1
       kind: PocketIDOIDCClient
       metadata:
+        name: finance-os
+        namespace: default
+      spec:
+        launchUrl: https://finance-os.${SECRET_DOMAIN}
+        callbackUrls:
+          - https://finance-os.${SECRET_DOMAIN}/auth/callback/oidc
+        pkceEnabled: true
+        skipConsent: true
+        allowedUserGroups:
+          - groupName: admins
+        secret:
+          keys:
+            issuerUrl: OIDC_ISSUER
+            clientID: OIDC_CLIENT_ID
+            clientSecret: OIDC_CLIENT_SECRET
+    - apiVersion: pocketid.internal/v1alpha1
+      kind: PocketIDOIDCClient
+      metadata:
         name: karakeep
         namespace: default
       spec:

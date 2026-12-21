@@ -1,0 +1,142 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: finance-os
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+
+  values:
+    defaultPodOptions:
+      # From default/rsume/app/secret.sops.yaml: one PAT reads every private image.
+      imagePullSecrets:
+        - name: rsume-ghcr
+      securityContext:
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+
+    controllers:
+      api:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        pod:
+          labels:
+            egress.home.arpa/postgres: allow
+        initContainers:
+          migrate:
+            image: &image
+              repository: ghcr.io/tanguille/finance-os
+              tag: 99a1fd1@sha256:7449293d5f0df7e200a68526fc8264a0fec53faf14c3d389b10f1280e0eee5cf
+            command: ["node", "apps/api/database/migrate.ts"]
+            envFrom: &envFrom
+              - secretRef:
+                  name: finance-os-secret
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+        containers:
+          app:
+            image: *image
+            command: ["node", "apps/api/dist/server.js"]
+            env:
+              WEB_URL: &webUrl "https://{{ .Release.Name }}.${SECRET_DOMAIN}"
+            envFrom:
+              - secretRef:
+                  name: finance-os-secret
+              - secretRef:
+                  name: finance-os-oidc-credentials
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: 3000
+              readiness: *probe
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 10m
+                memory: 192Mi
+              limits:
+                memory: 512Mi
+      web:
+        containers:
+          app:
+            image: *image
+            workingDir: /app/apps/web
+            command: ["node_modules/.bin/react-router-serve", "server.js"]
+            env:
+              API_URL: http://finance-os-api.default.svc.cluster.local:3000
+              WEB_URL: *webUrl
+            probes:
+              liveness:
+                enabled: true
+              readiness:
+                enabled: true
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 10m
+                memory: 192Mi
+              limits:
+                memory: 512Mi
+      seed:
+        type: cronjob
+        cronjob:
+          timeZone: ${TIMEZONE}
+          schedule: "0 18 * * *"
+          backoffLimit: 1
+          # A kept failed Job holds KubeJobFailed until it is deleted (same as etcd-defrag).
+          ttlSecondsAfterFinished: 3600
+          # Under Forbid a hung run blocks every later tick and CronJobNotScheduled does not see it.
+          activeDeadlineSeconds: 1800
+        pod:
+          labels:
+            egress.home.arpa/postgres: allow
+        containers:
+          app:
+            image: *image
+            command: ["node", "apps/api/database/seed.ts"]
+            envFrom: *envFrom
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+
+    service:
+      api:
+        controller: api
+        ports:
+          http:
+            port: 3000
+      web:
+        controller: web
+        ports:
+          http:
+            port: 3000
+
+    route:
+      app:
+        hostnames:
+          - "{{ .Release.Name }}.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+        rules:
+          - backendRefs:
+              - identifier: web
