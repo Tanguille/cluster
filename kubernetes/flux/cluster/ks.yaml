@@ -114,15 +114,3 @@ spec:
         group: kustomize.toolkit.fluxcd.io
         kind: Kustomization
         namespace: flux-system
-    # Its HelmRelease waits 30m for a Ceph roll; the health check must outlast it (rook-ceph/ks.yaml).
-    - patch: |-
-        apiVersion: kustomize.toolkit.fluxcd.io/v1
-        kind: Kustomization
-        metadata:
-          name: not-used
-        spec:
-          timeout: 40m
-      target:
-        group: kustomize.toolkit.fluxcd.io
-        kind: Kustomization
-        name: rook-ceph-cluster
