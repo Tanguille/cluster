@@ -4,11 +4,10 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: &app paseo
-  namespace: &namespace ai
+  namespace: ai
 spec:
   interval: 30m
   path: ./kubernetes/apps/ai/paseo/app
-  targetNamespace: *namespace
   prune: true
   components:
     - ../../../../components/kopiur

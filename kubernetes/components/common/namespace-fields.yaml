@@ -1,8 +1,13 @@
 ---
-# The namespace transformer also names each Kustomization's source: the ExternalArtifact of its
-# namespace directory (kubernetes/flux/cluster/artifactgenerator.yaml).
+# The namespace transformer also names each Kustomization's source, the ExternalArtifact of its
+# namespace directory (kubernetes/flux/cluster/artifactgenerator.yaml), and its targetNamespace. Both
+# overwrite a value set in ks.yaml.
 namespace:
   - group: kustomize.toolkit.fluxcd.io
     kind: Kustomization
     path: spec/sourceRef/name
+    create: true
+  - group: kustomize.toolkit.fluxcd.io
+    kind: Kustomization
+    path: spec/targetNamespace
     create: true
