@@ -184,9 +184,7 @@
     // release, and leave it off groups whose members move independently.
     {
       matchPackageNames: ["docker.io/stilldeadcode/radiance"],
-      groupName: "radiance",
-      // 2.10.0 empties greedy replies (radiance #1339); 2.10.1 refuses qwen-4's IQR experts on gfx1201 (#1343)
-      allowedVersions: "!/^2\\.10\\.[01]$/"
+      groupName: "radiance"
     },
     {
       description: "flate Group: mise, the workflow action and .kritika.yaml must render with one version",
