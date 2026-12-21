@@ -92,6 +92,36 @@ apply_profile() {
     fi
 }
 
+# apply_fan_curve: ACOUSTIC_TARGET_RPM up to FAN_RAMP_START_C, then linear to ACOUSTIC_LIMIT_RPM at
+# FAN_RAMP_END_C, on the hotter of junction and memory (the firmware loop only sees junction).
+# Speeds up at once and slows down 100 rpm per tick, so it does not hunt audibly.
+# An unreadable sensor counts as FAN_RAMP_END_C.
+apply_fan_curve() {
+    fan_node="$card/gpu_od/fan_ctrl/acoustic_target_rpm_threshold"
+    hot=0
+    for sensor in temp2_input temp3_input; do
+        t=$(cat "$hw/$sensor" 2>/dev/null) || t=
+        [ -n "$t" ] || t=$((FAN_RAMP_END_C * 1000))
+        t=$((t / 1000))
+        [ "$t" -le "$hot" ] || hot=$t
+    done
+    if [ "$hot" -le "$FAN_RAMP_START_C" ]; then
+        rpm=$ACOUSTIC_TARGET_RPM
+    elif [ "$hot" -ge "$FAN_RAMP_END_C" ]; then
+        rpm=$ACOUSTIC_LIMIT_RPM
+    else
+        rpm=$((ACOUSTIC_TARGET_RPM + (ACOUSTIC_LIMIT_RPM - ACOUSTIC_TARGET_RPM) * (hot - FAN_RAMP_START_C) / (FAN_RAMP_END_C - FAN_RAMP_START_C)))
+        rpm=$((rpm / 100 * 100))
+    fi
+    # Read back instead of remembered, so a GPU reset that drops the setting is corrected.
+    cur=$(tr -d '\000' <"$fan_node" 2>/dev/null | awk 'NR==2{print $1; exit}') || cur=
+    [ "$rpm" != "$cur" ] || return 0
+    if [ -n "$cur" ] && [ "$rpm" -lt "$((cur - 100))" ]; then
+        rpm=$((cur - 100))
+    fi
+    apply_fan_setting "$fan_node" "$rpm"
+}
+
 # Instant query, prints the single value or nothing. PromQL here must not contain + & or %.
 q() {
     { wget -qO- -T 10 --post-data "query=$1" "$VM" 2>/dev/null || true; } |
@@ -121,8 +151,8 @@ until find_card; do
 done
 echo manual >"$card/power_dpm_force_performance_level"
 apply_fan_setting "$card/gpu_od/fan_ctrl/fan_target_temperature" "$FAN_TARGET_TEMP_C"
-apply_fan_setting "$card/gpu_od/fan_ctrl/acoustic_target_rpm_threshold" "$ACOUSTIC_TARGET_RPM"
 apply_fan_setting "$card/gpu_od/fan_ctrl/acoustic_limit_rpm_threshold" "$ACOUSTIC_LIMIT_RPM"
+apply_fan_curve || log "fan curve failed"
 
 set_offset "$VOLTAGE_OFFSET_MV"
 apply_profile efficiency startup
@@ -135,6 +165,9 @@ ups_block=1
 # clear), 15 min dwell. UPS danger (85% over 5 min, OB/LB/OVER) or missing data forces
 # efficiency at once; it lifts after 10 min below 75%, then the dwell applies.
 while sleep 30; do
+    # Before the queries and the bench hold: neither may delay cooling. A failed write is retried next tick.
+    apply_fan_curve || log "fan curve failed"
+
     load5=$(q 'max(max_over_time(network_ups_tools_ups_load[5m]))')
     load10=$(q 'max(max_over_time(network_ups_tools_ups_load[10m]))')
     ups_age=$(q 'time() - max(timestamp(network_ups_tools_ups_load))')
