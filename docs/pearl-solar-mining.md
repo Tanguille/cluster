@@ -11,7 +11,8 @@ tensor-core kernels: 13 vs 46 TMAC/s on the 2070.
 ## Gate
 
 One query returning 0 or 1, evaluated every 30 s, keyed on the running replica count so start and
-keep levels differ. A missing series gives 0, and a scaler error falls back to 0 replicas.
+keep levels differ. A pod waiting for GPU slots counts as not running. A missing series gives 0, and a
+scaler error falls back to 0 replicas.
 
 | factor | start | keep |
 | --- | --- | --- |
@@ -38,7 +39,8 @@ missing room sensor counts as warm. The threshold follows the tech cave heater s
 
 The 2070 has 5 `nvidia.com/gpu` slots. The model servers take one each and the miner takes two, so the card
 is full while mining. Any pod with a priority above -1000 that asks for one or two slots makes the scheduler
-evict the miner; the model servers (10000) stay. The miner waits as Pending until the slots are free again.
+evict the miner; the model servers (10000) stay. The miner waits as Pending until the slots are free again, or
+goes back to 0 replicas if the start levels no longer hold.
 Slots count pods, not VRAM: a pod that needs more than the miner's 1.6 GiB still has to fit beside the models.
 Nextcloud's recognize takes one slot while it tags photos, so it evicts the miner too.
 
