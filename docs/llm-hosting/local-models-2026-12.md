@@ -179,7 +179,7 @@ Radiance 2.9.0, the 1215 container, one run each with live traffic on top. Bette
 | prodshape tok/s (TTFT p50) | 343 (1.25 s) | 366 (1.01 s) | 319 (1.25 s) |
 | QualityBench quick | 46/81/17/30/36/13 | 48/80/17/28/36/12 | 45/80/17/30/36/11 |
 
-Radiance 2.11.0, 2026-12-20, same method:
+Radiance 2.11.0, 2026-12-20, same method. Depth 7 ran in two parts, since the laptop lost its network: prodshape, the replay and LiveCodeBench are from about two hours later.
 
 | | depth 7 (container) | depth 3 |
 | --- | --- | --- |
@@ -188,13 +188,13 @@ Radiance 2.11.0, 2026-12-20, same method:
 | agent replay | 74 s | 76 s |
 | QualityBench quick, with GSM8K | 126/48/79/17/28/36/13 | 129/44/82/17/29/35/12 |
 
-- Depth 7 stays (owner, 2026-12-20): on 2.11.0 depth 3 gains only on short prompts and loses on long agent sessions. 2.11.0 itself raised prodshape at depth 7 from 343 to 381. Needles 3/3 on every arm. The 1215 card recommends 3 for 2x R9700.
+- Depth 7 stays (owner, 2026-12-20): on 2.11.0 depth 3 shows no gain on long agent sessions, and its gain on short prompts at 16 sessions is within the noise (below). 2.11.0 itself raised prodshape at depth 7 from 343 to 381. Needles 3/3 on every arm except depth 7 on 2.9.0, where they were not run. The 1215 card recommends 3 for 2x R9700.
 - Load-aware depth (`draft-depth-load: on` with `draft-depth: adaptive`, `draft-window: fixed` and `draft-coupling: on`; needs `spechub` in `server.kernels`) wins on BetterBench's short prompts and loses on prodshape's long ones.
 - `RADIANCE_HC_WRITE_READ=0` on top of depth 3: no gain at 8 or 16 sessions (594 / 755, prodshape 358).
 
 ### qwen-4 builds (2026-12-11 to 2026-12-18)
 
-Method: one R9700 at 210 W, live traffic on top, one run each. Each build served as `qwen-4` for its arm (llmkube's entry renamed `q4-base` so the config could set `qwen-4`'s `model`), at depth 3 unless noted, with the KV floor moved by the file size so every arm claims the same VRAM. Needles 3/3 before each bench. QualityBench quick: GSM8K / IFEval / MMLU-Pro / HumanEval+ / MBPP+ / BFCL / LiveCodeBench of 132/55/100/17/38/40/18; LiveCodeBench alone swings ±3 between identical runs. The base repeat sets the noise: 8 / 16 sessions and prodshape within 2%, 1-4 sessions up to 40% with daytime traffic, quick quality ±2 a task.
+Method: one R9700 at 210 W, live traffic on top, one run each. Each build served as `qwen-4` for its arm (llmkube's entry renamed `q4-base` so the config could set `qwen-4`'s `model`), at depth 3 unless noted, with the KV floor moved by the file size so every arm claims the same VRAM. Needles 3/3 before each bench. QualityBench quick: GSM8K / IFEval / MMLU-Pro / HumanEval+ / MBPP+ / BFCL / LiveCodeBench of 132/55/100/17/38/40/18; Noise, from two pairs of identical runs (depth 3, and depth 7 on 2.9.0, whose repeat gave 201 / 562 / 632 and prodshape 335): 8 sessions within 1%, 16 sessions up to 10%, prodshape up to 2.4%, 1-4 sessions up to 40% with daytime traffic, quick quality up to 3 a task.
 
 | build (radiance 2.9.0) | BetterBench 1 / 8 / 16 | prodshape 8 (TTFT p50) | QualityBench quick |
 | --- | --- | --- | --- |
@@ -211,7 +211,7 @@ Method: one R9700 at 210 W, live traffic on top, one run each. Each build served
 | StillDeadcode IQ5R-S 1215 (43.0 GiB, 512K context: at 1M one session leaves the experts 0.8 GiB short) | 201 / 591 / 723 | 363 (0.98 s) | 127/45/79/17/30/36/11 |
 
 - Swift on 2026-12-15 (depth 7, against the pre-1215 IQ4R): 618 / 748 at 8 / 16 against 600 / 758, prodshape 343 against 346, LiveCodeBench 12 against 11 of 18, and about a third of the tokens (IFEval 1,575 against 6,635 a reply, MMLU-Pro 829 against 2,205).
-- Swift and Unbound beat the base on prodshape (+7%, +10%) and lose on LiveCodeBench; Unbound also on MMLU-Pro. Heretic-v2 keeps the quality but loses 43% at 8 sessions on BetterBench (prodshape +3%). davetha's uncensored build carries the pre-1215 drafter and loses 34% on prodshape. Fable-5-Coding (a coding fine-tune with an MTP head) is the fastest on BetterBench but does not code better here. The IQ3R-L to IQ5R-S sizes score within noise of IQ4R; the larger ones only cost cache room. Finalists get the full QualityBench before any switch.
+- Swift and Unbound beat the base on prodshape (+7%, +10%) and lose on LiveCodeBench; Unbound also on MMLU-Pro. Heretic-v2 keeps the quality but loses 43% at 8 sessions on BetterBench (prodshape +3%). davetha's uncensored build carries the pre-1215 drafter and loses 34% on prodshape. Fable-5-Coding (a coding fine-tune with an MTP head) is the fastest on BetterBench but does not code better here; its pod hit a GPU memory fault during HumanEval+ and the failed requests were retried. The IQ3R-L to IQ5R-S sizes score within noise of IQ4R; the larger ones only cost cache room. No switch, and the full QualityBench on the finalists was skipped (owner, 2026-12-20).
 
 KTQ (keptn's `ktq-v1` trellis format through the radiance-ktq plugins, Apache-2.0, on the stock image) on 2026-12-11, radiance 2.9.0 + r0.6.6, m401 against the IQ4R of that day (depth 7):
 
