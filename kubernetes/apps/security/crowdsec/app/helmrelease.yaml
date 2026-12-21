@@ -175,13 +175,13 @@ spec:
         reloader.stakater.com/auto: "true"
       podLabels:
         egress.home.arpa/postgres: allow
-      # 7d avg 2m cpu, 56Mi; 30d peak 189Mi vs 512Mi limit
+      # Peaks at ~325Mi serving the ~170k decisions to the hourly importer; a cscli dump on top OOMs 512Mi
       resources:
         requests:
           cpu: 10m
           memory: 32Mi
         limits:
-          memory: 512Mi
+          memory: 1Gi
       strategy: &rolling-update
         type: RollingUpdate
       env:
