@@ -176,7 +176,8 @@ the same order, d3 picks the same effort with probabilities within 0.011.
 
 Each process also holds ~110 MiB of CUDA context and ~1 GiB of host RSS (0.3-0.4 GiB anonymous,
 the rest mmapped model pages). llama.cpp allocates its buffers at load, so VRAM is flat under load.
-`NvidiaVramLow` fires when total minus used stays below 512 MiB for 10 minutes. Pearl uses the driver's reported
+`NvidiaVramLow` fires when total minus used stays below 512 MiB for 10 minutes, except while
+[recognize](#recognize-on-demand) runs. Pearl uses the driver's reported
 free memory, which excludes reserved VRAM.
 
 Turing is built only as PTX, so the driver JIT-compiles the kernels: with an empty cache the
@@ -218,14 +219,17 @@ task). Measured at batch 1 on 2026-12-21, 100 tasks of 256 files in both load or
 the CPU. Free VRAM was 383 MiB with faces loaded first and fell to 49 MiB with image tags first.
 
 A photo with many faces can need 662 MiB at once. If that is not free, the log says `Processor failed on file <id>`
-and the photo gets no faces, without a retry (3 photos in those 50 face tasks).
+and the photo gets no faces, without a retry (3 photos in those 50 face tasks). `NvidiaVramLow` is muted while the
+ExApp's pod is ready, because the card is full by design then.
 
 If tagging is slow, look for `switching to CPU permanently` in the ExApp's log: it ran out of VRAM at batch
 size 1. Disabling the ExApp (`php occ app_api:app:disable recognize_backend`) resets it; cron starts it again.
 
-Measured on 2026-12-02: image tags (convnextv2-large, batch 19) plus faces (buffalo_l, batch 16) held
-4.6 GiB and peaked at 5.8 GiB (35 MiB free), 55-90 s per 256-file task. The batch size is a share of
-the VRAM free at model load; image batch 7 and faces 14 took the same task time. Video tagging is off
+Bigger batches were not faster. Measured on 2026-12-02 with the default sizing and `decision` off: image tags
+(convnextv2-large, batch 19) plus faces (buffalo_l, batch 16) held 4.6 GiB and peaked at 5.8 GiB, 55-90 s per
+256-file task; batches 7 and 14 took the same time.
+
+Video tagging is off
 (`recognize movinet.enabled=false`, task type `recognize:video:classification` disabled): videomae
 hangs on HEVC files in PyAV's threaded decoder and blocks the whole ExApp. Audio tagging is off too
 (`recognize musicnn.enabled=false`, task type `recognize:audio:classification` disabled): unused. Per-file errors on tiny or
