@@ -5,7 +5,7 @@ kind: CiliumNetworkPolicy
 metadata:
   name: postgres-workbench-backend-egress
 spec:
-  # Only the stdio workload: it holds a read-all role. An egress section turns on Cilium's
+  # Only the stdio workload: it holds a monitoring role. An egress section turns on Cilium's
   # egress default-deny for the selected pod, so it reaches pgbouncer-session and DNS only.
   endpointSelector:
     matchLabels:
