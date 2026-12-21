@@ -12,6 +12,9 @@ spec:
         tag: 1.21.5
       url: oci://ghcr.io/rook/rook-ceph-cluster
   interval: 1h
+  # Helm waits for every Ceph daemon to restart. The default 5m ran out mid-roll on 2026-12-19 and 12-21, and the
+  # remediation then rolled Ceph itself back to the old version.
+  timeout: 30m
   values:
     monitoring:
       enabled: true

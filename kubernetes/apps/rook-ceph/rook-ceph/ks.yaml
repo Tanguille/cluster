@@ -54,3 +54,5 @@ spec:
   path: ./kubernetes/apps/rook-ceph/rook-ceph/cluster
   prune: true
   targetNamespace: *namespace
+  # Matches the HelmRelease timeout, so the health checks outlast a Ceph roll.
+  timeout: 30m
