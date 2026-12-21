@@ -212,17 +212,20 @@ models, so Nextcloud's cron job (`scripts/cron.sh`, every 5 min) enables it whil
 once `scripts/recognize-work.php` counts nothing left. It runs beside `decision`, which keeps its output tensor
 in host RAM to make room. Nothing scales `decision`.
 
-Measured side by side on 2026-12-20, 25 tasks in 30 minutes: 3113 MiB free before the ExApp loaded, 793 MiB free
-at its peak, flat from minute 3 on, no out-of-memory retries. Faces ran at batch 7 and image tags at batch 2, both
-about 63 s per 256-file task. `decision` kept p50 0.12 s, and restarted in 11 s while recognize held its memory.
+It runs with `RECOGNIZE_BATCH_SIZE=1`. The default sizes batches from the VRAM free at model load, so it depends on which
+model loads first: on 2026-12-20 that ran out after 12 minutes and tagged images on the CPU all night (227 s per
+task). Measured at batch 1 on 2026-12-21, 100 tasks of 256 files in both load orders: about 60 s per task, never on
+the CPU. Free VRAM was 383 MiB with faces loaded first and fell to 49 MiB with image tags first.
+
+A photo with many faces can need 662 MiB at once. If that is not free, the log says `Processor failed on file <id>`
+and the photo gets no faces, without a retry (3 photos in those 50 face tasks).
 
 If tagging is slow, look for `switching to CPU permanently` in the ExApp's log: it ran out of VRAM at batch
 size 1. Disabling the ExApp (`php occ app_api:app:disable recognize_backend`) resets it; cron starts it again.
 
 Measured on 2026-12-02: image tags (convnextv2-large, batch 19) plus faces (buffalo_l, batch 16) held
 4.6 GiB and peaked at 5.8 GiB (35 MiB free), 55-90 s per 256-file task. The batch size is a share of
-the VRAM free at model load, so the ExApp now runs with `RECOGNIZE_VRAM_BUDGET=0.25` (default 0.5):
-image batch 7, faces 14, same task time. Video tagging is off
+the VRAM free at model load; image batch 7 and faces 14 took the same task time. Video tagging is off
 (`recognize movinet.enabled=false`, task type `recognize:video:classification` disabled): videomae
 hangs on HEVC files in PyAV's threaded decoder and blocks the whole ExApp. Audio tagging is off too
 (`recognize musicnn.enabled=false`, task type `recognize:audio:classification` disabled): unused. Per-file errors on tiny or
@@ -230,14 +233,13 @@ over-178-MP images are upstream and skip only that file.
 
 Deploy options live in Nextcloud's database, not in Git, and AppAPI only passes `--env` for variables
 the app's `info.xml` declares; 1.1.0 declares neither of ours. Re-register (also after an app update)
-with the upstream
-`appinfo/info.xml` of the release plus `<variable>` entries for `RECOGNIZE_VRAM_BUDGET` and
+with the upstream `appinfo/info.xml` of the release plus `<variable>` entries for `RECOGNIZE_BATCH_SIZE` and
 `PYTORCH_CUDA_ALLOC_CONF`, copied into the nextcloud pod:
 
 ```sh
 php occ app_api:app:unregister recognize_backend   # keeps the model volume
 php occ app_api:app:register recognize_backend k8s_harp --wait-finish --info-xml /tmp/rb-info.xml \
-  --env RECOGNIZE_VRAM_BUDGET=0.25 --env PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+  --env RECOGNIZE_BATCH_SIZE=1 --env PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 ```
 
 ## Undervolt (`kube-system/nvidia-undervolt`)

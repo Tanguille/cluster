@@ -30,7 +30,10 @@ spec:
         - alert: NvidiaVramLow
           # Time-sliced pods share VRAM. This board-wide alert uses total minus used.
           # Pearl's gate uses the driver's reported free memory, which excludes reserved VRAM.
-          expr: max by (instance) (nvidia_smi_memory_total_bytes - nvidia_smi_memory_used_bytes) / 1048576 < 512
+          # recognize_backend fills the card by design while it runs.
+          expr: |-
+            max by (instance) (nvidia_smi_memory_total_bytes - nvidia_smi_memory_used_bytes) / 1048576 < 512
+            unless on () (sum(kube_deployment_spec_replicas{namespace="nextcloud-exapps", deployment="nc-app-recognize-backend"}) > 0)
           for: 10m
           labels:
             severity: warning
