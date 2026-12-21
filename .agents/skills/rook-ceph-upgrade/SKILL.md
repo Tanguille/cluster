@@ -44,7 +44,7 @@ For a **Rook-only upgrade**, keep the Ceph image unchanged while the Rook and CS
 2. Change the desired Ceph image through the declared CephCluster/Helm configuration. The Rook operator rolls daemons one at a time, checking conditions such as monitor quorum and clean PGs before continuing. Do not force-restart Ceph daemons or run node drains/reboots concurrently.
    First check every node's kernel against the floor noted at `csi.readAffinity` in `cluster/helmrelease.yaml` (libceph `d6c7a5fcd088`, Linux 7.3.4+). On older kernels Ceph v21 rejects the replica-read flag on CephFS writes and files read back as zeros, and no CI check catches it.
 3. Keep the toolbox image aligned with the Ceph version as required by the Ceph upgrade guide. The toolbox is not necessarily upgraded by the operator; check how this cluster declares it and update it through Git-managed configuration.
-4. Watch reconciliation until all Ceph daemons report the target version. Verify cluster health, quorum, PG state, OSD availability, CSI controllers and node plugins, and representative block and object-storage I/O before closing the change.
+4. Watch reconciliation until all Ceph daemons report the target version and the `rook-ceph-cluster` HelmRelease is Ready: if its `timeout` runs out first, Flux rolls Ceph back. Verify cluster health, quorum, PG state, OSD availability, CSI controllers and node plugins, and representative block and object-storage I/O before closing the change.
 
 ## Stop and recovery conditions
 
