@@ -5,9 +5,9 @@
 - Validate Kubernetes or mixed changes with `bash .agents/skills/pr-review/scripts/validate-pr.sh` before declaring work complete.
 - Read [learned workspace facts](../.agents/learned-workspace.md) only when its trigger keywords match the task.
 - Use `${SECRET_DOMAIN}` for URLs; never hardcode domains.
+- Pods read API keys and passwords from `cluster-secrets` through `secretKeyRef`: `${...}` would write the value into the pod spec. Settings that aren't secret, such as `${SECRET_DOMAIN}`, stay substituted.
 - Use YAML anchors only within one `---` document; Kustomize does not resolve anchors across documents.
 - Store secrets with SOPS; never commit plaintext secrets or `age.key`.
-- Pods read API keys and passwords from `cluster-secrets` through `secretKeyRef`: `${...}` would write the value into the pod spec. Settings that aren't secret, such as `${SECRET_DOMAIN}`, stay substituted.
 - Child `ks.yaml` files omit `sourceRef`, and plain GrafanaDashboards omit `instanceSelector`/`allowCrossNamespaceImport`: the cluster-apps defaults patch (`kubernetes/flux/cluster/ks.yaml`) injects them, and `kubernetes/components/common` names each namespace's ExternalArtifact as the source (flux-system stays on the GitRepository), so those files fail their `$schema` standalone by design.
 - An app Kustomization's `lastAppliedRevision` is `latest@sha256:...`; compare Git SHAs with `lastAppliedOriginRevision`.
 - Use lowercase-dash Kubernetes names. Applications live under `kubernetes/apps/<namespace>/<app>/`; follow peer layouts and include `ks.yaml`. Each namespace directory is one ExternalArtifact: app files reference only their namespace directory and `kubernetes/components/`.
