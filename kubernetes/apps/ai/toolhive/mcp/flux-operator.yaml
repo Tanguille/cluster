@@ -94,7 +94,8 @@ subjects:
     name: flux-operator-mcp
     namespace: ai
 ---
-# Flux applies these objects as cluster-admin, so changing their spec would amount to cluster-admin.
+# Flux applies its objects as cluster-admin, so changing their spec would amount to cluster-admin.
+# Every API group, so a group added to the ClusterRole above is limited too.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -102,13 +103,7 @@ metadata:
 spec:
   matchConstraints:
     resourceRules:
-      - apiGroups:
-          - fluxcd.controlplane.io
-          - helm.toolkit.fluxcd.io
-          - image.toolkit.fluxcd.io
-          - kustomize.toolkit.fluxcd.io
-          - notification.toolkit.fluxcd.io
-          - source.toolkit.fluxcd.io
+      - apiGroups: ["*"]
         apiVersions: ["*"]
         operations: [UPDATE]
         resources: ["*/*"]
