@@ -11,7 +11,7 @@ tensor-core kernels: 13 vs 46 TMAC/s on the 2070.
 ## Gate
 
 One query returning 0 or 1, evaluated every 30 s, keyed on the running replica count so start and
-keep levels differ. A pod waiting for GPU slots counts as not running. A missing series gives 0, and a
+keep levels differ. A pod that cannot be scheduled counts as not running. A missing series gives 0, and a
 scaler error falls back to 0 replicas.
 
 | factor | start | keep |

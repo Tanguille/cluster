@@ -20,7 +20,7 @@ spec:
     - type: prometheus
       metadata:
         serverAddress: http://vmsingle-victoria-metrics.observability.svc.cluster.local:8428
-        # MetricsQL: WITH names the running replica count (0 or 1); a pod waiting for GPU slots counts as 0, so the start
+        # MetricsQL: WITH names the running replica count (0 or 1); a pod that cannot be scheduled counts as 0, so the start
         # levels apply. Not replicas_ready: it can lag the VRAM the miner takes and stop a start.
         # Design, thresholds and replay: docs/pearl-solar-mining.md. Result is 0 or 1; a missing series gives 0.
         # S = 15m net export plus the running miner (168 W) and running xmrig (50 W each) added back: start at 200 W, keep at 100 W.
