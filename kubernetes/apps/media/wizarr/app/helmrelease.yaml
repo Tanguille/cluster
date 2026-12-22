@@ -88,6 +88,9 @@ spec:
                   set:
                     - name: X-Forwarded-For
                       value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+                    # Envoy keeps a client's own value; this listener is HTTPS only.
+                    - name: X-Forwarded-Proto
+                      value: https
 
     persistence:
       data:
