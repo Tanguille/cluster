@@ -8,8 +8,8 @@ spec:
   groups:
     - name: crowdsec.rules
       rules:
-        # The envoy parser reads Envoy Gateway's implicit default JSON access-log schema.
-        # A release that renames a field parses nothing while every liveness probe stays green.
+        # The envoy parser needs the field names set in network/envoy-gateway/app/envoy.yaml (accessLog).
+        # After a rename there it parses nothing while every liveness probe stays green.
         - alert: CrowdsecEnvoyParserYieldZero
           expr: |-
             sum(rate(cs_kubernetessource_hits_total{job="crowdsec-agent-service",acquis_type="envoy"}[15m])) > 0.05
