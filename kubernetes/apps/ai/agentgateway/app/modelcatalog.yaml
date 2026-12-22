@@ -1,6 +1,7 @@
 ---
-# Electricity only: 250 W x EUR 0.30/kWh / (prefill, decode t/s at 4 concurrent), per 1M tokens: muse-1.5 2,100 and 179
-# (docs/llm-hosting/local-models-2026-12.md#scores). qwen-4 keeps the card's former rates.
+# Electricity only: 250 W x EUR 0.30/kWh / (prefill, decode t/s at 4 concurrent), per 1M tokens: qwen-4 7,609 and 320,
+# muse-1.5 2,100 and 179 (docs/llm-hosting/local-models-2026-12.md#scores). cacheRead is 0 because a cached prompt is not
+# prefilled; without the field it costs the full input rate.
 # The rates are EUR: agentgateway names the metric _usd_ whatever the catalog's currency, and the dashboard's spend panels
 # display EUR. The vllm provider (models listener) prices the resolved model, custom (http listener) the name the client sent,
 # so only custom lists the -auto names; omniroute's free tier is left unpriced.
@@ -15,16 +16,16 @@ data:
       "providers": {
         "vllm": {
           "models": {
-            "muse-1.5": { "rates": { "input": "0.01", "output": "0.12" } },
-            "qwen-4": { "rates": { "input": "0.02", "output": "0.28" } }
+            "muse-1.5": { "rates": { "input": "0.01", "cacheRead": "0", "output": "0.12" } },
+            "qwen-4": { "rates": { "input": "0.003", "cacheRead": "0", "output": "0.065" } }
           }
         },
         "custom": {
           "models": {
-            "muse-1.5": { "rates": { "input": "0.01", "output": "0.12" } },
-            "muse-1.5-auto": { "rates": { "input": "0.01", "output": "0.12" } },
-            "qwen-4": { "rates": { "input": "0.02", "output": "0.28" } },
-            "qwen-4-auto": { "rates": { "input": "0.02", "output": "0.28" } }
+            "muse-1.5": { "rates": { "input": "0.01", "cacheRead": "0", "output": "0.12" } },
+            "muse-1.5-auto": { "rates": { "input": "0.01", "cacheRead": "0", "output": "0.12" } },
+            "qwen-4": { "rates": { "input": "0.003", "cacheRead": "0", "output": "0.065" } },
+            "qwen-4-auto": { "rates": { "input": "0.003", "cacheRead": "0", "output": "0.065" } }
           }
         }
       }
