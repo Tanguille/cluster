@@ -230,6 +230,7 @@ spec:
             'maintenance_window_start' => 2,
             'loglevel' => 1,
             'logdateformat' => 'F d, Y H:i:s',
+            // The setup checks and user_oidc reach our own hosts on LAN addresses.
             'allow_local_remote_servers' => true,
             // With local servers allowed, previews let any user fetch in-cluster URLs through the server.
             'reference_opengraph' => false,
