@@ -39,11 +39,7 @@ spec:
               PROWLARR__SERVER__PORT: &port 80
               # Every name callers use; loopback and the pod hostname are always allowed.
               PROWLARR__SERVER__ALLOWEDHOSTS: prowlarr,prowlarr.media,prowlarr.media.svc,prowlarr.media.svc.cluster.local,prowlarr.${SECRET_DOMAIN}
-              PROWLARR__AUTH__APIKEY:
-                valueFrom:
-                  secretKeyRef:
-                    name: cluster-secrets
-                    key: PROWLARR_API_KEY
+              PROWLARR__AUTH__APIKEY: ${PROWLARR_API_KEY}
               TZ: ${TIMEZONE}
             envFrom:
               - secretRef:

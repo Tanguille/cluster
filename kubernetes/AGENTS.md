@@ -5,7 +5,6 @@
 - Validate Kubernetes or mixed changes with `bash .agents/skills/pr-review/scripts/validate-pr.sh` before declaring work complete.
 - Read [learned workspace facts](../.agents/learned-workspace.md) only when its trigger keywords match the task.
 - Use `${SECRET_DOMAIN}` for URLs; never hardcode domains.
-- Pods read API keys and passwords from `cluster-secrets` through `secretKeyRef`: `${...}` would write the value into the pod spec. Settings that aren't secret, such as `${SECRET_DOMAIN}`, stay substituted.
 - Use YAML anchors only within one `---` document; Kustomize does not resolve anchors across documents.
 - Store secrets with SOPS; never commit plaintext secrets or `age.key`.
 - Child `ks.yaml` files omit `sourceRef`, and plain GrafanaDashboards omit `instanceSelector`/`allowCrossNamespaceImport`: the cluster-apps defaults patch (`kubernetes/flux/cluster/ks.yaml`) injects them, and `kubernetes/components/common` names each namespace's ExternalArtifact as the source (flux-system stays on the GitRepository), so those files fail their `$schema` standalone by design.

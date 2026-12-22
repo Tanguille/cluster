@@ -43,12 +43,8 @@ spec:
               value: /tmp
             # embeddingProvider: openai below just means "OpenAI-compatible API";
             # the LLM gateway (agentgateway) is the actual backend, so its key goes in the OpenAI-named var.
-            # A new key needs a manual rollout restart.
             - name: OPENAI_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: cluster-secrets
-                  key: LLM_API_KEY
+              value: ${LLM_API_KEY}
           resources:
             requests:
               cpu: 200m
