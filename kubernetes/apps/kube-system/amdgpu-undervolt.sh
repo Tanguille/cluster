@@ -144,6 +144,10 @@ if [ "$FAN_RAMP_END_C" -le "$FAN_RAMP_START_C" ]; then
     log "invalid FAN_RAMP_END_C '$FAN_RAMP_END_C': want more than FAN_RAMP_START_C ($FAN_RAMP_START_C)"
     exit 1
 fi
+if [ "$ACOUSTIC_LIMIT_RPM" -lt "$ACOUSTIC_TARGET_RPM" ]; then
+    log "invalid ACOUSTIC_LIMIT_RPM '$ACOUSTIC_LIMIT_RPM': want at least ACOUSTIC_TARGET_RPM ($ACOUSTIC_TARGET_RPM)"
+    exit 1
+fi
 if ! echo "$VOLTAGE_OFFSET_MV" | grep -Eq '^-?[0-9]+$'; then
     log "invalid VOLTAGE_OFFSET_MV '$VOLTAGE_OFFSET_MV': want a whole number, e.g. -100"
     exit 1
@@ -156,8 +160,6 @@ done
 echo manual >"$card/power_dpm_force_performance_level"
 apply_fan_setting "$card/gpu_od/fan_ctrl/fan_target_temperature" "$FAN_TARGET_TEMP_C"
 apply_fan_setting "$card/gpu_od/fan_ctrl/acoustic_limit_rpm_threshold" "$ACOUSTIC_LIMIT_RPM"
-apply_fan_curve || true
-
 set_offset "$VOLTAGE_OFFSET_MV"
 apply_profile efficiency startup
 profile=efficiency
@@ -165,14 +167,17 @@ changed=$(date +%s)
 solar=0
 ups_block=1
 
+# Its own loop, so slow queries or a bench hold never delay cooling. "|| true" turns set -e off inside:
+# a write rejected during a GPU reset is logged by apply_fan_setting and retried next tick.
+while :; do
+    apply_fan_curve || true
+    sleep 30
+done &
+
 # Balanced while 200W solar surplus is exported (5 min to set, 5 min of 100W import to
 # clear), 15 min dwell. UPS danger (85% over 5 min, OB/LB/OVER) or missing data forces
 # efficiency at once; it lifts after 10 min below 75%, then the dwell applies.
 while sleep 30; do
-    # Before the queries and the bench hold: neither may delay cooling. "|| true" turns set -e off inside,
-    # so a write rejected during a GPU reset is logged by apply_fan_setting and retried next tick.
-    apply_fan_curve || true
-
     load5=$(q 'max(max_over_time(network_ups_tools_ups_load[5m]))')
     load10=$(q 'max(max_over_time(network_ups_tools_ups_load[10m]))')
     ups_age=$(q 'time() - max(timestamp(network_ups_tools_ups_load))')
