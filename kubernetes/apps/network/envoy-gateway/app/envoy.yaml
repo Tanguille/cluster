@@ -242,6 +242,14 @@ spec:
     xForwardedFor:
       trustedCIDRs:
         - ${POD_CIDR}
+  headers:
+    lateResponseHeaders:
+      addIfAbsent:
+        # Envoy's login redirects carry no Cache-Control, so a browser can replay one after the login and
+        # land on "OAuth flow failed". The value is empty, so not added, on every other response.
+        # Drop once Envoy sets it: https://github.com/envoyproxy/envoy/issues/50358
+        - name: Cache-Control
+          value: "%CEL(response.code_details.startsWith('oauth.') ? 'no-store' : '')%"
   http2:
     initialStreamWindowSize: 1Mi
     onInvalidMessage: TerminateStream
