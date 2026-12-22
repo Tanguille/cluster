@@ -4,7 +4,7 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: agentgateway-controller
-  namespace: &namespace ai
+  namespace: ai
 spec:
   dependsOn:
     # The CRDs stay in network: moving their release would need a manual Helm ownership handover.
@@ -13,7 +13,6 @@ spec:
   interval: 1h
   path: ./kubernetes/apps/ai/agentgateway/controller
   prune: true
-  targetNamespace: *namespace
   wait: true
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
@@ -29,7 +28,7 @@ spec:
     - name: agentgateway-controller
     # The ModelRouter CRD and its webhook (models.yaml).
     - name: llmkube
-  # Gate dependents (memini) on the Gateway only.
+  # Ready means the Gateway is programmed, so a broken one shows up as a failed Kustomization.
   healthChecks:
     - apiVersion: gateway.networking.k8s.io/v1
       kind: Gateway
@@ -42,4 +41,3 @@ spec:
       current: status.conditions.filter(e, e.type == 'Programmed').all(e, e.status == 'True')
   path: ./kubernetes/apps/ai/agentgateway/app
   prune: true
-  targetNamespace: *namespace

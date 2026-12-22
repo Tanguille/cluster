@@ -4,13 +4,12 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: &app sonarr
-  namespace: &namespace media
+  namespace: media
 spec:
   dependsOn:
     - name: cloudnative-pg-databases
       namespace: database
   path: ./kubernetes/apps/media/sonarr/app
-  targetNamespace: *namespace
   components:
     - ../../../../components/nfs-scaler
     - ../../../../components/nfs-media

@@ -4,9 +4,8 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: fenrir
-  namespace: &namespace games
+  namespace: games
 spec:
   interval: 1h
   path: ./kubernetes/apps/games/fenrir/app
   prune: true
-  targetNamespace: *namespace

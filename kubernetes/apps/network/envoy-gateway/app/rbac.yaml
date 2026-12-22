@@ -1,13 +1,11 @@
 ---
 # Least-privilege RBAC for the CrowdSec agent's native `source: kubernetes` acquisition: it
 # tails the envoy-external pods' logs in `network` through the K8s API (get/list/watch pods,
-# get pods/log). Applied by a Kustomization without targetNamespace, which would otherwise
-# rewrite these to `security`.
+# get pods/log). It lives here because a security/ Kustomization would put it in `security`.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: crowdsec-agent
-  namespace: network
 rules:
   - apiGroups: [""]
     resources: ["pods", "pods/log"]
@@ -17,7 +15,6 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: crowdsec-agent
-  namespace: network
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role

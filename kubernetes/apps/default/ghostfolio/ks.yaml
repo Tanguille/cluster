@@ -4,7 +4,7 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: ghostfolio
-  namespace: &namespace default
+  namespace: default
 spec:
   dependsOn:
     - name: cloudnative-pg-databases
@@ -14,5 +14,4 @@ spec:
   interval: 1h
   path: ./kubernetes/apps/default/ghostfolio/app
   prune: true
-  targetNamespace: *namespace
   wait: true
