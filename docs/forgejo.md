@@ -4,7 +4,7 @@ GitHub stays the normal authoring location. Forgejo keeps a native pull mirror o
 `tanguille/cluster`, refreshed every 10 minutes, and after cutover Flux reads its
 `main`. Until then Flux stays on GitHub.
 
-- UI: `https://forgejo.${SECRET_DOMAIN}`, internal, HTTPS Git only.
+- UI: `https://forgejo.${SECRET_DOMAIN}`, internal, HTTPS Git only, on its own gateway (`envoy-forgejo`).
 - In-cluster Git: `http://forgejo.default.svc.cluster.local:3000/tanguille/cluster.git`.
 - Kopiur backs up `/var/lib/gitea`, including the mirror settings.
 - Only Git branches and tags are covered; issues, PRs and CI are not.
