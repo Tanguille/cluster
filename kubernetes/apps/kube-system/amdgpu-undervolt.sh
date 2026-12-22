@@ -134,12 +134,16 @@ cmp() {
 }
 
 # A malformed value would only fail inside the loop under set -u; refuse it up front instead.
-for w in "$EFFICIENCY_WATTS" "$BALANCED_WATTS"; do
-    if ! echo "$w" | grep -Eq '^[0-9]+$'; then
-        log "invalid watts '$w': want a whole number, e.g. 210"
+for n in "$EFFICIENCY_WATTS" "$BALANCED_WATTS" "$ACOUSTIC_TARGET_RPM" "$ACOUSTIC_LIMIT_RPM" "$FAN_RAMP_START_C" "$FAN_RAMP_END_C"; do
+    if ! echo "$n" | grep -Eq '^[0-9]+$'; then
+        log "invalid value '$n': want a whole number, e.g. 210"
         exit 1
     fi
 done
+if [ "$FAN_RAMP_END_C" -le "$FAN_RAMP_START_C" ]; then
+    log "invalid FAN_RAMP_END_C '$FAN_RAMP_END_C': want more than FAN_RAMP_START_C ($FAN_RAMP_START_C)"
+    exit 1
+fi
 if ! echo "$VOLTAGE_OFFSET_MV" | grep -Eq '^-?[0-9]+$'; then
     log "invalid VOLTAGE_OFFSET_MV '$VOLTAGE_OFFSET_MV': want a whole number, e.g. -100"
     exit 1
@@ -152,7 +156,7 @@ done
 echo manual >"$card/power_dpm_force_performance_level"
 apply_fan_setting "$card/gpu_od/fan_ctrl/fan_target_temperature" "$FAN_TARGET_TEMP_C"
 apply_fan_setting "$card/gpu_od/fan_ctrl/acoustic_limit_rpm_threshold" "$ACOUSTIC_LIMIT_RPM"
-apply_fan_curve || log "fan curve failed"
+apply_fan_curve || true
 
 set_offset "$VOLTAGE_OFFSET_MV"
 apply_profile efficiency startup
@@ -165,8 +169,9 @@ ups_block=1
 # clear), 15 min dwell. UPS danger (85% over 5 min, OB/LB/OVER) or missing data forces
 # efficiency at once; it lifts after 10 min below 75%, then the dwell applies.
 while sleep 30; do
-    # Before the queries and the bench hold: neither may delay cooling. A failed write is retried next tick.
-    apply_fan_curve || log "fan curve failed"
+    # Before the queries and the bench hold: neither may delay cooling. "|| true" turns set -e off inside,
+    # so a write rejected during a GPU reset is logged by apply_fan_setting and retried next tick.
+    apply_fan_curve || true
 
     load5=$(q 'max(max_over_time(network_ups_tools_ups_load[5m]))')
     load10=$(q 'max(max_over_time(network_ups_tools_ups_load[10m]))')
