@@ -242,6 +242,13 @@ spec:
     xForwardedFor:
       trustedCIDRs:
         - ${POD_CIDR}
+  headers:
+    lateResponseHeaders:
+      addIfAbsent:
+        # Login redirects lack Cache-Control, so browsers can replay them into "OAuth flow failed".
+        # Empty adds no header. Drop once Envoy sets it: https://github.com/envoyproxy/envoy/issues/50358
+        - name: Cache-Control
+          value: "%CEL(response.code_details.startsWith('oauth.') ? 'no-store' : '')%"
   http2:
     initialStreamWindowSize: 1Mi
     onInvalidMessage: TerminateStream
