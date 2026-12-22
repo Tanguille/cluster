@@ -4,9 +4,8 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: satisfactory-frm-exporter
-  namespace: &namespace observability
+  namespace: observability
 spec:
-  targetNamespace: *namespace
   path: ./kubernetes/apps/observability/exporters/satisfactory-frm-exporter/app
   prune: true
   wait: true

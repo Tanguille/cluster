@@ -4,7 +4,7 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: crowdsec
-  namespace: &namespace security
+  namespace: security
 spec:
   components:
     - ../../../../components/crowdsec-wasm
@@ -14,7 +14,6 @@ spec:
   interval: 1h
   path: ./kubernetes/apps/security/crowdsec/app
   prune: true
-  targetNamespace: *namespace
   wait: true
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
@@ -22,7 +21,7 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: &app crowdsec-web-ui
-  namespace: &namespace security
+  namespace: security
 spec:
   dependsOn:
     - name: crowdsec
@@ -31,7 +30,6 @@ spec:
   interval: 1h
   path: ./kubernetes/apps/security/crowdsec/web-ui
   prune: true
-  targetNamespace: *namespace
   wait: true
   postBuild:
     substitute:
@@ -44,12 +42,11 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: crowdsec-blocklist-import
-  namespace: &namespace security
+  namespace: security
 spec:
   dependsOn:
     - name: crowdsec
   interval: 1h
   path: ./kubernetes/apps/security/crowdsec/blocklist-import
   prune: true
-  targetNamespace: *namespace
   wait: true
