@@ -56,6 +56,11 @@ Mistral with 4-bit experts finished only BFCL, with 36 of 40: at its speed besid
 
 2.12.0 always admits the waiting request with the least prefill left after its prefix-cache hit first; 2.11.0 took them in order of arrival.
 
+Two defaults moved in 2.12.0 (`core/config.cpp`), and we keep both:
+
+- `--draft-hybrid` is now on, so qwen-4 also verifies prompt-lookup drafts beside its DFlash2 head; muse-1.5 already set it. The output is the same, only the speed changes, and the `prodshape` gate measures it.
+- `--prefill-interleave` serves `auto:0.25` instead of `auto:1`: decode-only steps wait a quarter of a chunk step's time, not all of it. muse-1.5 on stock 2.12.0 with it ran level with 2.11.0 plus #1433 at 1 and 16 in parallel and about 4% faster at 2 to 8, with prefill within 1% (BetterBench, 2026-12-22).
+
 After an image bump, from `docs/llm-hosting`: `python3 bench/qualitygate.py needle --model qwen-4`, the `tools` and `vision` modes for both models, then `bench/prodshape.py --levels 8` with 0 preemptions. The card holds one model, so a bench means stopping production.
 
 The engine takes only `--config`: llmkube renders it from `spec.radianceConfig` in `kubernetes/apps/ai/llmkube/models/radiance.yaml`, with each key's reason beside it. A change rolls the pod through `rolloutPolicy`.
