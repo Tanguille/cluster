@@ -5,8 +5,9 @@ kind: CiliumNetworkPolicy
 metadata:
   name: toolhive-ingress-deny
 spec:
-  # Inside the cluster the vMCP and the MCP proxies have no auth, so reachability is their only access control:
-  # deny ingress from outside ai except envoy-internal, gatus and vmagent (allow rules union, a deny wins).
+  # The anonymous vMCP and the MCP proxies have no auth of their own, so reachability is their only
+  # access control: deny ingress from outside ai except envoy-internal, gatus and vmagent (allow
+  # rules union, a deny wins).
   endpointSelector:
     matchLabels:
       toolhive: "true"

@@ -9,7 +9,8 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       name: mcp-unified
-  # Clients send `Authorization: Bearer <key>`; pods call the vmcp-unified Service, which this does not cover.
+  # Clients send `Authorization: Bearer <key>`; the Secret holds only the key, without `Bearer`.
+  # Pods call the vmcp-unified Service, which this does not cover.
   apiKeyAuth:
     credentialRefs:
       - name: mcp-unified-api-key
