@@ -65,7 +65,7 @@ spec:
           flex:
             kv:
               min-tokens: 1048576 # Four full sessions. Recompute on a .rad or headroom change.
-          max-num-seqs: 16
+          max-num-seqs: 8 # 16 added only 15% over 8 on 2.12.0 (285 against 247 tok/s, BetterBench 2026-12-22).
           max-num-batched-tokens: 4096
           draft-window: adaptive # DFlash2 at its own depth (15).
           draft-hybrid: "on" # Also drafts from the prompt: up to twice as fast on long repetitive contexts and code edits.
