@@ -61,7 +61,7 @@ subjects:
     name: flux-operator-mcp
     namespace: ai
 ---
-# Reconcile, suspend and resume are patches; RBAC can't limit a patch to their fields, the admission policy below does.
+# Reconcile/suspend/resume are patches (annotation / spec.suspend); no create or delete on Flux kinds.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -94,7 +94,7 @@ subjects:
     name: flux-operator-mcp
     namespace: ai
 ---
-# Flux applies its objects as cluster-admin, so changing their spec would amount to cluster-admin.
+# Flux applies its objects as cluster-admin, so changing their spec, status or owner would amount to cluster-admin.
 # Every API group, so a group added to the ClusterRole above is limited too.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -110,25 +110,12 @@ spec:
   matchConditions:
     - name: flux-operator-mcp
       expression: request.userInfo.username == "system:serviceaccount:ai:flux-operator-mcp"
-  variables:
-    - name: reconcileAnnotations
-      expression: >-
-        ["fluxcd.controlplane.io/reconcile", "reconcile.fluxcd.io/forceAt",
-        "reconcile.fluxcd.io/requestedAt", "reconcile.fluxcd.io/resetAt"]
   validations:
-    - expression: "!has(request.subResource)"
-      message: status and other subresources can't be changed here
     - expression: >-
-        object.?spec.orValue({}).transformMap(k, v, k != "suspend", v) ==
-        oldObject.?spec.orValue({}).transformMap(k, v, k != "suspend", v)
-      message: only spec.suspend can be changed here, change the rest in Git
-    - expression: >-
-        object.metadata.?annotations.orValue({}).transformMap(k, v, !(k in variables.reconcileAnnotations), v) ==
-        oldObject.metadata.?annotations.orValue({}).transformMap(k, v, !(k in variables.reconcileAnnotations), v)
-      message: only the reconcile annotations can be changed here, change the rest in Git
-    - expression: >-
-        ["finalizers", "labels", "ownerReferences"].all(f, object.metadata[?f] == oldObject.metadata[?f])
-      message: finalizers, labels and owners can't be changed here, change them in Git
+        !has(request.subResource) &&
+        object.metadata.?ownerReferences == oldObject.metadata.?ownerReferences &&
+        object.spec.transformMap(k, v, k != "suspend", v) == oldObject.spec.transformMap(k, v, k != "suspend", v)
+      message: only spec.suspend, annotations and labels can be changed here, change the rest in Git
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
