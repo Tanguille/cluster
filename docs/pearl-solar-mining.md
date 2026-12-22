@@ -24,9 +24,7 @@ keep levels differ. A missing series gives 0, and a scaler error falls back to 0
 | control-1 guard (`xmrig_guard_safe`) | safe and under 120 s old | same |
 | control-1 memory | 64Mi request fits, 2Gi `MemAvailable` | same |
 
-With Flash fully on the GPU, the board had 1787 MiB free with Pearl paused. Starting requires room
-for Pearl’s measured 1668 MiB allocation plus the 96 MiB keep threshold and 12 MiB of margin.
-That leaves an estimated 119 MiB while mining, only 23 MiB above the keep threshold.
+Starting requires room for Pearl’s measured 1668 MiB allocation plus the 96 MiB keep threshold and 12 MiB of margin.
 
 DCGM is disabled in the cluster, so the gate uses `nvidia_smi_*`. A cold room replaces only the
 surplus test (the heat is wanted, so grid power is fine); every other factor still applies, and a
@@ -55,7 +53,7 @@ cycles in one window, so it can flap. The replay predates Pearl-first priority (
 xmrig slots) and the cold-room path, which adds up to the
 81 % of the time the room is under 20 C (still capped by the UPS start rule); its 15 m average
 crossed 20 C 45 times in those 30 days. Power alone allows about 1.4 h/day; the UPS start rule is the binding
-constraint. Add a minimum off time if the trial shows flapping. The UPS rating (750 W) is an
+constraint. The UPS rating (750 W) is an
 assumption. xmrig gives way whenever the miner runs, and the R9700 balanced profile
 (`amdgpu-undervolt`) loses time while the miner runs. Revenue is unmeasured.
 
@@ -63,8 +61,8 @@ assumption. xmrig gives way whenever the miner runs, and the R9700 balanced prof
 
 `PearlMinerEnforcementBypassed` fires when the miner runs while a safety factor is unmet.
 `PearlMinerGpuHot` fires above 85 C. `TechCaveSensorAbsent` fires when the room sensor has been
-missing for 30 min, since the gate then reads the room as warm. The egress policy `pearl-miner-egress` allows kube-dns and the
-public internet only (private ranges excluded, so no LAN), so a compromised miner cannot reach other `web3` pods.
+missing for 30 min, since the gate then reads the room as warm. The egress policy `pearl-miner-egress` allows the public
+internet only (private ranges excluded, so no LAN; DNS comes from the `web3` namespace policy), so a compromised miner cannot reach other `web3` pods.
 
 ## Stop everything
 

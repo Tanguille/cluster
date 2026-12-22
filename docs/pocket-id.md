@@ -6,8 +6,6 @@ Pocket ID (`security/pocket-id`, public at `pocket-id.${SECRET_DOMAIN}`, `/api/a
 
 The replicas share the `pocket-id` database on `postgres16`, uploads included. The SQLite volume and its backup schedule are gone (2026-12-20); the kopiur snapshots of it stay in the `kopia-s3` repository as discovered snapshots.
 
-Moving data from SQLite needs the database provisioned but the replicas not yet switched to it, because Pocket ID started on an empty database is a fresh install. Run `pocket-id export` on the old instance, then `pocket-id import` with the same `ENCRYPTION_KEY`, the new `DB_CONNECTION_STRING`, `HA_ENABLED=true` and `FILE_BACKEND=database`. The old instance keeps serving, so anything written to it after the export is lost: add no passkeys and edit no users or clients from the export until the replicas are up.
-
 To roll back, restore the newest `pocket-id` snapshot from `kopia-s3` into a new `pocket-id` PVC (`kubectl kopiur` in `kopiur-system`), then revert the commit that switched to Postgres. Changes made since the switch are lost.
 
 ## Which way

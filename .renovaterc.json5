@@ -183,10 +183,10 @@
     // Groups. minimumGroupSize counts pins, not packages: set it to every pin of a lockstep
     // release, and leave it off groups whose members move independently.
     {
-      matchPackageNames: ["docker.io/stilldeadcode/radiance"],
+      description: "The radiance engine image and its Grafana dashboard URL",
       groupName: "radiance",
-      // 2.10.0 empties greedy replies (radiance #1339); 2.10.1 refuses qwen-4's IQR experts on gfx1201 (#1343)
-      allowedVersions: "!/^2\\.10\\.[01]$/"
+      matchPackageNames: ["docker.io/stilldeadcode/radiance"],
+      minimumGroupSize: 2
     },
     {
       description: "flate Group: mise, the workflow action and .kritika.yaml must render with one version",
