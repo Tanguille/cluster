@@ -26,6 +26,9 @@ spec:
               tag: 2026.12.20-a2522c85b@sha256:28f72cb4c9b3c6d3e9cf597c76ffb73dbb29d17af5bf666a99d8dae41fe06774
             env:
               SEARXNG_BASE_URL: https://search.${SECRET_DOMAIN}
+              # Wikipedia, Wikidata and OpenStreetMap do not load without it; they get it in the User-Agent.
+              # Fallback for Konflate, which has no cluster-secrets; a bare "mailto:" is invalid YAML.
+              SEARXNG_CONTACT_URL: mailto:${SECRET_CONTACT_EMAIL:=nobody@example.invalid}
             envFrom:
               - secretRef:
                   name: searxng-secret
@@ -37,9 +40,6 @@ spec:
                   httpGet: &httpGet
                     path: /healthz
                     port: &port 8080
-                    httpHeaders:
-                      - name: X-Real-IP
-                        value: 127.0.0.1
               readiness: *probes
               startup:
                 enabled: true

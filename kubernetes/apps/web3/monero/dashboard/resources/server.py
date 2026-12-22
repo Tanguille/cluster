@@ -100,16 +100,13 @@ def get_xmr_price():
          lambda d: float(d["monero"]["eur"]), "CoinGecko"),
         ("https://api.kraken.com/0/public/Ticker?pair=XMREUR",
          lambda d: float(d["result"]["XXMRZEUR"]["c"][0]), "Kraken"),
-        ("https://api-pub.bitfinex.com/v2/ticker/tXMRUSD", None, "Bitfinex+FX"),
+        ("https://api-pub.bitfinex.com/v2/ticker/tXMRUSD",
+         lambda d: float(d[6]) * float(_fetch_json("https://api.frankfurter.app/latest?from=USD&to=EUR")["rates"]["EUR"]),
+         "Bitfinex+FX"),
     ]
     for url, parser_func, name in sources:
         try:
-            data = _fetch_json(url)
-            if name == "Bitfinex+FX":
-                fx_data = _fetch_json("https://api.frankfurter.app/latest?from=USD&to=EUR")
-                price = float(data[6]) * float(fx_data["rates"]["EUR"])
-            else:
-                price = parser_func(data)
+            price = parser_func(_fetch_json(url))
             if price > 0:
                 print(f"Price has come from: {name}")
                 _price_cache.update(value=price, ts=now)
@@ -117,8 +114,7 @@ def get_xmr_price():
         except Exception:
             continue
     # Fallback: last in-memory price. Cache it too, or every 10s sample retries all three APIs.
-    with log_lock:
-        last_price = float(log["price"][-1]) if log["price"] else 0.0
+    last_price = last_logged("price")
     print("Price has come from last recorded value")
     _price_cache.update(value=last_price, ts=now)
     return last_price

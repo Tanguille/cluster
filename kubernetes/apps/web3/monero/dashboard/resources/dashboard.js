@@ -1250,6 +1250,11 @@ async function updateStats() {
   try {
     const [xmrigData, poolData, networkData, hist, oldStats, chartWindow] =
       await fetchDashboardData();
+    // Always answered while the server is up, so null means it is down, not that the miners are idle.
+    if (!hist) {
+      state.live = null;
+      throw new Error("no answer for /stats_log.json");
+    }
 
     state.oldStatsData = oldStats || {};
 
@@ -1290,7 +1295,7 @@ async function updateStats() {
     state.blockReward = blockReward;
     renderStateBand();
 
-    const priceEUR = hist?.price?.[hist.price.length - 1] || 0;
+    const priceEUR = hist.price?.[hist.price.length - 1] || 0;
 
     const earnings = calculateEarnings(
       avgMyHash,
@@ -1376,7 +1381,11 @@ async function updateStats() {
 
 function handleStatsError() {
   if (!state.live) {
+    if (DOM.state) DOM.state.dataset.state = "unknown";
     setTextContent("stateLine", "No reading");
+    setTextContent("stateFigure", "");
+    setTextContent("minersCount", "–");
+    setTextContent("minersList", "");
     setTextContent(
       "stateDetail",
       "The dashboard server did not answer. Retrying every 10 seconds."
