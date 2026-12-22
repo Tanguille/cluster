@@ -93,11 +93,12 @@ jobs:
     name: Flate - Pull Images
     runs-on: cluster-runner
     steps:
-      # Only the lockfile, for the pinned talosctl.
+      # Only the lockfile, for the pinned talosctl. From the base: it names the binary this in-cluster runner downloads and runs.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
           sparse-checkout: mise.lock
           sparse-checkout-cone-mode: false
 
