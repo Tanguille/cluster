@@ -153,13 +153,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_json({"error": message}, status_code)
 
     def serve_miners(self):
-        """Running miners from the logger's last poll; 503 is the normal idle answer."""
-        # A stalled logger must not keep reporting its last miners as running
-        miners = _miners["list"] if time.time() - _miners["ts"] < 30 else []
-        if not miners:
-            self.send_json_error("No miners running", 503)
+        """Running miners from the logger's last poll, an empty list when idle; 503 when the logger stalled."""
+        # One round takes up to 35s when every price API times out
+        if time.time() - _miners["ts"] > 60:
+            self.send_json_error("No recent sample", 503)
             return
-        self.send_json({"miners": miners})
+        self.send_json({"miners": _miners["list"]})
 
     def serve_log(self):
         """Serve in-memory rolling log as JSON"""
@@ -364,7 +363,9 @@ def poll_miners():
     """Every running miner, empty when none runs."""
     try:
         infos = socket.getaddrinfo(XMRIG_MINERS_HOST, XMRIG_API_PORT, proto=socket.IPPROTO_TCP)
-    except socket.gaierror:
+    except socket.gaierror as e:
+        if e.errno not in (socket.EAI_NONAME, socket.EAI_NODATA):
+            raise  # DNS is down, which says nothing about the miners
         return []  # no ready pods: the headless name has no records
     ips = sorted({info[4][0] for info in infos})
     with ThreadPoolExecutor(max_workers=len(ips)) as executor:
@@ -378,8 +379,7 @@ def last_logged(key):
 def fetch_or(source, fallback):
     """Read one series' source, substituting `fallback` if it is unavailable.
 
-    Each source fails alone so one outage cannot discard the whole sample:
-    xmrig is unreachable most nights by design.
+    Each source fails alone so one outage cannot discard the whole sample.
     """
     try:
         return source()
@@ -405,7 +405,8 @@ def log_loop():
 
                 # KEDA can scale xmrig to 0 replicas, so a gated-off miner really is 0 H/s.
                 # The network and the pool did not stop when their read blipped, so those carry forward.
-                miners = fetch_or(miners_future.result, [])
+                # A failed poll skips the sample: a gap in the chart, not a false 0 H/s.
+                miners = miners_future.result()
                 _miners.update(ts=time.time(), list=miners)
                 myHash = sum(m["hashrate"] for m in miners)
                 poolHash = fetch_or(lambda: read_stats("pool")["pool_statistics"]["hashRate"],
