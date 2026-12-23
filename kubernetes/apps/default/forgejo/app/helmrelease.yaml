@@ -138,7 +138,7 @@ spec:
         hostnames:
           - "{{ .Release.Name }}.${SECRET_DOMAIN}"
         parentRefs:
-          - name: envoy-forgejo
+          - name: envoy-internal
             namespace: network
     persistence:
       data:

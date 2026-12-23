@@ -6,7 +6,7 @@ Stable, non-sensitive facts about this cluster and tooling.
 
 - For continual learning, update `.agents/learned-preferences.md` or this file; keep full detail in `.agents/` rather than `AGENTS.md`.
 - Use in-cluster service URLs (e.g. `http://service.namespace.svc.cluster.local:port`) for pod-to-pod calls to avoid external DNS or hairpinning.
-- Internal HTTPRoutes use parentRef name `envoy-internal`, except Forgejo (`envoy-forgejo`, an address of its own for Kritika's sandbox). k8s-gateway serves DNS for every HTTPRoute.
+- Internal HTTPRoutes use parentRef name `envoy-internal`; k8s-gateway serves DNS for routes attached to that gateway.
 
 ## ToolHive / MCP
 
