@@ -59,7 +59,7 @@ const state = {
   observerWallet: null,
   oldStatsData: {},
   isTabVisible: true,
-  // Live miner reading for the state band; null until the first poll lands
+  // Live miner reading for the state band; null while there is no recent sample
   live: null,
   weekDays: null,
   weekPeak: 1,
@@ -482,7 +482,9 @@ function updateRecentPayments(payouts, priceEUR) {
   const tbody = DOM.paymentsTable?.querySelector("tbody");
 
   try {
-    if (!Array.isArray(payouts) || payouts.length === 0) {
+    // An empty list means no payouts; null means the observer did not answer
+    if (!payouts) throw new Error("no answer from the observer");
+    if (payouts.length === 0) {
       setTextContent("paymentsStatus", "No payouts yet");
       setTextContent("totalEarned", "0.000000 XMR");
       if (tbody) tbody.innerHTML = "";
@@ -530,6 +532,7 @@ function updateRecentPayments(payouts, priceEUR) {
     console.error("Error updating recent payments:", error);
     setTextContent("paymentsStatus", "Payout data unavailable");
     setTextContent("totalEarned", "–");
+    setTextContent("totalEurEarned", "");
     if (tbody) tbody.innerHTML = "";
     return [null, 0];
   }
@@ -596,7 +599,18 @@ function updateWindowLuck({
   blockReward,
   poolInfo
 }) {
-  if (!isObserverReady()) return;
+  // Without an answer from the observer, zeros and "No shares yet" would be wrong
+  if (!shares || windowDuration <= 0) {
+    [
+      "luckFactor",
+      "xmrThisWindow",
+      "dayHash",
+      "pplnsStart",
+      "currentEffort"
+    ].forEach((id) => setTextContent(id, "–"));
+    setTextContent("eurThisWindow", "");
+    return;
+  }
 
   try {
     const myWindowShares = shares.filter(
@@ -609,8 +623,7 @@ function updateWindowLuck({
     );
     const difficultyShare = pplnsWeight > 0 ? totalDifficulty / pplnsWeight : 0;
 
-    const myWindowHash =
-      windowDuration > 0 ? totalDifficulty / windowDuration : 0;
+    const myWindowHash = totalDifficulty / windowDuration;
     const luckFactor = avgMyHashPPLNS > 0 ? myWindowHash / avgMyHashPPLNS : 0;
 
     const avgCurrentEffort = poolInfo?.sidechain?.effort?.average200 || 100;
@@ -1041,8 +1054,9 @@ function whenText(ms) {
  * names the last mining window rather than showing zeros.
  */
 function renderStateBand() {
-  if (!DOM.state || !state.live) return;
-  const { online, hash } = state.live;
+  if (!DOM.state) return;
+  const { miners, hash } = state.live || { miners: [], hash: 0 };
+  const online = miners.length > 0;
   const days = state.weekDays || [];
   const lastIndex = days.findIndex((d) => d.runs.length);
   const lastDay = days[lastIndex];
@@ -1063,11 +1077,17 @@ function renderStateBand() {
     );
   }
 
+  if (!state.live) {
+    renderNoReading();
+    return;
+  }
+
+  renderMiners(miners);
   DOM.state.dataset.state = online ? "mining" : "idle";
   if (online) {
     // A window still open at the latest bucket started this run
     const running = last && Date.now() - last.end < 3 * (today?.stepMs || 0);
-    const count = state.live.miners.length;
+    const count = miners.length;
     setTextContent("stateLine", "Mining");
     setTextContent(
       "stateFigure",
@@ -1075,7 +1095,7 @@ function renderStateBand() {
     );
     setTextContent(
       "stateDetail",
-      `${state.live.miners.map((m) => m.name).join(", ")}${running ? ` since ${whenText(last.start)}` : ""}.`
+      `${miners.map((m) => m.name).join(", ")}${running ? ` since ${whenText(last.start)}` : ""}.`
     );
     return;
   }
@@ -1101,6 +1121,18 @@ function renderMiners(miners) {
     miners.length
       ? miners.map((m) => `${m.name} ${scaleHashrate(m.hashrate)}`).join("\n")
       : "Surplus solar can trigger mining"
+  );
+}
+
+function renderNoReading() {
+  DOM.state.dataset.state = "unknown";
+  setTextContent("stateLine", "No reading");
+  setTextContent("stateFigure", "");
+  setTextContent("minersCount", "–");
+  setTextContent("minersList", "");
+  setTextContent(
+    "stateDetail",
+    "No recent sample from the dashboard server. Retrying every 10 seconds."
   );
 }
 
@@ -1250,7 +1282,7 @@ async function updateStats() {
   try {
     const [xmrigData, poolData, networkData, hist, oldStats, chartWindow] =
       await fetchDashboardData();
-    // Always answered while the server is up, so null means it is down, not that the miners are idle.
+    // Always answered while the server is up, so null means it is down
     if (!hist) {
       state.live = null;
       throw new Error("no answer for /stats_log.json");
@@ -1260,8 +1292,9 @@ async function updateStats() {
 
     applyChartWindow(chartWindow);
 
-    const xmrigOnline = isValidObject(xmrigData);
-    const miners = xmrigOnline ? xmrigData.miners || [] : [];
+    // Null when the logger stalled: only the miner cards lose their reading
+    const miners = xmrigData?.miners || [];
+    const xmrigOnline = miners.length > 0;
     const instMyHash = miners.reduce((sum, m) => sum + m.hashrate, 0);
     const instPoolHash = extractPoolHashrate(poolData);
     const instNetHash = calculateNetworkHashrate(networkData);
@@ -1286,13 +1319,8 @@ async function updateStats() {
       : [avgMyHash, `Your hashrate, ${avgWindowText(avgWindowHours)} avg`];
     const poolShare = instPoolHash > 0 ? (myHash / instPoolHash) * 100 : 0;
 
-    state.live = {
-      online: xmrigOnline,
-      hash: instMyHash,
-      miners
-    };
-    renderMiners(miners);
     state.blockReward = blockReward;
+    state.live = xmrigData && { hash: instMyHash, miners };
     renderStateBand();
 
     const priceEUR = hist.price?.[hist.price.length - 1] || 0;
@@ -1359,7 +1387,7 @@ async function updateStats() {
     );
 
     updateWindowLuck({
-      shares: minerShares || [],
+      shares: minerShares,
       pplnsWeight,
       avgMyHashPPLNS,
       windowStart,
@@ -1380,17 +1408,7 @@ async function updateStats() {
 }
 
 function handleStatsError() {
-  if (!state.live) {
-    if (DOM.state) DOM.state.dataset.state = "unknown";
-    setTextContent("stateLine", "No reading");
-    setTextContent("stateFigure", "");
-    setTextContent("minersCount", "–");
-    setTextContent("minersList", "");
-    setTextContent(
-      "stateDetail",
-      "The dashboard server did not answer. Retrying every 10 seconds."
-    );
-  }
+  if (!state.live) renderStateBand();
   const errorElements = [
     "myHashrate",
     "poolHashrate",
