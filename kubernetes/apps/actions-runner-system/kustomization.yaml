@@ -7,7 +7,7 @@ components:
   - ../../components/common
   # Runner jobs run repository code. Cluster nodes stay reachable, which cluster-runner needs for talosctl.
   - ../../components/deny-lan-egress
-  # rsume-runner's rootless Podman sidecar needs seccomp Unconfined, which baseline rejects.
+  # The runners' rootless Podman sidecar needs seccomp Unconfined, which baseline rejects.
   - ../../components/psa-privileged
 resources:
   - ./actions-runner-controller/ks.yaml

@@ -1,10 +1,10 @@
 ---
-# Identity and config for rsume-runner's rootless Podman sidecar, which runs as the runner's
+# Identity and config for the runners' rootless Podman sidecar, which runs as the runner's
 # uid 1001 so files containers write to the shared work volume belong to the runner.
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: rsume-runner-podman
+  name: runner-podman
 data:
   passwd: |
     root:x:0:0:root:/root:/bin/bash
@@ -35,3 +35,10 @@ data:
     [storage.options.overlay]
     mount_program = ""
     mountopt = "nodev"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rsume-runner
+data:
+  github_config_url: https://github.com/Tanguille/rsume
