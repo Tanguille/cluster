@@ -2,36 +2,6 @@
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# Same runner as rsume, with its own repository and credentials.
 resources:
-  - ../rsume
+  - helmrelease.yaml
   - secrets.sops.yaml
-patches:
-  # rsume's Kustomization owns this one; both runners mount it.
-  - patch: |
-      apiVersion: v1
-      kind: ConfigMap
-      metadata:
-        name: rsume-runner-podman
-      $patch: delete
-  - target:
-      kind: HelmRelease
-      name: rsume-runner
-    options:
-      allowNameChange: true
-    patch: |
-      - op: replace
-        path: /metadata/name
-        value: finance-os-runner
-      - op: remove
-        path: /spec/values/githubConfigUrl
-      - op: replace
-        path: /spec/values/githubConfigSecret
-        value: finance-os-runner-secret
-      - op: add
-        path: /spec/valuesFrom
-        value:
-          - kind: Secret
-            name: finance-os-runner-secret
-            valuesKey: github_config_url
-            targetPath: githubConfigUrl
