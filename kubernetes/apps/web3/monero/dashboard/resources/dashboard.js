@@ -1054,8 +1054,8 @@ function whenText(ms) {
  * names the last mining window rather than showing zeros.
  */
 function renderStateBand() {
-  if (!DOM.state || !state.live) return;
-  const { miners, hash } = state.live;
+  if (!DOM.state) return;
+  const { miners, hash } = state.live || { miners: [], hash: 0 };
   const online = miners.length > 0;
   const days = state.weekDays || [];
   const lastIndex = days.findIndex((d) => d.runs.length);
@@ -1077,6 +1077,12 @@ function renderStateBand() {
     );
   }
 
+  if (!state.live) {
+    renderNoReading();
+    return;
+  }
+
+  renderMiners(miners);
   DOM.state.dataset.state = online ? "mining" : "idle";
   if (online) {
     // A window still open at the latest bucket started this run
@@ -1119,7 +1125,7 @@ function renderMiners(miners) {
 }
 
 function renderNoReading() {
-  if (DOM.state) DOM.state.dataset.state = "unknown";
+  DOM.state.dataset.state = "unknown";
   setTextContent("stateLine", "No reading");
   setTextContent("stateFigure", "");
   setTextContent("minersCount", "–");
@@ -1315,12 +1321,7 @@ async function updateStats() {
 
     state.blockReward = blockReward;
     state.live = xmrigData && { hash: instMyHash, miners };
-    if (state.live) {
-      renderMiners(miners);
-      renderStateBand();
-    } else {
-      renderNoReading();
-    }
+    renderStateBand();
 
     const priceEUR = hist.price?.[hist.price.length - 1] || 0;
 
@@ -1407,7 +1408,7 @@ async function updateStats() {
 }
 
 function handleStatsError() {
-  if (!state.live) renderNoReading();
+  if (!state.live) renderStateBand();
   const errorElements = [
     "myHashrate",
     "poolHashrate",

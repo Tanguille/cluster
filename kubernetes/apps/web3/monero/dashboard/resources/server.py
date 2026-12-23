@@ -377,10 +377,7 @@ def last_logged(key):
         return log[key][-1] if log[key] else 0.0
 
 def fetch_or(source, fallback):
-    """Read one series' source, substituting `fallback` if it is unavailable.
-
-    Each source fails alone so one outage cannot discard the whole sample.
-    """
+    """Read one series' source, substituting `fallback` if it is unavailable."""
     try:
         return source()
     except Exception:
@@ -403,12 +400,12 @@ def log_loop():
                 miners_future = pool_executor.submit(poll_miners)
                 price_future = pool_executor.submit(get_xmr_price)
 
-                # KEDA can scale xmrig to 0 replicas, so a gated-off miner really is 0 H/s.
-                # The network and the pool did not stop when their read blipped, so those carry forward.
-                # A failed poll skips the sample: a gap in the chart, not a false 0 H/s.
+                # KEDA can scale xmrig to 0 replicas, so no miners really is 0 H/s. A failed poll
+                # skips the sample instead: a gap in the chart, not a false 0 H/s.
                 miners = miners_future.result()
                 _miners.update(ts=time.time(), list=miners)
                 myHash = sum(m["hashrate"] for m in miners)
+                # The network and the pool did not stop when their read blipped, so those carry forward.
                 poolHash = fetch_or(lambda: read_stats("pool")["pool_statistics"]["hashRate"],
                                     last_logged("poolHash"))
                 netHash = fetch_or(lambda: read_stats("network")["difficulty"] / 120,
