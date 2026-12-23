@@ -43,3 +43,16 @@ spec:
   interval: 1h
   path: ./kubernetes/apps/actions-runner-system/actions-runner-controller/runners/rsume
   prune: true
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: actions-runner-controller-finance-os-runners
+  namespace: actions-runner-system
+spec:
+  dependsOn:
+    - name: actions-runner-controller
+  interval: 1h
+  path: ./kubernetes/apps/actions-runner-system/actions-runner-controller/runners/finance-os
+  prune: true
