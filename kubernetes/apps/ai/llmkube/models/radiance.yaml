@@ -21,7 +21,7 @@ spec:
   modelRef: muse15-30b
   runtime: radiance
   # Bench gates after a bump: docs/llm-hosting/local-models-2026-12.md.
-  image: docker.io/stilldeadcode/radiance:2.12.0@sha256:492916619739d14bfa5fb972c5e6a87f0d8e0637e65044f7b3daf2873d4460e8
+  image: docker.io/stilldeadcode/radiance:2.12.1@sha256:fe3b8c875dc2160bd49f7256544aeed34cb83f879174832b9054fe6a5624edc8
   # Roll only when vllm:num_requests_running is 0, else after 15 min.
   rolloutPolicy:
     waitForIdle: true
