@@ -20,10 +20,8 @@ metadata:
 spec:
   modelRef: muse15-30b
   runtime: radiance
-  # Upstream 2.11.0 plus its open PR 1433: without it every muse-1.5 reply with several tool calls leaks channel headers
-  # into the text. Back to docker.io/stilldeadcode/radiance at the first release that has it.
   # Bench gates after a bump: docs/llm-hosting/local-models-2026-12.md.
-  image: ghcr.io/tanguille/radiance:2.11.0-muse15@sha256:2b425e6712649885eb4701f20b0eb7e8a6f96baae8830ef0399278b10f6f4434
+  image: docker.io/stilldeadcode/radiance:2.12.1@sha256:fe3b8c875dc2160bd49f7256544aeed34cb83f879174832b9054fe6a5624edc8
   # Roll only when vllm:num_requests_running is 0, else after 15 min.
   rolloutPolicy:
     waitForIdle: true
@@ -67,7 +65,7 @@ spec:
           flex:
             kv:
               min-tokens: 1048576 # Four full sessions. Recompute on a .rad or headroom change.
-          max-num-seqs: 16
+          max-num-seqs: 8 # 16 added only 15% over 8 on 2.12.0 (285 against 247 tok/s, BetterBench 2026-12-22).
           max-num-batched-tokens: 4096
           draft-window: adaptive # DFlash2 at its own depth (15).
           draft-hybrid: "on" # Also drafts from the prompt: up to twice as fast on long repetitive contexts and code edits.
