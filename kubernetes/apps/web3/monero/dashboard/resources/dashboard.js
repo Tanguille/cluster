@@ -1118,6 +1118,18 @@ function renderMiners(miners) {
   );
 }
 
+function renderNoReading() {
+  if (DOM.state) DOM.state.dataset.state = "unknown";
+  setTextContent("stateLine", "No reading");
+  setTextContent("stateFigure", "");
+  setTextContent("minersCount", "–");
+  setTextContent("minersList", "");
+  setTextContent(
+    "stateDetail",
+    "No recent sample from the dashboard server. Retrying every 10 seconds."
+  );
+}
+
 async function refreshWeek() {
   if (!state.isTabVisible) return;
   const data = await fetchJSON(
@@ -1264,17 +1276,18 @@ async function updateStats() {
   try {
     const [xmrigData, poolData, networkData, hist, oldStats, chartWindow] =
       await fetchDashboardData();
-    // Both answer while the server samples, idle or not, so null means it is down or its logger stalled.
-    if (!hist || !xmrigData) {
+    // Always answered while the server is up, so null means it is down
+    if (!hist) {
       state.live = null;
-      throw new Error("no recent sample");
+      throw new Error("no answer for /stats_log.json");
     }
 
     state.oldStatsData = oldStats || {};
 
     applyChartWindow(chartWindow);
 
-    const { miners } = xmrigData;
+    // Null when the logger stalled: only the miner cards lose their reading
+    const miners = xmrigData?.miners || [];
     const xmrigOnline = miners.length > 0;
     const instMyHash = miners.reduce((sum, m) => sum + m.hashrate, 0);
     const instPoolHash = extractPoolHashrate(poolData);
@@ -1300,13 +1313,14 @@ async function updateStats() {
       : [avgMyHash, `Your hashrate, ${avgWindowText(avgWindowHours)} avg`];
     const poolShare = instPoolHash > 0 ? (myHash / instPoolHash) * 100 : 0;
 
-    state.live = {
-      hash: instMyHash,
-      miners
-    };
-    renderMiners(miners);
     state.blockReward = blockReward;
-    renderStateBand();
+    state.live = xmrigData && { hash: instMyHash, miners };
+    if (state.live) {
+      renderMiners(miners);
+      renderStateBand();
+    } else {
+      renderNoReading();
+    }
 
     const priceEUR = hist.price?.[hist.price.length - 1] || 0;
 
@@ -1393,17 +1407,7 @@ async function updateStats() {
 }
 
 function handleStatsError() {
-  if (!state.live) {
-    if (DOM.state) DOM.state.dataset.state = "unknown";
-    setTextContent("stateLine", "No reading");
-    setTextContent("stateFigure", "");
-    setTextContent("minersCount", "–");
-    setTextContent("minersList", "");
-    setTextContent(
-      "stateDetail",
-      "No recent sample from the dashboard server. Retrying every 10 seconds."
-    );
-  }
+  if (!state.live) renderNoReading();
   const errorElements = [
     "myHashrate",
     "poolHashrate",
