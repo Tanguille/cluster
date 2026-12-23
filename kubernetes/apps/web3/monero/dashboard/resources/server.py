@@ -369,7 +369,10 @@ def poll_miners():
         return []  # no ready pods: the headless name has no records
     ips = sorted({info[4][0] for info in infos})
     with ThreadPoolExecutor(max_workers=len(ips)) as executor:
-        return [m for m in executor.map(miner_summary, ips) if m]
+        miners = [m for m in executor.map(miner_summary, ips) if m]
+    if not miners:
+        raise OSError("no miner answered")  # they exist, so this is not idle
+    return miners
 
 def last_logged(key):
     """Most recent value for `key`, or 0.0 on an empty log."""
