@@ -8,18 +8,10 @@ spec:
   talos:
     # renovate: datasource=github-releases depName=siderolabs/talos
     version: v1.15.0
-  # Hold a node back with a nodeSelector, e.g. kubernetes.io/hostname NotIn [control-1];
-  # excluded nodes are never enumerated, so they take no outdated taint either.
   policy:
     rebootMode: powercycle
     # tuppr owns the drain and uncordons when it fails; a failed talosctl drain leaves the node cordoned.
     waitForVolumeDetach: true
-  # Jellyfin's quietest hours; gates upgrade starts only, a running upgrade finishes.
-  maintenance:
-    windows:
-      - start: "0 7 * * 1-5"
-        duration: 4h
-        timezone: ${TIMEZONE}
   healthChecks:
     - apiVersion: v1
       kind: Node
