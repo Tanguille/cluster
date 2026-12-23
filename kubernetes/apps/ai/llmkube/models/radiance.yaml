@@ -40,6 +40,15 @@ spec:
     config: |
       server:
         kernels: libr4d,libavx # libr4d first; libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk).
+        # The dashboard's reads (GET /history, /sessions, /graph, /server_info) are loopback-only without
+        # server.api-key, and Envoy reaches the pod off-loopback, so the dashboard answered its
+        # "no API key" notice from other devices. The flag opens the read-only GET dashboard and status
+        # routes to any client that can reach the port: the route is internal-only (envoy-internal, LAN)
+        # and behind the Pocket ID login (admins), foreign-Origin requests are refused, and mutating
+        # admin POSTs still need loopback or a key. The engine logs a WARNING each start. Keep the engine
+        # keyless: a key would put /metrics (the scrape feeds the Grafana boards and alerts) and
+        # agentgateway's inference calls behind it, and the flag is a startup error together with a key.
+        DO_NOT_USE_UNLESS_YOU_KNOW_WHAT_YOU_ARE_DOING_enable_remote_dashboard_access_without_apikey: true
       memory:
         gpu-headroom-mib: 1536 # Leaves 1.5 GiB VRAM free for Jellyfin and FileFlows (DgpuVramLow watches it).
       scheduler:
