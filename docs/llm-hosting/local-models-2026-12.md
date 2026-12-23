@@ -4,7 +4,7 @@ One radiance process on control-1's R9700 (gfx1201, 32 GB, 210 W cap) serves two
 
 | Use | Model | Why |
 | --- | --- | --- |
-| Agents, chat, anything with more than one user | `qwen-4` | Twice Muse's speed for one request, 2.5 times at 16, and 1M context |
+| Agents, chat, anything with more than one user | `qwen-4` | Twice Muse's speed for one request, 2.6 times at 8 (Muse's cap), and 1M context |
 | Hard coding and single questions where quality matters more | `muse-1.5` | Best scores of all models tested here, and it fits the card |
 
 ## Scores
@@ -43,7 +43,7 @@ Mistral with 4-bit experts finished only BFCL, with 36 of 40: at its speed besid
 ## Swapping
 
 - The two do not fit on the card together. A request for one that is not loaded takes the card once the current one has served its quantum (5-30 s) and drained (30 s; open streams are then cut). Under mixed traffic they swap back and forth, so keep automated clients on `qwen-4`.
-- Measured on 2026-12-20 with this config and image, `muse-1.5` and `qwen-4` in turn: the first answer after a swap takes 18-19 s for qwen-4 and 21-26 s for Muse.
+- Measured on 2026-12-20 on `ghcr.io/tanguille/radiance:2.11.0-muse15`, `muse-1.5` and `qwen-4` in turn: the first answer after a swap takes 18-19 s for qwen-4 and 21-26 s for Muse.
 - The leaving model unloads (`park: unload`) and saves its prefix cache, so the pod pins one model's host memory at a time.
 - Host memory decides whether a model loads: the engine keeps 8 GiB of the node free (`host-floor-mib`), so on control-1 a model can pin about 24.5 GiB. One that does not fit answers with HTTP 500 until memory frees up. qwen-4 sat exactly on that line with a 16 GiB prefix cache tier and failed for minutes after several restarts on 2026-12-20; the tier is 12 GiB since (22.0 GiB pinned). Muse pinned 27.5 GiB with that tier and left the node 6 GiB, so it has 4 GiB (19.5 GiB pinned, 14 GiB left free).
 - Equal priority, no `ttl`. `warm-up: false`: nothing loads at start, and the first request waits for its load (up to `load-timeout`, 120 s).
@@ -68,7 +68,7 @@ The engine takes only `--config`: llmkube renders it from `spec.radianceConfig` 
 ## muse-1.5
 
 - Weights: [freqmodn/Muse-Glimmer-1.5-30B-iq4r-v4-df2](https://huggingface.co/freqmodn/Muse-Glimmer-1.5-30B-iq4r-v4-df2), calibrated IQ4R-V4 with the DFlash2 drafter, 26.2 GB. Against our 5-bit build over 42,655 positions it picks the same token 93.8% of the time (keptn 94.9%, the INT4 build 91.2%) at perplexity 4.177 against 4.182.
-- Chosen over [keptn's one-card file](https://huggingface.co/keptn/muse-glimmer-1.5-30b-ktq): same 365 of 400, but it reads prompts 58% faster, answers first in 211 ms against 302 and needs no third-party plugins. keptn's is 11 to 16% faster from 4 requests up, and its uncensored twin runs at the same speed. Again on stock 2.12.0 (2026-12-22) against keptn's second revision (m555, plugins r0.7.4): quick QualityBench 334 against 332 of 400, prompts read at 2.2K against 1.4K tok/s, keptn's 7 to 20% faster at 4 to 8 requests.
+- Chosen over [keptn's one-card file](https://huggingface.co/keptn/muse-glimmer-1.5-30b-ktq): same 365 of 400, but it reads prompts 58% faster, answers first in 211 ms against 302 and needs no third-party plugins. keptn's is 11 to 16% faster from 4 requests up, and its uncensored twin runs at the same speed. Again on stock 2.12.0 (2026-12-22) against keptn's second revision (m555, plugins r0.7.4): quick QualityBench 362 against 362 of 400 (GSM8K recounted as above; 3 below the 2.11.0 runs, within the noise between runs), prompts read at 2.2K against 1.4K tok/s, keptn's 7 to 20% faster at 4 to 8 requests.
 - The 4-bit build from Meta's INT4 files decodes 9 to 23% faster but follows the 5-bit model less closely and needs two more engine patches.
 - `draft-hybrid: "on"` gave 218 against 141 tok/s on a 20K repetitive context and 151 against 92 on a code edit, and little on chat (65 against 62; 5-bit build).
 - Rehearsed beside qwen-4 on 2026-12-20: tools 12/12 single and concurrent, vision 2/2, 0 of 32 tool-call replies leaked a header, and 5 of 5 codes found in 17K, 50K and 154K tokens of normal text. `qualitygate.py needle --chat-needles` does not work for it: Muse recites that test's random words in its thinking until the token budget ends, at any length.
