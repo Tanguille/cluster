@@ -68,7 +68,7 @@ box has no `gh`/`GITHUB_TOKEN`, so there it is the only route.
 
 - A workload is named after the release alone when it has one controller (`opencode`, not `opencode-app`); the controller name is appended only with several controllers.
 - `automountServiceAccountToken` defaults to `false`; an app that omits it mounts no token.
-- A route without `rules` gets its backend from the service matching the route identifier.
+- A route without `rules` works only with exactly one enabled service, and uses that one whatever its identifier; with several services, name the backend.
 - A `persistence` entry without `globalMounts` or `advancedMounts` mounts at `/<key>` in every container (`configMap` and `secret` volumes read-only).
 - A `chartRef` to `app-template` needs no `namespace`: the OCIRepository exists in every app namespace.
 - Chart-made `configMaps` roll the pod through a `checksum/configMaps` annotation over their `data` (not `binaryData`); Reloader is only for ConfigMaps and Secrets made outside the chart.

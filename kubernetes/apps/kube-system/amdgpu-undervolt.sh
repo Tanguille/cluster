@@ -92,6 +92,36 @@ apply_profile() {
     fi
 }
 
+# apply_fan_curve: ACOUSTIC_TARGET_RPM up to FAN_RAMP_START_C, then linear to ACOUSTIC_LIMIT_RPM at
+# FAN_RAMP_END_C, on the hotter of junction and memory (the firmware loop only sees junction).
+# Speeds up at once and slows down 100 rpm per tick, so it does not hunt audibly.
+# An unreadable sensor counts as FAN_RAMP_END_C.
+apply_fan_curve() {
+    fan_node="$card/gpu_od/fan_ctrl/acoustic_target_rpm_threshold"
+    hot=0
+    for sensor in temp2_input temp3_input; do
+        t=$(cat "$hw/$sensor" 2>/dev/null) || t=
+        [ -n "$t" ] || t=$((FAN_RAMP_END_C * 1000))
+        t=$((t / 1000))
+        [ "$t" -le "$hot" ] || hot=$t
+    done
+    if [ "$hot" -le "$FAN_RAMP_START_C" ]; then
+        rpm=$ACOUSTIC_TARGET_RPM
+    elif [ "$hot" -ge "$FAN_RAMP_END_C" ]; then
+        rpm=$ACOUSTIC_LIMIT_RPM
+    else
+        rpm=$((ACOUSTIC_TARGET_RPM + (ACOUSTIC_LIMIT_RPM - ACOUSTIC_TARGET_RPM) * (hot - FAN_RAMP_START_C) / (FAN_RAMP_END_C - FAN_RAMP_START_C)))
+        rpm=$((rpm / 100 * 100))
+    fi
+    # Read back instead of remembered, so a GPU reset that drops the setting is corrected.
+    cur=$(tr -d '\000' <"$fan_node" 2>/dev/null | awk 'NR==2{print $1; exit}') || cur=
+    [ "$rpm" != "$cur" ] || return 0
+    if [ -n "$cur" ] && [ "$rpm" -lt "$((cur - 100))" ]; then
+        rpm=$((cur - 100))
+    fi
+    apply_fan_setting "$fan_node" "$rpm"
+}
+
 # Instant query, prints the single value or nothing. PromQL here must not contain + & or %.
 q() {
     { wget -qO- -T 10 --post-data "query=$1" "$VM" 2>/dev/null || true; } |
@@ -104,12 +134,20 @@ cmp() {
 }
 
 # A malformed value would only fail inside the loop under set -u; refuse it up front instead.
-for w in "$EFFICIENCY_WATTS" "$BALANCED_WATTS"; do
-    if ! echo "$w" | grep -Eq '^[0-9]+$'; then
-        log "invalid watts '$w': want a whole number, e.g. 210"
+for n in "$EFFICIENCY_WATTS" "$BALANCED_WATTS" "$ACOUSTIC_TARGET_RPM" "$ACOUSTIC_LIMIT_RPM" "$FAN_RAMP_START_C" "$FAN_RAMP_END_C"; do
+    if ! echo "$n" | grep -Eq '^[0-9]+$'; then
+        log "invalid value '$n': want a whole number, e.g. 210"
         exit 1
     fi
 done
+if [ "$FAN_RAMP_END_C" -le "$FAN_RAMP_START_C" ]; then
+    log "invalid FAN_RAMP_END_C '$FAN_RAMP_END_C': want more than FAN_RAMP_START_C ($FAN_RAMP_START_C)"
+    exit 1
+fi
+if [ "$ACOUSTIC_LIMIT_RPM" -lt "$ACOUSTIC_TARGET_RPM" ]; then
+    log "invalid ACOUSTIC_LIMIT_RPM '$ACOUSTIC_LIMIT_RPM': want at least ACOUSTIC_TARGET_RPM ($ACOUSTIC_TARGET_RPM)"
+    exit 1
+fi
 if ! echo "$VOLTAGE_OFFSET_MV" | grep -Eq '^-?[0-9]+$'; then
     log "invalid VOLTAGE_OFFSET_MV '$VOLTAGE_OFFSET_MV': want a whole number, e.g. -100"
     exit 1
@@ -121,15 +159,20 @@ until find_card; do
 done
 echo manual >"$card/power_dpm_force_performance_level"
 apply_fan_setting "$card/gpu_od/fan_ctrl/fan_target_temperature" "$FAN_TARGET_TEMP_C"
-apply_fan_setting "$card/gpu_od/fan_ctrl/acoustic_target_rpm_threshold" "$ACOUSTIC_TARGET_RPM"
 apply_fan_setting "$card/gpu_od/fan_ctrl/acoustic_limit_rpm_threshold" "$ACOUSTIC_LIMIT_RPM"
-
 set_offset "$VOLTAGE_OFFSET_MV"
 apply_profile efficiency startup
 profile=efficiency
 changed=$(date +%s)
 solar=0
 ups_block=1
+
+# Its own loop, so slow queries or a bench hold never delay cooling. "|| true" turns set -e off inside:
+# a write rejected during a GPU reset is logged by apply_fan_setting and retried next tick.
+while :; do
+    apply_fan_curve || true
+    sleep 30
+done &
 
 # Balanced while 200W solar surplus is exported (5 min to set, 5 min of 100W import to
 # clear), 15 min dwell. UPS danger (85% over 5 min, OB/LB/OVER) or missing data forces

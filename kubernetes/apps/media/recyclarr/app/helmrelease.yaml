@@ -278,7 +278,7 @@ spec:
       enabled: true
       # State changes about once a day.
       interval: 5m
-    # Request just below the measured server average (144Mi); v8 syncs broke 512Mi, hence the limit.
+    # v8 syncs broke a 512Mi limit.
     resources:
       requests:
         cpu: 10m

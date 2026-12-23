@@ -1,0 +1,31 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: agentgateway-ingress-deny
+spec:
+  # The admin listener has no login: deny every pod but envoy-internal's, whose route has the SSO (a deny beats any allow).
+  endpointSelector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: agentgateway
+  ingressDeny:
+    - fromEndpoints:
+        - matchExpressions:
+            - key: io.kubernetes.pod.namespace
+              operator: Exists
+            - key: io.kubernetes.pod.namespace
+              operator: NotIn
+              values:
+                - network
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+          matchExpressions:
+            - key: gateway.networking.k8s.io/gateway-name
+              operator: NotIn
+              values:
+                - envoy-internal
+      toPorts:
+        - ports:
+            - port: "15000"
+              protocol: TCP

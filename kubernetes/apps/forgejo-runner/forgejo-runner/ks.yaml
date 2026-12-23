@@ -4,9 +4,8 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: forgejo-runner
-  namespace: &namespace forgejo-runner
+  namespace: forgejo-runner
 spec:
   interval: 1h
   path: ./kubernetes/apps/forgejo-runner/forgejo-runner/app
   prune: true
-  targetNamespace: *namespace

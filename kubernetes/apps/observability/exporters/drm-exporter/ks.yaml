@@ -4,7 +4,7 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: drm-exporter
-  namespace: &namespace observability
+  namespace: observability
 spec:
   dependsOn:
     - name: generic-device-plugin
@@ -12,4 +12,3 @@ spec:
   interval: 1h
   path: ./kubernetes/apps/observability/exporters/drm-exporter/app
   prune: true
-  targetNamespace: *namespace

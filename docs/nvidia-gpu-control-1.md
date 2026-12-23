@@ -109,8 +109,7 @@ llmkube (`accelerator: cuda`, one time-slice each), image
 `server-cuda13`. Its PTX loads on Turing because toolkit 1.19.1 or newer injects the
 image's forward-compat `libcuda`; an older toolkit fails with "unsupported PTX toolchain"
 ([llama.cpp #31503](https://github.com/ggml-org/llama.cpp/issues/31503)). All three services were
-tested on the extension's v1.19.1; Talos 1.15 moves the toolkit to the GPU Operator's. The first run used `server-cuda` (CUDA 12.8, b12407) and is kept
-below for comparison; rolling back means pinning that image again.
+tested on the extension's v1.19.1; Talos 1.15 moves the toolkit to the GPU Operator's.
 
 ### Decider Flash v1.3, 2026-11-23
 
@@ -140,40 +139,25 @@ matched across passes. The table pools the two passes for each mode.
 
 Flash ran fully on the GPU until 2026-12-20: 4088 MiB after warm-up, against 2828–2838 MiB with CPU output. It
 uses CPU output again now, to make room for [recognize](#recognize-on-demand).
-The board had 1787 MiB free with the miner paused. After rollout, one overlapping request to each of Flash,
-EmbeddingGemma and BGE succeeded. The lowest of 50 GPU readings was 1793 MiB free. Pearl stayed idle because
-UPS load and the R9700 junction temperature blocked startup. See [Pearl's gate](pearl-solar-mining.md#gate) for the mining margin.
+See [Pearl's gate](pearl-solar-mining.md#gate) for the mining margin.
 
 With the default HTTP startup check, the first typed request exceeded 8-ball's 20-second timeout. The startup
 probe now posts a typed question before Kubernetes sends traffic. On a cached restart with CPU output the first
 plugin request took 312 ms.
 
-### Original D3-nano deployment
+### VRAM, slots and JIT cache
 
-Flash replaced d3-nano on 2026-11-24 (#7255); its rollback Model was removed on 2026-12-03.
+Per-process VRAM (`nvidia-smi --query-compute-apps` in each pod):
 
-Per-process measurements after the CUDA 13 migration (`nvidia-smi --query-compute-apps` in each pod) and in the first CUDA 12.8 pods:
+| Service | Flags | VRAM MiB |
+| --- | --- | --- |
+| embeddinggemma-2 Q8_0 | 8 slots, ubatch 8192, `-fa on` | 1344 |
+| bge-reranker-v2-m3 Q8_0 | 4 slots x 2048, `-fa on` | 500 |
 
-| Service | Flags | VRAM MiB, CUDA 13 | CUDA 12.8 |
-| --- | --- | --- | --- |
-| embeddinggemma-2 Q8_0 | 8 slots, ubatch 8192, `-fa on` | 1344 | 1388 (weights 144, compute 1088) |
-| bge-reranker-v2-m3 Q8_0 | 4 slots x 2048, `-fa on` | 500 | 510 |
-| d3-nano Q8_0 | 2 x 4096, ubatch 2048 | 2386 | 2390 (weights 1908, KV 96, recurrent 39, compute 224) |
-| All three loaded | | 4227 of 7785 (DCGM), 3558 MiB (3.5 GiB) spare | peak 4292, 3494 spare |
-
-CUDA 13 costs the same VRAM as 12.8. The throwaway test pods before the merge showed about 1.1 GiB
-more (2064 and 2848 MiB for the embedder and d3-nano) because they loaded the models with `-hf`, which
-also pulled each repo's vision projector; production loads the plain GGUF. The concurrent-load peak
-was not re-measured on CUDA 13.
-CUDA 13 latency, serial, after the first request: rerank of 15 documents p50 0.12 s, p95 0.13 s
-(0.39 s p95 on 12.8); 20 embeddings 0.12 s median; d3 effort decisions p50 0.048 s, p95 0.061 s.
-Slots (CUDA 13, same VRAM either way): the reranker at 4 slots (context 8192) takes 0.06 s p50 for 15
+Slots (same VRAM either way): the reranker at 4 slots (context 8192) takes 0.06 s p50 for 15
 documents instead of 0.12 s, and p95 0.20 s instead of 0.50 s under 4 concurrent callers; the embedder
 at 8 slots (context 65536) takes 0.87 s for the 194-item batch instead of 1.13 s, and a single query
 sent during that batch p95 0.72 s instead of 0.90 s.
-Outputs matched the former iGPU services: embeddings cosine >= 0.9997, rerank scores within 0.03 with
-the same order, d3 picks the same effort with probabilities within 0.011.
-
 Each process also holds ~110 MiB of CUDA context and ~1 GiB of host RSS (0.3-0.4 GiB anonymous,
 the rest mmapped model pages). llama.cpp allocates its buffers at load, so VRAM is flat under load.
 `NvidiaVramLow` fires when total minus used stays below 512 MiB for 10 minutes, except while
@@ -185,12 +169,6 @@ embedder took 59 s to load and 27 s for its first request; with a warm cache 1.3
 `CUDA_CACHE_PATH` points into a per-service subPath of the RWX model-cache PVC
 (`cuda-cache/<service>`, under 0.15 GiB each), so a restart or a node move stays warm and the
 server cannot write the model files. A driver bump rebuilds it once.
-
-Against the iGPU services (same inputs): embeddings cosine >= 0.9998, bge scores within 0.11
-logit, d3-nano identical on the 8-ball bench (27 wrong of 1119) and the effort prompts. Latency:
-194 x 400-char embeddings 0.9 s (7.4 s on the iGPU), rerank of 15 x 1024-char docs p95 0.39 s
-idle and 0.97 s beside embedder load, d3 effort decisions p50 0.05 s idle, 0.12 s under load.
-Board power reached 165 W under the combined load.
 
 The embedder switched in place: `embeddinggemma-2` is the CUDA service with the same name,
 Service and GGUF, so the stored vectors and every consumer stayed valid.

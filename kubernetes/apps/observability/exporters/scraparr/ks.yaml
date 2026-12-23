@@ -4,9 +4,8 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: scraparr
-  namespace: &namespace observability
+  namespace: observability
 spec:
-  targetNamespace: *namespace
   interval: 30m
   path: ./kubernetes/apps/observability/exporters/scraparr/app
   prune: true

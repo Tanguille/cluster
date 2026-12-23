@@ -7,6 +7,7 @@
 - Use `${SECRET_DOMAIN}` for URLs; never hardcode domains.
 - Use YAML anchors only within one `---` document; Kustomize does not resolve anchors across documents.
 - Store secrets with SOPS; never commit plaintext secrets or `age.key`.
+- Child `ks.yaml` files omit `targetNamespace`: `kubernetes/components/common` sets it to the directory's namespace and overwrites any other value, so an object for another namespace belongs in that namespace's directory.
 - Child `ks.yaml` files omit `sourceRef`, and plain GrafanaDashboards omit `instanceSelector`/`allowCrossNamespaceImport`: the cluster-apps defaults patch (`kubernetes/flux/cluster/ks.yaml`) injects them, and `kubernetes/components/common` names each namespace's ExternalArtifact as the source (flux-system stays on the GitRepository), so those files fail their `$schema` standalone by design.
 - An app Kustomization's `lastAppliedRevision` is `latest@sha256:...`; compare Git SHAs with `lastAppliedOriginRevision`.
 - Use lowercase-dash Kubernetes names. Applications live under `kubernetes/apps/<namespace>/<app>/`; follow peer layouts and include `ks.yaml`. Each namespace directory is one ExternalArtifact: app files reference only their namespace directory and `kubernetes/components/`.

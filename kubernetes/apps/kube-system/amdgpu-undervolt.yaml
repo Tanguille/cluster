@@ -35,15 +35,20 @@ spec:
               value: "210"
             - name: BALANCED_WATTS
               value: "250"
-            # Auto-mode scalars, NOT fan_curve (driver 0x2E vs PMFW 0x32 mismatch on this SKU); a 70C target cost +36% rpm for ~3C mem.
-            # 82C held ~3500rpm at 250W (junction up to 102C); 76C lets it pass 4000rpm. Not edge-gated: edge 66C still ramped.
+            # Auto-mode scalars, NOT fan_curve (driver 0x2E vs PMFW 0x32 mismatch on this SKU). Above the target temp
+            # the firmware holds the acoustic target, which the script moves along the curve below.
             - name: FAN_TARGET_TEMP_C
               value: "76"
+            # Quiet speed: 250W at ~3200rpm averaged junction 88C / mem 85C (2026-10).
             - name: ACOUSTIC_TARGET_RPM
-              value: "4000"
-            # Noise cap above the target (default 5500 = fan1_max); stock settings peaked at ~4500.
+              value: "3200"
+            # fan1_max, reached only at FAN_RAMP_END_C (crit: junction 110C, mem 108C).
             - name: ACOUSTIC_LIMIT_RPM
-              value: "4500"
+              value: "5500"
+            - name: FAN_RAMP_START_C
+              value: "85"
+            - name: FAN_RAMP_END_C
+              value: "100"
           command:
             - /bin/sh
             - /scripts/amdgpu-undervolt.sh

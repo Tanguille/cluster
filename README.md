@@ -178,7 +178,7 @@ custom exporters
 <details>
 <summary>🗄️ <b>Databases</b> (namespace <code>database/</code>)</summary>
 
-CloudNative-PG (Postgres clusters with WAL archiving) · Dragonfly (Redis-compatible)
+CloudNative-PG (Postgres clusters with WAL archiving) · Klio (Postgres backup operator and server) · Dragonfly (Redis-compatible)
 
 </details>
 

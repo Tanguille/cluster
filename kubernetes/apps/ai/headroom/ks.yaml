@@ -4,9 +4,8 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: headroom
-  namespace: &namespace ai
+  namespace: ai
 spec:
   interval: 30m
   path: ./kubernetes/apps/ai/headroom/app
   prune: true
-  targetNamespace: *namespace
