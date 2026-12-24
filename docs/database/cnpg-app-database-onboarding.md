@@ -79,10 +79,11 @@ password into the app's own Secret.
     "SELECT datname, pg_catalog.pg_get_userbyid(datdba) FROM pg_database WHERE datname = '$db';"
   ```
 
-- **Extensions.** Declare them in the input's `extensions:` list. `vchord` is Renovate-tracked with its extension
-  image in `cluster.yaml`. The `vector` pin is manual and must equal the image's bundled `default_version`;
-  the `pgvector pin matches image` CI job checks it, and `ExtensionVersionDrift` fires if a database lags the
-  image. A wrong pin makes CNPG mark the Database CR not-Ready and blocks every dependent Kustomization.
+- **Extensions.** Declare them in the input's `extensions:` list. PostgreSQL, pgvector and VectorChord images
+  come from the signed Home Operations catalog pinned in `cloudnative-pg/app/catalog.yaml`. Review the
+  PostgreSQL and extension images together when updating the digest, since a catalog change can roll the
+  cluster. The `pgvector pin matches image` CI job checks the `vector` pin against the catalog image, and
+  `ExtensionVersionDrift` fires if a database lags its image. A wrong pin can block dependent Kustomizations.
 - **Startup options and poolers.** PgBouncer drops the startup `options` parameter, so settings an app
   sends that way never arrive. Set them on the role instead (`ALTER ROLE <app> SET ...`), applied once as
   superuser on the primary and lost if the role is recreated.
