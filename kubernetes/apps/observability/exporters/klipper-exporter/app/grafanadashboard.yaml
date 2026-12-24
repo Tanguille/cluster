@@ -9,4 +9,10 @@ spec:
   datasources:
     - datasourceName: prometheus
       inputName: DS_PROMETHEUS
-  url: https://raw.githubusercontent.com/scross01/prometheus-klipper-exporter/v0.18.0/example/grafana-dashboard.json
+  grafanaCom:
+    id: 26285
+    revision: 2
+  # The Snapmaker-specific chamber and purifier metrics are not scraped from the Centauri Carbon.
+  patch:
+    scripts:
+      - '.panels |= map(select(.title as $title | ["Chamber", "Stepper Drivers", "Top Cover / Purifier", "Top Cover", "Filter Remaining", "Filter Life Used", "Chamber Fan RPM", "Chamber Fan Speed"] | index($title) | not))'
