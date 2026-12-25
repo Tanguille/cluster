@@ -30,7 +30,7 @@ spec:
           (params.status.ceph.health == 'HEALTH_WARN' &&
            has(params.status.ceph.details) &&
            !params.status.ceph.details.exists(key,
-             key in ['MON_DOWN', 'OSD_DOWN', 'SLOW_OPS', 'PG_AVAILABILITY', 'PG_DEGRADED'])))
+             key in ['MON_DOWN', 'OSD_DOWN', 'BLUESTORE_SLOW_OP_ALERT', 'PG_AVAILABILITY', 'PG_DEGRADED'])))
       message: Waiting for Rook to report healthy Ceph monitors, OSDs and placement groups before taking the scheduled snapshot.
 ---
 apiVersion: admissionregistration.k8s.io/v1
