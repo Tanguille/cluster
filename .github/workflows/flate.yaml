@@ -133,7 +133,7 @@ jobs:
           # Also skipped: bare names (no registry, tag or digest). Those are CRD fields like the GPU
           # operator ClusterPolicy `image:`, whose registry and version are sibling fields, and would
           # resolve to docker.io/library.
-          images=$(grep -vE '^ghcr\.io/tanguille/(finance-os|rsume)[:@]|^[^/:@]+$' <<< "$images" || true)
+          images=$(grep -vE '^ghcr\.io/(tanguille/rsume|geldland/finance-os)[:@]|^[^/:@]+$' <<< "$images" || true)
           rc=0
           while IFS= read -r image; do
             [ -n "$image" ] || continue # a private-only diff leaves nothing to pull

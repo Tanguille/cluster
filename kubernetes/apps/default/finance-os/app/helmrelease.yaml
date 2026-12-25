@@ -32,8 +32,8 @@ spec:
         initContainers:
           migrate:
             image: &image
-              repository: ghcr.io/tanguille/finance-os
-              tag: 99a1fd1@sha256:7449293d5f0df7e200a68526fc8264a0fec53faf14c3d389b10f1280e0eee5cf
+              repository: ghcr.io/geldland/finance-os
+              tag: baafe769bc1a1d120fc3052ab656b36c5f585608@sha256:eb8e04a601a72afa22b11e0bf3fb0534dea1f31eea31681d169cfa7f57c70c0f
             command: ["node", "apps/api/database/migrate.ts"]
             envFrom: &envFrom
               - secretRef:
