@@ -6,4 +6,22 @@ metadata:
   name: blackbox-exporter
 spec:
   folder: network
-  url: https://raw.githubusercontent.com/monitoring-mixins/website/master/assets/blackbox_exporter/dashboards/blackbox-exporter.json
+  url: https://raw.githubusercontent.com/monitoring-mixins/website/6657a9bf67814c5a07c33c0c28ad826fd5638e40/assets/blackbox_exporter/dashboards/blackbox-exporter.json
+  # Our probes use DNS, ICMP and plain TCP.
+  patch:
+    scripts:
+      - |
+        .panels |= (
+          (.[] | select(.title == "Probe Phases")) |= (
+            .description = "Time spent in each DNS or ICMP probe phase."
+            | .targets[0].expr |= sub("probe_http_duration_seconds"; "probe_dns_duration_seconds")
+          )
+          | map(
+              if has("targets") then
+                .targets |= map(select(.expr | test("\\bprobe_(http|ssl|tls)_") | not))
+                | select(.targets | length > 0)
+              else . end
+            )
+          | (.[] | select(.title == "Probe Duration") | .description) =
+              "Total probe duration over time for the selected instance."
+        )
