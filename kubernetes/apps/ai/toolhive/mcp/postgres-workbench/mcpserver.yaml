@@ -8,7 +8,7 @@ spec:
   image: ghcr.io/zoe-tek/postgres-workbench-mcp:0.4.0@sha256:4421af03a75097f0b8fc4a3e4129942f3c2b1736005e20f05b72fdecbb0fd04d
   # Its HTTP transports bind loopback and have no auth; stdio goes through the toolhive proxy.
   transport: stdio
-  # Upstream default, pinned: the role can read every table.
+  # Upstream default (read-only SQL), pinned so an image bump cannot loosen it.
   args:
     - --access-mode=restricted
   groupRef:
