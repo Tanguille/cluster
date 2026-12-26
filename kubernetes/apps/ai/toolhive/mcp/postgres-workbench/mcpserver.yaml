@@ -5,7 +5,7 @@ kind: MCPServer
 metadata:
   name: postgres-workbench
 spec:
-  image: ghcr.io/zoe-tek/postgres-workbench-mcp:0.4.0@sha256:4421af03a75097f0b8fc4a3e4129942f3c2b1736005e20f05b72fdecbb0fd04d
+  image: ghcr.io/zoe-tek/postgres-workbench-mcp:0.4.1@sha256:0c20502bc6074c79e055e3f505ed0a1adf2551f724f1428bc39f3253929cf41e
   # Its HTTP transports bind loopback and have no auth; stdio goes through the toolhive proxy.
   transport: stdio
   # Upstream default, pinned: the role can read every table.
