@@ -16,6 +16,6 @@ To roll back, restore the newest `pocket-id` snapshot from `kopia-s3` into a new
 
 One login per host: an app behind the gateway login has its own login switched off (`none`, `External` or anonymous), so every pod its NetworkPolicies admit gets in without a login (any pod in the cluster when it has none), and it never also gets native OIDC. Repair-critical UIs (Rook) and apps whose own login guards secrets from in-cluster pods (omniroute, unpackerr) keep theirs.
 
-The LAN is trusted: the `mcp` host and Grafana (anonymous viewer) have no login, so any LAN device can call the MCP tools and read metrics and cluster logs through them.
+The LAN is trusted: Grafana (anonymous viewer) has no login, so any LAN device can read metrics and cluster logs through it. The `mcp` host is the exception, because its tools can change things: clients send `Authorization: Bearer <key>`, the `clients` value in `kubernetes/apps/ai/toolhive/app/apikey.sops.yaml`.
 
 A gated app's Homepage widget must use the in-cluster Service URL; add a NetworkPolicy peer for Homepage when the app only admits envoy.

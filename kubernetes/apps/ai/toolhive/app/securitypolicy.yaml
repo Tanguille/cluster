@@ -1,0 +1,20 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: mcp-unified-api-key
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: mcp-unified
+  # Clients send `Authorization: Bearer <key>`; the Secret holds only the key, without `Bearer`.
+  # Pods call the vmcp-unified Service, which this does not cover.
+  apiKeyAuth:
+    credentialRefs:
+      - name: mcp-unified-api-key
+    extractFrom:
+      - headers:
+          - Authorization
+    sanitize: true
