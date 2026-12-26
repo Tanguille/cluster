@@ -5,7 +5,11 @@ kind: Cluster
 metadata:
   name: postgres16
 spec:
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:3cf030e4f55fe5cc8f1ca8b8cd8ae0de8f6a3e532500a6d6e4c13131e99f559c
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: home-operations-minimal-trixie
+    major: 19
   instances: 3
   # An image and a parameter change in one apply is refused under switchover; split them, or use restart for a major upgrade.
   # pg_upgrade keeps old extension versions: after a major upgrade, follow the ExtensionVersionDrift alert.
@@ -83,17 +87,9 @@ spec:
       failoverQuorum: true
     shared_preload_libraries:
       - "vchord.so"
-    # pgvector is bundled in the image; a mounted copy would be shadowed ($system leads extension_control_path).
     extensions:
-      # home-operations/containers packages the pgsty/vchord release for PG15-19 in one image;
-      # tensorchord publishes no pg19 image. The paths point CNPG at the PG19 dirs inside it.
+      - name: pgvector
       - name: vchord
-        image:
-          reference: ghcr.io/home-operations/vchord:1.5.0@sha256:ef7f8b68ed6b64e163fc15670f1be4d5bf560aa06c3dd8c0d910dab57994d262
-        dynamic_library_path:
-          - /usr/lib/postgresql/19/lib/
-        extension_control_path:
-          - /usr/share/postgresql/19/
   resources:
     requests:
       cpu: 500m

@@ -75,7 +75,9 @@ flux resume ks cloudnative-pg-cluster -n database
 1. Start a debug pod with database access:
 
    ```bash
-   kubectl run tmp-psql --rm -i --tty --image "$(kubectl -n database get cluster postgres16 -o jsonpath='{.spec.imageName}')" -n database -- bash
+   primary=$(kubectl -n database get cluster postgres16 -o jsonpath='{.status.currentPrimary}')
+   image=$(kubectl -n database get pod "$primary" -o jsonpath='{.spec.containers[?(@.name=="postgres")].image}')
+   kubectl -n database run tmp-psql --rm -i --tty --image "$image" -- bash
    ```
 
 2. Connect as `postgres` and fix permissions if needed:
