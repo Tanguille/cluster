@@ -53,7 +53,7 @@ spec:
     # (docs/llm-hosting/local-models-2026-12.md#swapping).
     config: |
       server:
-        kernels: ktqi,libr4d_museglimmer,libr4d,libavx # libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk).
+        kernels: ktqi,libr4d_museglimmer,libr4d,libavx,spechub # libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk); spechub supplies DFlash coupling.
         # The dashboard's reads (GET /history, /sessions, /graph, /server_info) are loopback-only without
         # server.api-key, and Envoy reaches the pod off-loopback, so the dashboard answered its
         # "no API key" notice from other devices. The flag opens the read-only GET dashboard and status
