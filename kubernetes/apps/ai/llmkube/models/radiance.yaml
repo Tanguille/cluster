@@ -22,6 +22,20 @@ spec:
   runtime: radiance
   # Bench gates after a bump: docs/llm-hosting/local-models-2026-12.md.
   image: docker.io/stilldeadcode/radiance:2.14.0@sha256:4ffffc0fc6415aedb17a276ee1eb28c2e49bb73b7756714040c02ae59ef571b2
+  # The plugins are not part of the stock image; fail startup if the pinned archive cannot be verified.
+  command:
+    - /bin/sh
+    - -ec
+    - |
+      curl -fsSL --retry 3 --max-time 300 -o /tmp/ktq.tar.gz https://git.stilldeadco.de/ktquant/radiance-ktq/releases/download/ktq-2.13.0-r0.7.10/radiance-ktq-2.13.0-r0.7.10-linux-x86_64-gfx1201.tar.gz
+      echo '20d217258445974d7f4e7030377b61c696c371b82273a6a75ae57ad2974437b0  /tmp/ktq.tar.gz' | sha256sum -c -
+      mkdir -p /tmp/ktq
+      tar -xzf /tmp/ktq.tar.gz --strip-components=1 -C /tmp/ktq
+      rm /tmp/ktq.tar.gz
+      exec /opt/radiance/bin/radiance --config /etc/llmkube/radiance/config.yaml
+  env:
+    - name: RADIANCE_HOME
+      value: /tmp/ktq:/opt/radiance/share/radiance
   # Roll only when vllm:num_requests_running is 0, else after 15 min.
   rolloutPolicy:
     waitForIdle: true
@@ -39,7 +53,7 @@ spec:
     # (docs/llm-hosting/local-models-2026-12.md#swapping).
     config: |
       server:
-        kernels: libr4d,libavx # libr4d first; libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk).
+        kernels: ktqi,libr4d_museglimmer,libr4d,libavx # libavx gathers qwen-4's n-gram table on the host (ngram-placement: disk).
         # The dashboard's reads (GET /history, /sessions, /graph, /server_info) are loopback-only without
         # server.api-key, and Envoy reaches the pod off-loopback, so the dashboard answered its
         # "no API key" notice from other devices. The flag opens the read-only GET dashboard and status
@@ -76,8 +90,10 @@ spec:
               min-tokens: 1048576 # Four full sessions. Recompute on a .rad or headroom change.
           max-num-seqs: 8 # 16 added only 15% over 8 on 2.12.0 (285 against 247 tok/s, BetterBench 2026-12-22).
           max-num-batched-tokens: 4096
-          draft-window: adaptive # DFlash2 at its own depth (15).
-          draft-hybrid: "on" # Also drafts from the prompt: up to twice as fast on long repetitive contexts and code edits.
+          num-speculative-tokens: auto
+          draft-coupling: "on"
+          draft-verify: block
+          embedding-placement: ram
           reasoning-effort: high # For requests that name no effort; what the scores were measured at.
           reasoning-effort-map:
             none: low # Muse always thinks.

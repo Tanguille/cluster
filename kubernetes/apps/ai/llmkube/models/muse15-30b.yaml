@@ -9,7 +9,7 @@ spec:
   storageClassName: openebs-hostpath
   resources:
     requests:
-      # The .rad is 26.2 GB.
+      # The .rad is 28.6 GB.
       storage: 32Gi
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
@@ -18,15 +18,14 @@ kind: Model
 metadata:
   name: muse15-30b
 spec:
-  # Muse Glimmer 1.5 30B in calibrated IQ4R-V4 with its DFlash2 drafter. Best QualityBench score of the versions tested
-  # on this card (docs/llm-hosting/local-models-2026-12.md#muse-15).
-  source: hf://freqmodn/Muse-Glimmer-1.5-30B-iq4r-v4-df2@b2b91650da83eed44b0220d4d219de6f0081925b
+  # KTQ v2.3 m595: the v2.2 m595 scored highest in the microBenchmark; v2.3 is a new quantization.
+  source: hf://ktquant/muse-glimmer-1.5-30b-ktq@e2166990a64c2cd77a291304dcf4b59078b74210
   format: custom
-  quantization: IQR-V4
+  quantization: KTQ-v1
   files:
-    - muse-glimmer-1.5-30b-iq4r-v4-df2.rad
+    - muse-glimmer-1.5-30b-ktq-v1-m595-dflash2.rad
   fileSha256:
-    muse-glimmer-1.5-30b-iq4r-v4-df2.rad: f5021f6ed3d0ad3ae39a2cd1dc62c3b7659a8d69c53f6da70200f023608cd124
+    muse-glimmer-1.5-30b-ktq-v1-m595-dflash2.rad: a074ffba77df6706760271af22e193e408ae12b71141e629cb095c979df83270
   hardware:
     accelerator: rocm
     gpu:
