@@ -12,7 +12,7 @@ spec:
 
   values:
     defaultPodOptions:
-      # The image's USER is the name "blocklist", which runAsNonRoot can't verify
+      # The image runs as numeric 1000:1000; pin the same uid and gid explicitly
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -28,7 +28,7 @@ spec:
           app:
             image:
               repository: ghcr.io/wolffcatskyy/crowdsec-blocklist-import
-              tag: 3.9.0
+              tag: 3.10.0
             env:
               CROWDSEC_LAPI_URL: https://crowdsec-service.security.svc.cluster.local:8080
               # Chart-issued client certs: agent-ou writes decisions, bouncer-ou reads them for dedup
