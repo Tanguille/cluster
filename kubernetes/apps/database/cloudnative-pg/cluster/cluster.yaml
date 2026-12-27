@@ -71,6 +71,8 @@ spec:
       # ~5,400 distinct statements tracked; the 5000 default would evict.
       # Any pg_stat_statements.* parameter makes CNPG preload the library and create the extension.
       pg_stat_statements.max: "7500"
+      # Utility statements are stored with their literals, role password hashes included.
+      pg_stat_statements.track_utility: "off"
       # pg_stat_io and pg_stat_wal timings were 0, so IO and fsync stalls were invisible.
       track_io_timing: "on"
       track_wal_io_timing: "on"

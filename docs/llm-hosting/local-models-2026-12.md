@@ -40,6 +40,10 @@ Mistral with 4-bit experts finished only BFCL, with 36 of 40: at its speed besid
 - The quick tier is close to its ceiling for these models: 317 of the 400 questions are right in all seven runs. Two qwen-4 runs alone differ on 22.
 - Full LiveCodeBench v6 separates them better: Muse 5-bit solved 129 of 143, qwen-4's three full runs 87, 94 and 89 of the same. On the 102 questions both Muse builds answered, 5-bit solved 91 and the INT4 build 89, qwen-4 66 and 67.
 
+### microBenchmark (Radiance 2.13, 2026-12)
+
+The 48-task text-only `extreme` microBenchmark, six models, the seed-43 repeat and the KTQ candidates are in [microbenchmark-2026-12.md](microbenchmark-2026-12.md). On seed 42 both Muse builds led the stock runs (29 and 28 of 48; overall 60.62 and 58.54), ahead of NemoChonk (26 each; 54.79 and 50.62); qwen-4 passed 6 and 7 of 48, hitting the 32K cap 17 and 10 times. The KTQ-V1-Next `m382` matched NemoChonk's 26/48 (overall 52.5), and the stable `r0.7.8` Muse `m595` scored 34/48 (overall 63.65), but its paired gain over legacy Muse (seed 42 29/48, seed 43 31/48) is not statistically significant (p 0.18 and 0.51) and `agentic_tools` stayed at 1/8. That suite did not change production: qwen-4 stays primary and `muse-1.5` stays on demand.
+
 ## Swapping
 
 - The two do not fit on the card together. A request for one that is not loaded takes the card once the current one has served its quantum (5-30 s) and drained (30 s; open streams are then cut). Under mixed traffic they swap back and forth, so keep automated clients on `qwen-4`.
