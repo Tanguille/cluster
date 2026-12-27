@@ -12,7 +12,7 @@ spec:
 
   values:
     defaultPodOptions:
-      # The image's USER is the name "blocklist", which runAsNonRoot can't verify
+      # The image runs as numeric 1000:1000; pin the same uid and gid explicitly
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
