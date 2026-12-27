@@ -19,12 +19,6 @@ spec:
       postgres:
         url: jdbc:postgresql://pgbouncer-session.database.svc.cluster.local:5432/miru?sslmode=require
         user: miru
-    mediaServers:
-      features:
-        music:
-          enabled: true
-        liveTv:
-          enabled: true
     podLabels:
       egress.home.arpa/postgres: allow
     server:
