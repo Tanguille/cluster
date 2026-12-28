@@ -7,6 +7,7 @@ on:
     branches: ["main"]
     paths:
       - .github/workflows/pgvector-pin.yaml
+      - kubernetes/apps/database/cloudnative-pg/app/catalog.yaml
       - kubernetes/apps/database/cloudnative-pg/cluster/cluster.yaml
       - kubernetes/apps/database/cloudnative-pg/databases/resourceset.yaml
 
@@ -18,7 +19,7 @@ permissions:
   contents: read
 
 jobs:
-  # Bundled pgvector shadows mounted extension images, so the pin must match the image.
+  # Database extension pins must match the version shipped by the selected catalog.
   pgvector-pin:
     name: pgvector pin matches image
     runs-on: ubuntu-latest
@@ -28,15 +29,24 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Compare pin with the image
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          cache: false
+          install_args: aqua:google/go-containerregistry aqua:mikefarah/yq
+
+      - name: Compare pin with the catalog image
         run: |
           set -euo pipefail
           cluster=kubernetes/apps/database/cloudnative-pg/cluster/cluster.yaml
           rset=kubernetes/apps/database/cloudnative-pg/databases/resourceset.yaml
-          img=$(yq -e '.spec.imageName' "$cluster")
-          # sh for the glob: the path carries the PostgreSQL major.
-          want=$(docker run --rm --entrypoint sh "$img" -c \
-            "sed -n \"s/^default_version = '\(.*\)'/\1/p\" /usr/share/postgresql/*/extension/vector.control")
+          source=kubernetes/apps/database/cloudnative-pg/app/catalog.yaml
+          artifact=$(yq -e 'select(.kind == "OCIRepository") | (.spec.url | sub("^oci://", "")) + "@" + .spec.ref.digest' "$source")
+          img=$(crane export "$artifact" - | tar -xO catalog.yaml |
+            CLUSTER="$cluster" yq -e 'load(strenv(CLUSTER)).spec.imageCatalogRef as $ref |
+              select(.metadata.name == $ref.name) | .spec.images[] | select(.major == $ref.major) |
+              .extensions[] | select(.name == "pgvector") | .image.reference' -)
+          want=$(crane export --platform linux/amd64 "$img" - | tar -xO share/extension/vector.control |
+            sed -n "s/^default_version = '\([^']*\)'/\1/p")
           got=$(yq -e '.spec.inputs[].extensions[] | select(.name == "vector") | .version' "$rset" | sort -u)
           echo "image ${img} ships vector ${want}; ResourceSet pins ${got}"
           [ "$want" = "$got" ] || { echo "::error::vector pin '${got}' != image default_version '${want}'"; exit 1; }
