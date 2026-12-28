@@ -11,15 +11,14 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: &app <app-name>
-  namespace: &namespace <namespace>
+  namespace: <namespace>
 spec:
-  targetNamespace: *namespace
   interval: 30m
   path: ./kubernetes/apps/<namespace>/<app-name>/app
   prune: true
   # sourceRef comes from the cluster-apps defaults patch (kubernetes/flux/cluster/ks.yaml: kind and
-  # namespace) and kubernetes/components/common (name: the namespace's ExternalArtifact), which
-  # overwrite any value set here; the patch does the same to a plain GrafanaDashboard's instanceSelector
+  # namespace) and kubernetes/components/common (name: the namespace's ExternalArtifact; it also sets
+  # targetNamespace), which overwrite any value set here; the patch does the same to a plain GrafanaDashboard's instanceSelector
   # and allowCrossNamespaceImport. Without sourceRef this file fails its $schema; that is expected.
   # dependsOn:
   #   - name: <other-app>

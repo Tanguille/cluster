@@ -23,7 +23,7 @@ spec:
       instance:
         enabled: true
         spec:
-          image: ghcr.io/pocket-id/pocket-id:v3.3.0@sha256:61e663242502fd0db1207219b3837ac08e6cfa3b82c5391b22852a5fd758aa75
+          image: ghcr.io/pocket-id/pocket-id:v3.5.0@sha256:020da8d8b8c851c068fde0aa57940dd4cf85570d0970288fe6b838870b54b72b
           # Passkeys are bound to this hostname: changing it invalidates every one of them.
           appUrl: https://pocket-id.${SECRET_DOMAIN}
           analyticsDisabled: true
@@ -67,8 +67,6 @@ spec:
                     matchLabels:
                       app.kubernetes.io/name: pocket-id
                       app.kubernetes.io/instance: pocket-id
-          podSecurityContext:
-            fsGroupChangePolicy: OnRootMismatch
           resources:
             requests:
               cpu: 10m

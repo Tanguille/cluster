@@ -94,6 +94,39 @@ subjects:
     name: flux-operator-mcp
     namespace: ai
 ---
+# Flux applies its objects as cluster-admin, so changing their spec would amount to cluster-admin.
+# Every API group, so a group added to the ClusterRole above is limited too.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: flux-operator-mcp
+spec:
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["*"]
+        apiVersions: ["*"]
+        operations: [UPDATE]
+        resources: ["*/*"]
+  matchConditions:
+    - name: flux-operator-mcp
+      expression: request.userInfo.username == "system:serviceaccount:ai:flux-operator-mcp"
+  validations:
+    - expression: >-
+        !has(request.subResource) &&
+        ["finalizers", "labels", "ownerReferences"].all(k, object.metadata[?k] == oldObject.metadata[?k]) &&
+        [object, oldObject].all(o, o.spec.all(k, k == "suspend" || object.spec[?k] == oldObject.spec[?k])) &&
+        [object, oldObject].all(o, o.metadata.?annotations.orValue({}).all(k, k.startsWith("reconcile.fluxcd.io/") ||
+        k == "fluxcd.controlplane.io/reconcile" || object.metadata.?annotations[?k] == oldObject.metadata.?annotations[?k]))
+      message: only spec.suspend and the reconcile annotations can be changed here, change the rest in Git
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: flux-operator-mcp
+spec:
+  policyName: flux-operator-mcp
+  validationActions: [Deny]
+---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcptoolconfig_v1beta1.json
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: MCPToolConfig

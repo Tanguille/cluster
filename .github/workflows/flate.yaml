@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Flate
-        uses: home-operations/flate/action@618e44b5785f81a16f64217f0323f0934d638580 # v0.8.2
+        uses: home-operations/flate/action@90cd40f400e6c81eda8aaac2be9766e9181790fc # v0.8.3
 
       # All three diffs share one job: the first render warms flate's on-disk cache,
       # so the other two are near-free. Separate jobs each render from cold.
@@ -93,11 +93,12 @@ jobs:
     name: Flate - Pull Images
     runs-on: cluster-runner
     steps:
-      # Only the lockfile, for the pinned talosctl.
+      # Only the lockfile, for the pinned talosctl. From the base: it names the binary this in-cluster runner downloads and runs.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
           sparse-checkout: mise.lock
           sparse-checkout-cone-mode: false
 
@@ -132,7 +133,7 @@ jobs:
           # Also skipped: bare names (no registry, tag or digest). Those are CRD fields like the GPU
           # operator ClusterPolicy `image:`, whose registry and version are sibling fields, and would
           # resolve to docker.io/library.
-          images=$(grep -vE '^ghcr\.io/tanguille/(finance-os|rsume)[:@]|^[^/:@]+$' <<< "$images" || true)
+          images=$(grep -vE '^ghcr\.io/(tanguille/rsume|geldland/finance-os)[:@]|^[^/:@]+$' <<< "$images" || true)
           rc=0
           while IFS= read -r image; do
             [ -n "$image" ] || continue # a private-only diff leaves nothing to pull

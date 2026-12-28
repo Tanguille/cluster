@@ -23,7 +23,7 @@ with SOPS in place of 1Password.
 | `nodes/<role>/<node>.yaml.j2`           | Per-node documents (hostname, address, MAC selector, install disk, labels)|
 | `nodes/<role>/<node>.schematic.yaml`    | Optional per-node schematic override                                      |
 | `schematic.yaml`                        | Shared [Image Factory](https://factory.talos.dev) schematic               |
-| `talsecret.sops.yaml`                   | SOPS-encrypted secrets bundle (native `talosctl` format)                  |
+| `talsecret.sops.yaml`                   | SOPS-encrypted secrets bundle (native `talosctl` format plus `nut.password`) |
 | `mod.just`                              | Recipes (`just talos ...`)                                                |
 
 ## Rendering
@@ -94,8 +94,9 @@ node only picks up a new ID through an upgrade (`just talos upgrade-node` reads 
   `MINIJINJA_CONFIG_FILE` (mise sets it; the `template` recipe refuses to run without it). The default
   JSON-escapes every substitution, which silently wraps certs and versions in quotes and produces a
   config that looks right and is not.
-- `talsecret.sops.yaml` is the native `talosctl` secrets bundle, not a talhelper format. `talosctl gen
-  config --with-secrets` consumes it directly. Do not rename its keys; the templates and
+- `talsecret.sops.yaml` is the native `talosctl` secrets bundle, not a talhelper format, plus `nut.password`
+  (the UPS client on control-2 and control-3): put that back after regenerating the bundle. `talosctl gen
+  config --with-secrets` consumes the file directly. Do not rename its keys; the templates and
   `just talos talosconfig` both depend on them.
 
 ## Talos 1.14 adoption
@@ -107,24 +108,7 @@ node answered `"CRICustomizationConfig" "v1alpha1": not registered`), so `apply-
 `diff-node` both fail against a node that has not been upgraded yet. Adopt a new document only
 after tuppr has rolled every node, and re-run `diff-node` on all three before applying.
 
-### Adopted
-
-| Document | Replaces / adds |
-| --- | --- |
-| `CRICustomizationConfig` | the `machine.files` drop-in at `/etc/cri/conf.d/20-customization.part`. Editing it restarts CRI instead of needing a reboot |
-| `FilesystemTrimConfig` | fstrim, weekly. Absent means no automatic trimming at all |
-| `FilesystemScrubConfig` | `xfs_scrub`, weekly, off by default |
-| `SysctlConfig` | `machine.sysctls`, which 1.14 deprecates |
-| `UdevRulesConfig` | caps NVMe (and control-1's virtio `vd*`) `discard_max_bytes` at 256 MiB; the 2 TiB NVMe and 2 GiB virtio limits let weekly trim send multi-second discards |
-| `EtcFileConfig` | `/etc/gvisor/runsc-hostnet.toml` for the `runsc-hostnet` handler (`cri/` is a forbidden prefix). Upstream's `nfsmount.conf` (nconnect 8, 1MiB rsize/wsize) is still unadopted; our five NFS mounts run at kernel defaults |
-
-Both filesystem documents pick a stable hash-derived slot per volume per node, so the fleet does
-not scrub or trim in lockstep. That is what makes weekly safe on control-3 despite its
-thermal-shutdown history: it never runs at the same moment as its peers.
-
-Trim reaches only what the node can discard. control-2 and control-3 install to real NVMe; control-1
-is the TrueNAS VM, installs to virtio `/dev/vda` (its `nvme` devices are TrueNAS NVMe-oF
-namespaces), so its discards pass through to whatever the hypervisor does with them.
+Why each document is set is commented next to it in the templates.
 
 ### Deliberately not adopted
 
@@ -132,8 +116,9 @@ namespaces), so its discards pass through to whatever the hypervisor does with t
 | --- | --- |
 | `OOMConfig` | a PSI-expression OOM handler. Real potential here given this cluster's OOM cascades, but it changes which cgroup dies under pressure. Needs a baseline first, not a blind default |
 | `SecurityProfileConfig` | `workloadIsolation: true` (sandboxd) is a runtime change for every workload; wants its own change and its own rollback |
-| `KubeletConfig` | **blocked, not deferred.** `machine.kubelet.extraMounts` has no equivalent (`ExtraMounts()` is still `return nil` in v1.15.0-beta.1) and we bind-mount `/var/openebs/local` through it. Mutually exclusive with `machine.kubelet`. `KubeNodeConfig` is separate and adopted (1.15 section) |
+| `KubeletConfig` | **blocked, not deferred.** `machine.kubelet.extraMounts` has no equivalent (`ExtraMounts()` is still `return nil` in v1.15.0-rc.0) and we bind-mount `/var/openebs/local` through it. Mutually exclusive with `machine.kubelet`. `KubeNodeConfig` is separate and adopted (1.15 section) |
 | `SysfsConfig` / `CRIBaseRuntimeSpecConfig` | the other two v1alpha1 fields 1.14 deprecates; neither is used in this repo |
+| `EtcFileConfig` for `nfsmount.conf` | upstream sets nconnect 8 and 1 MiB rsize/wsize; our five NFS mounts run at kernel defaults |
 | `RAIDArrayConfig`, `LVM*Config`, `BGPInstanceConfig`, `VethConfig` | new capabilities, none currently needed |
 
 `VolumeConfig`'s `filesystem.xfs.minAllocationGroupSize` only affects volumes Talos formats, so it
@@ -144,23 +129,10 @@ is a wipe-time decision rather than a live one.
 With no node reporting `-k`, tuppr derives the talosctl image from the node's version again, so the
 CRs pin no `talosctl.image.tag`.
 
-| Document | Replaces / adds |
-| --- | --- |
-| `KubePrismConfig` | `machine.features.kubePrism` (mutually exclusive), plus `readinessCheck`: routes by anonymous `/readyz` instead of TCP |
-| `DiskSMARTConfig` | Talos-native SMART collection (`SMARTStatus`); off on upgraded clusters until the document exists |
-
 Every deprecated v1alpha1 section moved to its document; v1alpha1 keeps only fields with no
 replacement (`machine.type/token/ca/certSANs/logging/features.diskQuotaSupport`, `cluster.token`) and
 `machine.kubelet` (blocked, see 1.14). Each document conflicts with its legacy field, so a section
-moves whole. Behaviour is unchanged; the moves that needed care:
-
-| Documents | Replace | Note |
-| --- | --- | --- |
-| `KubeNodeConfig` | `kubelet.nodeIP`, `nodeLabels`, `allowSchedulingOnControlPlanes` | control-plane label set explicitly, no taints (the legacy shim added both) |
-| `UnattendedInstallConfig` | `machine.install` | `wipe` defaults to true, so it is set; tuppr 0.5.14 reads `installer.image` |
-| `KubeEtcdEncryptionConfig` | `secretboxEncryptionSecret` | keeps key name `key2` and the `identity` provider |
-| `KubeAPIServerConfig` + `KubeAuthenticationConfig` + 2x `KubeAuthorizerConfig` | `cluster.apiServer` | anonymous now allowed on `/livez`, `/readyz`, `/healthz` (was `--anonymous-auth=false`); authorizers explicit |
-| `KubeProxyConfig`, `KubeCoreDNSConfig` (`enabled: false`) | `proxy`, `coreDNS` | missing means enabled |
+moves whole.
 
 Not adopted: `KubeAdmissionControlConfig` (gen config's PodSecurity `baseline` would start enforcing
 cluster-wide) and `KubeAuditPolicyConfig` (the fallback is already the default Metadata policy).

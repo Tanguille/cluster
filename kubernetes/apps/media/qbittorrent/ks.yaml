@@ -4,10 +4,9 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: &app qbittorrent
-  namespace: &namespace media
+  namespace: media
 spec:
   path: ./kubernetes/apps/media/qbittorrent/app
-  targetNamespace: *namespace
   components:
     - ../../../../components/kopiur
     - ../../../../components/nfs-scaler
