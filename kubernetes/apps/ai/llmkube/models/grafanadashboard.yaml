@@ -7,3 +7,22 @@ metadata:
 spec:
   folder: ai
   url: https://codeberg.org/StillDeadcode/radiance/raw/tag/v2.13.0/deploy/grafana/radiance.json
+  patch:
+    scripts:
+      - |
+        first(.panels[] | select(.title == "Tokens per second")) as $throughput
+        | ($throughput.gridPos.y + $throughput.gridPos.h) as $row
+        | ((.panels | map(.id) | max) + 1) as $id
+        | ($throughput | .id = $id
+            | .title = "Decode tok/s while busy"
+            | .description = "Engine decode tokens per second spent in decode steps."
+            | .gridPos |= (.y = $row | .w = 24)
+            | .targets = [.targets[0]
+                | .legendFormat = "{{model_name}} · {{instance}}"
+                | .expr = "sum by (instance, model_name) (rate(radiance:decode_tokens_total{instance=~\"$instance\", model_name=~\"$model_name\"}[$__rate_interval])) / (sum by (instance, model_name) (rate(radiance:engine_step_seconds_decode_total{instance=~\"$instance\", model_name=~\"$model_name\"}[$__rate_interval])) > 0)"]
+          ) as $busy
+        | .panels |= map(
+            if .id == $throughput.id then ., $busy
+            elif .gridPos.y >= $row then .gridPos.y += $throughput.gridPos.h
+            else . end
+          )
