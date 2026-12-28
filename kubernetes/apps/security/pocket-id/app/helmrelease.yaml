@@ -10,7 +10,7 @@ spec:
     kind: OCIRepository
     spec:
       ref:
-        tag: 1.2.0
+        tag: 1.3.0
       url: oci://ghcr.io/aclerici38/charts/pocket-id-operator
   values:
     metrics:
@@ -23,7 +23,7 @@ spec:
       instance:
         enabled: true
         spec:
-          image: ghcr.io/pocket-id/pocket-id:v3.4.0@sha256:a8ea109244b62dec1384f70715ba6a9b1a3a155f86c6bcf8792a08915f85611d
+          image: ghcr.io/pocket-id/pocket-id:v3.5.0@sha256:020da8d8b8c851c068fde0aa57940dd4cf85570d0970288fe6b838870b54b72b
           # Passkeys are bound to this hostname: changing it invalidates every one of them.
           appUrl: https://pocket-id.${SECRET_DOMAIN}
           analyticsDisabled: true
