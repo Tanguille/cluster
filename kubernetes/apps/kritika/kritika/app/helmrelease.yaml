@@ -103,11 +103,15 @@ spec:
           secretKeyRef:
             name: kritika-secret
             key: admin-password
+    envFrom:
+      - secretRef:
+          name: kritika-oidc-credentials
     config:
       # PRs reviewed at once; a split review takes every free llm slot, so llm has more.
       reviewWorkers: 12
-      # Review-comment badges embed this, so it is the public webhook host; sign-in callbacks derive from it too, so auth.signIns would need /auth/ routed there.
-      webUrl: "https://kritika-webhook.${SECRET_DOMAIN}"
+      # Sign-in callbacks and cookies derive from webUrl, so it is the dashboard host; badges load from the public webhook host.
+      webUrl: "https://kritika.${SECRET_DOMAIN}"
+      badgeUrl: "https://kritika-webhook.${SECRET_DOMAIN}"
       # Index TTL; 1h (default 720h) re-onboards a re-enabled repo fast.
       indexGrace: 1h
       apps:
@@ -384,8 +388,18 @@ spec:
           - beta.kubesearch.dev
           - helm.plane.so
           - artifacts.plane.so
-      # Local admin until GitHub or OIDC is set up.
+      # Pocket ID next to the local admin, which stays as the way in when Pocket ID is down.
       auth:
         admin:
           password:
             env: ADMIN_PASSWORD
+        oidc:
+          name: Pocket ID
+          issuer: https://pocket-id.${SECRET_DOMAIN}
+          clientId:
+            env: OIDC_CLIENT_ID
+          clientSecret:
+            env: OIDC_CLIENT_SECRET
+          scopes: [openid, email, profile, groups]
+          rolesClaim: groups
+          roleMappingExpr: '"admins" in roles ? "admin" : ""'
