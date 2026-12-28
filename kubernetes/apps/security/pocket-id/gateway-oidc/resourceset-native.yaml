@@ -165,7 +165,7 @@ spec:
             clientID: CONFIG_AUTH_OIDC_CLIENT_ID
             clientSecret: CONFIG_AUTH_OIDC_CLIENT_SECRET
             issuerUrl: CONFIG_AUTH_OIDC_ISSUER_URL
-    # The dashboard's own Pocket ID sign-in (auth.oidc), beside the local admin password.
+    # The dashboard's own Pocket ID sign-in (auth.oidc), the only sign-in; no local admin password.
     # The callback is on the dashboard host, where the session cookie is scoped.
     - apiVersion: pocketid.internal/v1alpha1
       kind: PocketIDOIDCClient

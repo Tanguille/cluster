@@ -50,7 +50,7 @@ spec:
     # Aqua tool downloads cached on a per-pod emptyDir; S3 would survive rollouts but adds a storage dependency for one replica.
     gatewayCache:
       enabled: true
-    # Internal only: public dashboard with local admin is too exposed.
+    # Internal only: public dashboard with Pocket ID is too exposed.
     httpRoute:
       enabled: true
       hostnames: ["kritika.${SECRET_DOMAIN}"]
@@ -110,11 +110,6 @@ spec:
           secretKeyRef:
             name: kritika-secret
             key: github-webhook-secret
-      ADMIN_PASSWORD:
-        valueFrom:
-          secretKeyRef:
-            name: kritika-secret
-            key: admin-password
     envFrom:
       - secretRef:
           name: kritika-oidc-credentials
@@ -400,11 +395,8 @@ spec:
           - beta.kubesearch.dev
           - helm.plane.so
           - artifacts.plane.so
-      # Pocket ID next to the local admin, which stays as the way in when Pocket ID is down.
+      # Pocket ID only: without a local admin password, OIDC is the only sign-in and the sign-in page auto-redirects to it.
       auth:
-        admin:
-          password:
-            env: ADMIN_PASSWORD
         oidc:
           name: Pocket ID
           issuer: https://pocket-id.${SECRET_DOMAIN}
