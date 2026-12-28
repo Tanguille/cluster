@@ -43,10 +43,10 @@ spec:
           resources:
             requests:
               cpu: 10m
-              memory: 128Mi
-            limits:
-              # Full reviews of #5879 were OOMKilled at 1Gi.
               memory: 2Gi
+            limits:
+              # Reviews of #5879, #8395 and #8466 exceeded lower limits.
+              memory: 4Gi
     # Aqua tool downloads cached on a per-pod emptyDir; S3 would survive rollouts but adds a storage dependency for one replica.
     gatewayCache:
       enabled: true
