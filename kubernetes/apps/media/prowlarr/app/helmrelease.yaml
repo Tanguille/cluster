@@ -24,6 +24,7 @@ spec:
 
     controllers:
       prowlarr:
+        strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
