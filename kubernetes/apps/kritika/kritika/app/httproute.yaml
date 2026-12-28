@@ -27,7 +27,7 @@ spec:
         - path:
             type: PathPrefix
             value: /badges/
-    # Review comments link to webUrl/#/..., which would 404 here; the redirect keeps the fragment.
+    # Older review comments link to this host as webUrl; the redirect keeps the fragment.
     - matches:
         - path:
             type: Exact
