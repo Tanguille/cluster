@@ -169,9 +169,15 @@ version = "1.10.0"
 backend = "aqua:helmfile/helmfile"
 
 [tools."aqua:helmfile/helmfile"."platforms.linux-arm64"]
+checksum = "sha256:f285ef38633312679edd3c6d9ece29ee67c3b8fb6d7a86dcc71d40e785aaaade"
+url = "https://github.com/helmfile/helmfile/releases/download/v1.10.0/helmfile_1.10.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/helmfile/helmfile/releases/assets/965350345"
 provenance = "github-attestations"
 
 [tools."aqua:helmfile/helmfile"."platforms.linux-x64"]
+checksum = "sha256:e8fe9285ef030a569ac144d70a6c87611d32245fda64215e1da254b0736022df"
+url = "https://github.com/helmfile/helmfile/releases/download/v1.10.0/helmfile_1.10.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/helmfile/helmfile/releases/assets/965351758"
 provenance = "github-attestations"
 
 [[tools."aqua:jqlang/jq"]]
@@ -229,7 +235,7 @@ provenance = "github-attestations"
 [tools."aqua:kubescape/kubescape"."platforms.linux-x64"]
 checksum = "sha256:4b390827894f0543d83dc9bd1744907074eb034c7c40d4b803784a44b1c03563"
 url = "https://github.com/kubescape/kubescape/releases/download/v4.0.23/kubescape_4.0.23_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/kubescape/kubescape/releases/assets/896295252"
+url_api = "https://api.github.com/repos/kubescape/kubescape/releases/assets/996295252"
 provenance = "github-attestations"
 
 [[tools."aqua:mikefarah/yq"]]
