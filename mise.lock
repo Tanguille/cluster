@@ -165,18 +165,14 @@ checksum = "sha256:6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460
 url = "https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz"
 
 [[tools."aqua:helmfile/helmfile"]]
-version = "1.9.0"
+version = "1.10.0"
 backend = "aqua:helmfile/helmfile"
 
 [tools."aqua:helmfile/helmfile"."platforms.linux-arm64"]
-checksum = "sha256:4cc00f45bfab617804d442c157e9c1cf302ec762508316d2108e501717390aec"
-url = "https://github.com/helmfile/helmfile/releases/download/v1.9.0/helmfile_1.9.0_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/helmfile/helmfile/releases/assets/864925287"
+provenance = "github-attestations"
 
 [tools."aqua:helmfile/helmfile"."platforms.linux-x64"]
-checksum = "sha256:8508bb7791ec5e934810f41f5d4919677819723499153245d182294c103ba563"
-url = "https://github.com/helmfile/helmfile/releases/download/v1.9.0/helmfile_1.9.0_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/helmfile/helmfile/releases/assets/864925448"
+provenance = "github-attestations"
 
 [[tools."aqua:jqlang/jq"]]
 version = "1.8.2"
