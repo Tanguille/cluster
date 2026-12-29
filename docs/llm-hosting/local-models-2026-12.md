@@ -131,9 +131,9 @@ Each tier used its exact proposed production config. The runner copied each `con
 
 | Tier | weights VRAM | KV pool | C1 agg tok/s | C8 | C16 | C1 median decode tok/s | BFCL | HumanEval+ | MBPP+ | Sampled VRAM bench/prod |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| m470 | 16.91 GiB | 11.06 GiB | 108.64 | 238.44 | 224.93 | 132.76 | 38/40 | 17/17 | 29/37 | 30.35 / 30.34 GiB |
-| m545 | 19.17 GiB | 8.91 GiB | 91.96 | 212.27 | 216.10 | 115.95 | 39/40 | 17/17 | 31/36 | 30.32 / 30.32 GiB |
-| m595 | 20.59 GiB | 7.48 GiB | 90.16 | 219.08 | 215.90 | 112.75 | 39/40 | 17/17 | 28/34 | 30.87 / 30.32 GiB |
+| m470 | 16.91 GiB | 11.06 GiB | 108.64 | 238.44 | 224.93 | 132.75 | 38/40 | 17/17 | 29/37 | 30.35 / 30.34 GiB |
+| m545 | 19.17 GiB | 8.91 GiB | 91.96 | 212.27 | 216.10 | 115.58 | 39/40 | 17/17 | 31/36 | 30.32 / 30.32 GiB |
+| m595 | 20.59 GiB | 7.48 GiB | 90.16 | 219.08 | 215.90 | 111.27 | 39/40 | 17/17 | 28/34 | 30.87 / 30.32 GiB |
 
 C8 and C16 are aggregate tok/s. Bench/prod shows readings after the benchmark and after the production-config smoke test, respectively. Actual peaks are unknown.
 

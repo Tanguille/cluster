@@ -8,9 +8,9 @@ Completed 2026-12-29 20:25 to 21:18 CET in the approved window (evidence in `/tm
 
 | Tier | Weights | Weights VRAM | KV cache | Full-length seqs at 262144 | Sampled VRAM (bench / prod) | C1 agg tok/s | C8 agg tok/s | C16 agg tok/s | C1 median decode tok/s | BFCL | HumanEval+ | MBPP+ |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| m470 | 24.69 GB | 16.91 GiB | 11.06 GiB | 6.4 | 30.35 / 30.34 GiB | 108.64 | 238.44 | 224.93 | 132.76 | 38/40 (95.0%) | 17/17 | 29/37 |
-| m545 | 27.11 GB | 19.17 GiB | 8.91 GiB | 5.2 | 30.32 / 30.32 GiB | 91.96 | 212.27 | 216.10 | 115.95 | 39/40 (97.5%) | 17/17 | 31/36 |
-| m595 | 28.65 GB | 20.59 GiB | 7.48 GiB | 4.3 | 30.87 / 30.32 GiB | 90.16 | 219.08 | 215.90 | 112.75 | 39/40 (97.5%) | 17/17 | 28/34 |
+| m470 | 24.69 GB | 16.91 GiB | 11.06 GiB | 6.4 | 30.35 / 30.34 GiB | 108.64 | 238.44 | 224.93 | 132.75 | 38/40 (95.0%) | 17/17 | 29/37 |
+| m545 | 27.11 GB | 19.17 GiB | 8.91 GiB | 5.2 | 30.32 / 30.32 GiB | 91.96 | 212.27 | 216.10 | 115.58 | 39/40 (97.5%) | 17/17 | 31/36 |
+| m595 | 28.65 GB | 20.59 GiB | 7.48 GiB | 4.3 | 30.87 / 30.32 GiB | 90.16 | 219.08 | 215.90 | 111.27 | 39/40 (97.5%) | 17/17 | 28/34 |
 
 C1/C8/C16 are client concurrency levels. Bench/prod shows one VRAM reading after the benchmark and one after the production-config smoke test. Coding scores exclude unanswered tasks.
 
@@ -26,6 +26,12 @@ C1/C8/C16 are client concurrency levels. Bench/prod shows one VRAM reading after
 - No concurrent-transcode step ran. `window.sh` never exercised FileFlows/Jellyfin alongside inference, so the plan's "reload and inference with a representative transcode active" gate is unverified for all three tiers.
 - The 30.32–30.87 GiB samples are above the 28.4 GiB provisional ceiling in the acceptance gates, and the earlier 29.23 GiB Muse smoke was never explicitly resolved. A FileFlows transcode previously blocked a qwen-4 reload at 29.22 GiB. Verify shared-GPU headroom before revising the ceiling or reducing context.
 - HumanEval+ and MBPP+ were scored manually. QualityBench's evalplus scoring container failed under the `docker`→podman shim (it only passes `--userns=keep-id --security-opt label=disable` when the CLI is literally `podman`, so the container could not read `/cache`). `rescore.sh` re-merged the shards, padded, and re-ran `evalplus.evaluate` under podman with the cache mounted, then recomputed k/n from `items.write`. The numbers above come from that path, not from QualityBench's own scorer.
+
+### Staged for the matched window (2026-12-29 22:32 to 23:20 CET)
+
+- Qwen Unbound v1.4 (`VND3200/Qwen4-35B-A3B-Unbound-v1.4-Radiance-IQR-V4-DFlash2@22c17aed`, `qwen4-35b-a3b-unbound-v14-iqr-v4-df2.rad`, 42,247,364,608 bytes, SHA-256 `a433c1fa…d5747`) is on the `ktq-r0717-qwen` PVC (48Gi, ceph-filesystem) at `/models`, with `control-vector.gguf` (`2f81416d…626e`) and `control-vector.json` beside it. The staging pod `ktq-qwen-stage` (curl image, `sleep 21600`) mounts it and expires on its own.
+- The bench PVC `ktq-r0717-bench` (120Gi, 102 GiB used) holds the three **uncensored** KTQ v1 tiers (`af9a046c`: m470, m545, m595) and the r0.7.17 plugin tree under `plugins/`, plus the **censored** KTQ v2.3 m595 that PR #8444 pins (`ktquant/muse-glimmer-1.5-30b-ktq@e2166990`, `muse-glimmer-1.5-30b-ktq-v1-m595-dflash2.rad`, 28,646,641,664 bytes, SHA-256 `a074ffba…3270`, staged 22:34 and verified 23:30). Both m595 files are byte-distinct, so the censored-versus-uncensored comparison has both inputs on the card's PVC.
+- The manifest's `flex.kv.min-tokens` values (Muse 1,048,576; qwen-4 1,140,736) have not been re-measured on 2.14.0 + r0.7.17 against the Unbound file; the 28.84 GiB figure in the qwen-4 comment comes from Radiance 2.9.0 at a 1.33M-token floor.
 
 Worktrees: plan in `/home/tanguille/Documents/PriveProjecten/cluster` on `feat/klipper-grafana-dashboard-26285` (upstream deleted). Candidate in `/tmp/cluster-radiance-ktq` on `feat/radiance-ktq-m595`. Evidence in `.worktrees/radiance-214-evidence` on `docs/radiance-2.14-evidence` (#8501). Dashboard fix in `.worktrees/radiance-dashboard-url` on `fix/radiance-dashboard-url` (#8502).
 
