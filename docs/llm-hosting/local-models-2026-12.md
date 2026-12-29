@@ -69,6 +69,22 @@ After an image bump, from `docs/llm-hosting`: `python3 bench/qualitygate.py need
 
 The engine takes only `--config`: llmkube renders it from `spec.radianceConfig` in `kubernetes/apps/ai/llmkube/models/radiance.yaml`, with each key's reason beside it. A change rolls the pod through `rolloutPolicy`.
 
+### 2.13.0 to 2.14.0 A/B (2026-12-28)
+
+Same weights (`muse-1.5`, `qwen-4`) and production config, on a standalone pod: each engine against BetterBench quick (`--seed 42 --greedy --decode --concurrency`) and QualityBench quick (IFEval, BFCL; thinking on, 32K cap), 2.13.0 (`sha256:0e00ca2f...a0c328`) against 2.14.0 (`sha256:4ffffc0f...f571b2`).
+
+| | BetterBench 1 / 8 / 16 | QualityBench quick | held on card | settled free | load |
+| --- | --- | --- | --- | --- | --- |
+| `muse-1.5` 2.13.0 | 90 / 165 / 192 | BFCL 38/40 | 24.73 GiB | 5.6–5.8 GiB | 20.7–24.3 s |
+| `muse-1.5` 2.14.0 | 92 / 183 / 196 | BFCL 38/40 | 24.39 GiB | 7.2–7.4 GiB | 19.4–19.7 s |
+| `qwen-4` 2.13.0 | 244 / 659 / 807 | IFEval 46/55, BFCL 36/40 | 28.37 GiB | 2.2–3.0 GiB | 22.8–24.5 s |
+| `qwen-4` 2.14.0 | 253 / 658 / 846 | IFEval 45/55, BFCL 35/40 | 28.37 GiB | 3.3 GiB | 22.3–23.9 s |
+
+- All 48 requests per level succeeded on both arms. Muse IFEval was cut by the 16-minute deadline on both arms.
+- Quality moved by one item on each of qwen-4's tasks, inside the confidence interval; 2.14.0 also hit the 32K cap on 2 of 55 IFEval replies against 1 of 55, so the score understates it slightly. Muse is unchanged.
+- 2.14.0's Muse allocates 17.20 GiB against 17.54 GiB and settles with about 1.6 GiB more free; qwen-4's claim is unchanged and it also settles about 0.3 GiB freer. Speed is up at the low and high ends (Muse +11% at 8, qwen-4 +5% at 16) and level in the middle.
+- All 43 metrics the 2.14.0 Grafana dashboard queries are present in a 2.14.0 scrape; the `vllm:` compatibility names remain.
+
 ## muse-1.5
 
 - Weights: [freqmodn/Muse-Glimmer-1.5-30B-iq4r-v4-df2](https://huggingface.co/freqmodn/Muse-Glimmer-1.5-30B-iq4r-v4-df2), calibrated IQ4R-V4 with the DFlash2 drafter, 26.2 GB. Against our 5-bit build over 42,655 positions it picks the same token 93.8% of the time (keptn 94.9%, the INT4 build 91.2%) at perplexity 4.177 against 4.182.
