@@ -159,15 +159,12 @@ spec:
         globalMounts:
           - path: /ext_media
 
-      # caps transcode bursts off the node root disk
+      # caps transcode bursts off the node root disk; auto-mounted at /transcode
       transcode:
         type: emptyDir
         sizeLimit: 8Gi
-        globalMounts:
-          - path: /transcode
 
+      # auto-mounted at /tmp (in-memory) for scratch writes
       tmp:
         type: emptyDir
         medium: Memory
-        globalMounts:
-          - path: /tmp
