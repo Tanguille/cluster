@@ -1,0 +1,173 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app silo
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  valuesFrom:
+    # Provides persistence.media (type/server/path); the globalMounts below adds the mount point.
+    - kind: ConfigMap
+      name: nfs-media
+  values:
+    defaultPodOptions:
+      # VAAPI device (R9700) and the RWO config PVC are both on control-1.
+      nodeSelector:
+        kubernetes.io/hostname: control-1
+      priorityClassName: homelab-important
+      # Upstream warns long shutdowns and first-boot migrations get SIGKILLed at the default 30s.
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsUser: 568
+        runAsGroup: 568
+        runAsNonRoot: true
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+        supplementalGroups:
+          - 44 # video
+          - 226 # render: required for VAAPI on /dev/dri/renderD128
+      labels:
+        # The database namespace ingress policies only admit labeled clients.
+        egress.home.arpa/postgres: allow
+        egress.home.arpa/dragonfly: allow
+
+    controllers:
+      silo:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/home-operations/silo-server
+              tag: 0.24.0
+            env:
+              TZ: ${TIMEZONE}
+              SILO_PUBLIC_URL: https://silo.${SECRET_DOMAIN}
+              # envoy-external reaches the app through gateway pods inside the pod CIDR;
+              # without this Silo logs gateway IPs as clients.
+              SILO_TRUSTED_PROXIES: ${POD_CIDR}
+              # The metrics listener is unsafe to expose unauthenticated; ":9091" binds all
+              # interfaces and the media CiliumNetworkPolicy is the gate (vmagent only).
+              SILO_METRICS_LISTEN: ":9091"
+              SILO_HW_ACCEL: vaapi
+              SILO_HW_DEVICE: /dev/dri/renderD128
+              SILO_TRANSCODE_DIR: /transcode
+              # The default would sit next to /transcode on the config PVC; keep it on the
+              # emptyDir instead, writable with readOnlyRootFilesystem.
+              SILO_DOWNLOAD_ARTIFACT_DIR: /transcode/artifacts
+              # The home-operations image bundles the PG 18 pg_dump client, older than the
+              # postgres16 server major (19), so internal dumps would fail. CNPG scheduled
+              # backups and kopiur config snapshots cover recovery instead.
+              SILO_BACKUP_ENABLED: "false"
+              SILO_BACKUP_BEFORE_UPGRADE: "false"
+            # SECRET_KEY, DATABASE_URL and REDIS_URL come from silo-secret.
+            envFrom:
+              - secretRef:
+                  name: silo-secret
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health
+                    port: &httpPort 8090
+                  periodSeconds: 30
+                  timeoutSeconds: 10
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/ready
+                    port: *httpPort
+                  periodSeconds: 15
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health
+                    port: *httpPort
+                  periodSeconds: 10
+                  # First boot runs the SQL migrations; upstream allows up to ~20 min.
+                  failureThreshold: 120
+            resources:
+              requests:
+                cpu: 300m
+                memory: 1Gi
+                # matches the transcode emptyDir sizeLimit below; without it the transcode
+                # cache counts as 100% over request and ranks first for nodefs eviction
+                ephemeral-storage: 8Gi
+                squat.ai/dri: 1
+              limits:
+                cpu: 8
+                memory: 8Gi
+                squat.ai/dri: 1
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
+              # Writable paths are the config PVC and the emptyDir mounts below.
+              readOnlyRootFilesystem: true
+
+    service:
+      app:
+        ports:
+          http:
+            port: *httpPort
+          # Jellyfin compatibility listener (on by default) for Jellyfin clients.
+          jellyfin-compat:
+            port: 8096
+          # Audiobookshelf compatibility listener.
+          abs-compat:
+            port: 13378
+          metrics:
+            port: 9091
+
+    serviceMonitor:
+      app:
+        endpoints:
+          - port: metrics
+
+    route:
+      app:
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: Silo
+          gethomepage.dev/description: Media server (Jellyfin-compatible)
+          gethomepage.dev/group: Library
+        hostnames:
+          - "{{ .Release.Name }}.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-external
+            namespace: network
+
+    persistence:
+      config:
+        existingClaim: *app
+
+      # Mounted at /ext_media like jellyfin so library paths line up between the two.
+      media:
+        globalMounts:
+          - path: /ext_media
+
+      # caps transcode bursts off the node root disk
+      transcode:
+        type: emptyDir
+        sizeLimit: 8Gi
+        globalMounts:
+          - path: /transcode
+
+      tmp:
+        type: emptyDir
+        medium: Memory
+        globalMounts:
+          - path: /tmp
