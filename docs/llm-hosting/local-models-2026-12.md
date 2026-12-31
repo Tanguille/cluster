@@ -125,9 +125,9 @@ BetterBench reports aggregate tok/s. Held and settled free memory describe the l
 
 ### KTQ Muse tier sweep on Radiance 2.14.0 (2026-12-29)
 
-**PR #8444 is a proposal. Production still serves stock weights.** Arm C tested [uncensored ktquant Muse](https://huggingface.co/ktquant/muse-glimmer-1.5-30b-uncensored-ktq/tree/af9a046c4de970f2e9f1fa93ddf33199377bc691) (`af9a046c`) with KTQ r0.7.17.
+**PR #8444 remains a proposal. Production still serves stock weights.** Arm C tested [uncensored ktquant Muse](https://huggingface.co/ktquant/muse-glimmer-1.5-30b-uncensored-ktq/tree/af9a046c4de970f2e9f1fa93ddf33199377bc691) (`af9a046c`) with KTQ r0.7.17. The [censored v2.3 m595](https://huggingface.co/ktquant/muse-glimmer-1.5-30b-ktq/tree/e2166990a64c2cd77a291304dcf4b59078b74210) that PR #8444 pins (`e2166990`) was tested separately in [BetterBench with and without FileFlows](../plans/2026-12-28-radiance-ktq-http-session.md#betterbench-with-and-without-fileflows-2026-12-30). The table below covers only the uncensored sweep.
 
-Each tier used its exact proposed production config. The runner copied each `config.yaml` unchanged to `config-prod-<tier>.yaml`: `kv-cache-dtype: i8`, `max-model-len: 262144`, `flex.kv.min-tokens: 1048576`, `max-num-seqs: 8`, 4096 MiB prefix cache and speculation on.
+Each tier used its production model settings. The runner copied each `config.yaml` unchanged to `config-prod-<tier>.yaml`: `kv-cache-dtype: i8`, `max-model-len: 262144`, `flex.kv.min-tokens: 1048576`, `max-num-seqs: 8`, 4096 MiB prefix cache and speculation on. As in the earlier sweep, each tier served one model per process, so the engine gave the whole elastic share to the KV pool and did not apply the fleet `flex.kv.min-tokens` floor. The 2.14.0 startup report measures 20.59 GiB static weights and a 7.48 GiB KV pool (1,093,600 tokens) for m595, holding 29.81 GiB. PR #8444 lowers the two-model fleet floor to 786432 tokens (three full sessions, ~28.1 GiB computed claim); the single-model window is unchanged by that fleet-only setting.
 
 | Tier | weights VRAM | KV pool | C1 agg tok/s | C8 | C16 | C1 median decode tok/s | BFCL | HumanEval+ | MBPP+ | Sampled VRAM bench/prod |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -141,8 +141,9 @@ C8 and C16 are aggregate tok/s. Bench/prod shows readings after the benchmark an
 - **Quality.** m545 leads MBPP+ (31/36) and ties m595 on BFCL. All tiers passed the 17 HumanEval+ tasks answered in 10 minutes. That small sample cannot distinguish them or establish a full-suite pass.
 - **Scoring.** QualityBench's evalplus container failed under the Docker-to-Podman shim. Both coding suites were rescored manually with `rescore.sh` and Podman `--userns=keep-id`, excluding padding.
 - **Memory.** The KV pool takes the space freed by smaller weights. The highest reading was 30.87 GiB after the m595 benchmark. Smoke test readings clustered at 30.32–30.34 GiB.
+- **Reload beside transcoding (2026-12-30/31).** The matched follow-up reloaded each Muse arm with a FileFlows VAAPI FFmpeg loop active (one encoder confirmed during reload). All three reloaded and answered; 30/31/32 transcode passes completed with 0 failures (m595/m545/censored m595), and needles passed 3/3 at ~162K tokens both with and without the transcode. Reload and transcode samples peaked at 30.32 GiB, above the provisional 28.4 GiB ceiling; the lower 786432-token fleet floor keeps the expected fleet claim near 28.1 GiB.
 
-**Open before rollout.** Censored KTQ Muse counterparts and Qwen Unbound v1.4 still lack measurements on 2.14.0 + r0.7.17. No concurrent FileFlows/Jellyfin transcode ran. All six readings (30.32–30.87 GiB) exceed the provisional 28.4 GiB ceiling. A FileFlows transcode previously blocked a qwen-4 reload at 29.22 GiB.
+**Open before rollout.** Censored m595 quality comparison against the uncensored tiers continues. Test Qwen Unbound v1.4 with transcoding before rollout. Confirm the reduced 786432-token Muse fleet floor in production.
 
 ## muse-1.5
 

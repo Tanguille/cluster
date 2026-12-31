@@ -20,18 +20,34 @@ C1/C8/C16 are client concurrency levels. Bench/prod shows one VRAM reading after
 - For each tier, `window.sh` copied its benchmark `config.yaml` unchanged to `config-prod-<tier>.yaml` before the next tier overwrote it.
 - `window.sh` read `mem_info_vram_used` once per test after the workload. Actual peaks remain unknown. Samples ranged from 30.32–30.87 GiB after benchmarking and 30.32–30.34 GiB after smoke tests. The KV cache absorbs space freed by smaller weights (11.06 GiB for m470 versus 7.48 GiB for m595). The highest sample was m595 at 30.87 GiB after benchmarking versus 30.32 GiB after the smoke test.
 
+### BetterBench with and without FileFlows (2026-12-30)
+
+The follow-up used BetterBench quick with seed 42 and greedy decoding. Each concurrency level completed 48/48 requests per row. Throughput is aggregate tok/s. VRAM is the highest recorded sample across loading and inference. Short spikes between samples can be missed.
+
+| Muse | Transcode | C1 | C8 | C16 | Sampled GiB |
+| --- | --- | --- | --- | --- | --- |
+| Uncensored m545 | No | 98.34 | 216.35 | 227.11 | 30.32 |
+| Uncensored m545 | Yes | 90.16 | 207.27 | 216.96 | 30.32 |
+| Uncensored m595 | No | 92.19 | 217.56 | 229.51 | 30.90 |
+| Uncensored m595 | Yes | 80.49 | 197.45 | 199.16 | 30.32 |
+| Censored m595 | No | 90.32 | 219.94 | 239.94 | 30.32 |
+| Censored m595 | Yes | 84.72 | 203.54 | 207.62 | 30.32 |
+
+Censored m595 dropped from 239.94 to 207.62 tok/s at C16 with transcoding (13.5%). The follow-up did not run QualityBench. Arm C scores apply only to the uncensored files.
+
+Phase 2 of each arm deleted the pod and configmap, started the FileFlows VAAPI loop, and created a fresh pod beside it. FFmpeg was confirmed running during reload, all three arms became ready and answered, and 30/31/32 FFmpeg passes completed with 0 failures (m595/m545/censored m595). Long-context needles passed 3/3 at ~162K tokens both before and with transcoding. The production config restored and answered as qwen-4 and muse-1.5; the provisional 28.4 GiB ceiling was exceeded in samples (30.90 GiB on the m595 no-transcode benchmark, 30.32 GiB during reload and transcode), and the Muse fleet floor is lowered to 786432 tokens (three full sessions) so its computed two-model claim is ~28.1 GiB instead of 29.81. Reload under transcode is now verified at the measured 1M-floor footprint; the reduced floor's claim is calculated from the 2.14.0 startup report and needs production confirmation.
+
 ### Open before the merge decision
 
-- Censored KTQ Muse tiers and Qwen Unbound v1.4 remain unmeasured on 2.14.0 + r0.7.17.
-- No concurrent-transcode step ran. `window.sh` never exercised FileFlows/Jellyfin alongside inference, so the plan's "reload and inference with a representative transcode active" gate is unverified for all three tiers.
-- The 30.32–30.87 GiB samples are above the 28.4 GiB provisional ceiling in the acceptance gates, and the earlier 29.23 GiB Muse smoke was never explicitly resolved. A FileFlows transcode previously blocked a qwen-4 reload at 29.22 GiB. Verify shared-GPU headroom before revising the ceiling or reducing context.
+- Verify censored m595 quality and test Qwen Unbound v1.4 alongside transcoding. The m470 tier has no concurrent run.
+- Confirm the 786432-token Muse fleet floor and 1,140,736-token Unbound Qwen floor in production; sampled VRAM exceeded the provisional 28.4 GiB ceiling before the Muse floor reduction.
 - HumanEval+ and MBPP+ were scored manually. QualityBench's evalplus scoring container failed under the `docker`→podman shim (it only passes `--userns=keep-id --security-opt label=disable` when the CLI is literally `podman`, so the container could not read `/cache`). `rescore.sh` re-merged the shards, padded, and re-ran `evalplus.evaluate` under podman with the cache mounted, then recomputed k/n from `items.write`. The numbers above come from that path, not from QualityBench's own scorer.
 
 ### Staged for the matched window (2026-12-29 22:32 to 23:20 CET)
 
 - Qwen Unbound v1.4 (`VND3200/Qwen4-35B-A3B-Unbound-v1.4-Radiance-IQR-V4-DFlash2@22c17aed`, `qwen4-35b-a3b-unbound-v14-iqr-v4-df2.rad`, 42,247,364,608 bytes, SHA-256 `a433c1fa…d5747`) is on the `ktq-r0717-qwen` PVC (48Gi, ceph-filesystem) at `/models`, with `control-vector.gguf` (`2f81416d…626e`) and `control-vector.json` beside it. The staging pod `ktq-qwen-stage` (curl image, `sleep 21600`) mounts it and expires on its own.
 - The bench PVC `ktq-r0717-bench` (120Gi, 102 GiB used) holds the three **uncensored** KTQ v1 tiers (`af9a046c`: m470, m545, m595) and the r0.7.17 plugin tree under `plugins/`, plus the **censored** KTQ v2.3 m595 that PR #8444 pins (`ktquant/muse-glimmer-1.5-30b-ktq@e2166990`, `muse-glimmer-1.5-30b-ktq-v1-m595-dflash2.rad`, 28,646,641,664 bytes, SHA-256 `a074ffba…3270`, staged 22:34 and verified 23:30). Both m595 files are byte-distinct, so the censored-versus-uncensored comparison has both inputs on the card's PVC.
-- The manifest's `flex.kv.min-tokens` values (Muse 1,048,576; qwen-4 1,140,736) have not been re-measured on 2.14.0 + r0.7.17 against the Unbound file; the 28.84 GiB figure in the qwen-4 comment comes from Radiance 2.9.0 at a 1.33M-token floor.
+- The manifest's `flex.kv.min-tokens` values (Muse 786,432 after the 2026-12-31 review; qwen-4 1,140,736) have not been re-measured on 2.14.0 + r0.7.17 against the Unbound file; the 28.84 GiB figure in the qwen-4 comment comes from Radiance 2.9.0 at a 1.33M-token floor. The single-model window reports (Muse 20.59 GiB weights, 7.48 GiB KV, 29.81 GiB held) show the 1M floor was slightly above the 29.22 GiB earlier reload limit.
 
 Worktrees: plan in `/home/tanguille/Documents/PriveProjecten/cluster` on `feat/klipper-grafana-dashboard-26285` (upstream deleted). Candidate in `/tmp/cluster-radiance-ktq` on `feat/radiance-ktq-m595`. Evidence in `.worktrees/radiance-214-evidence` on `docs/radiance-2.14-evidence` (#8501). Dashboard fix in `.worktrees/radiance-dashboard-url` on `fix/radiance-dashboard-url` (#8502).
 

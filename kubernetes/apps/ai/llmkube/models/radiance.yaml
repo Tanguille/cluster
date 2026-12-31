@@ -44,7 +44,9 @@ spec:
       exec /opt/radiance/bin/radiance --config /etc/llmkube/radiance/config.yaml
   env:
     - name: RADIANCE_HOME
-      # Plugin directory first per KTQ's release instructions; spechub and libr4d remain stock.
+      # Colon-separated search path searched left to right; the first directory holding a name wins
+      # (the engine logs a shadow notice when both do). The plugin directory is first per KTQ's release
+      # instructions; libr4d, libavx and spechub are stock-only and come from the second entry.
       value: /prefix-cache/ktq-2.14.0-r0.7.17-1e475466a29d8935:/opt/radiance/share/radiance
   # Roll only when vllm:num_requests_running is 0, else after 15 min.
   rolloutPolicy:
@@ -63,8 +65,10 @@ spec:
     # (docs/llm-hosting/local-models-2026-12.md#swapping).
     config: |
       server:
-        # Recheck this list on KTQ upgrades: ktqi and libr4d_museglimmer are from r0.7.17; spechub supplies DFlash coupling.
-        kernels: ktqi,libr4d_museglimmer,libr4d,libavx,spechub # libavx gathers qwen-4's n-gram table on the host.
+        # Recheck this list on KTQ upgrades: ktqi and libr4d_museglimmer come from the r0.7.17 archive staged
+        # above; a missing named kernel fails startup. spechub supplies DFlash coupling; libavx gathers
+        # qwen-4's n-gram table on the host.
+        kernels: ktqi,libr4d_museglimmer,libr4d,libavx,spechub
         # The dashboard's reads (GET /history, /sessions, /graph, /server_info) are loopback-only without
         # server.api-key, and Envoy reaches the pod off-loopback, so the dashboard answered its
         # "no API key" notice from other devices. The flag opens the read-only GET dashboard and status
@@ -98,13 +102,18 @@ spec:
           kv-cache-dtype: i8
           flex:
             kv:
-              min-tokens: 1048576 # Four full sessions. Recompute on a .rad or headroom change.
+              # Three full sessions (786432 tokens). The 2.14.0/r0.7.17 m595 startup report measures
+              # 20.59 GiB static weights and a 7.48 GiB KV pool at the old 1M floor (1,093,600 tokens),
+              # holding 29.81 GiB (30.32 GiB sampled) beside the transcode. A FileFlows transcode once
+              # blocked a reload at 29.22 GiB; three sessions compute to a ~28.1 GiB fleet claim
+              # (28.4 GiB with the driver), leaving ≥3 GiB free. Recompute on a .rad or headroom change.
+              min-tokens: 786432
           max-num-seqs: 8 # 16 added only 15% over 8 on 2.12.0 (285 against 247 tok/s, BetterBench 2026-12-22).
           max-num-batched-tokens: 4096
           num-speculative-tokens: auto
           draft-coupling: "on"
           draft-verify: block
-          draft-window: fixed # Matches the m595 benchmark; hybrid drafting was measured on the old model only.
+          draft-window: fixed # Matches the m595 benchmark; draft-hybrid stays at its 2.14 default (on), measured on the old model only.
           embedding-placement: ram
           reasoning-effort: high # For requests that name no effort; what the scores were measured at.
           reasoning-effort-map:
