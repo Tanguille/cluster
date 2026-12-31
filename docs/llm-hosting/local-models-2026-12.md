@@ -150,7 +150,7 @@ C8 and C16 are aggregate tok/s. Bench/prod shows readings after the benchmark an
 ### Proposed in PR #8444
 
 - See the [uncensored tier sweep](#ktq-muse-tier-sweep-on-radiance-2140-2026-12-29) above.
-- Earlier censored candidate: [KTQ v2.3 m595](https://huggingface.co/ktquant/muse-glimmer-1.5-30b-ktq) at `e2166990a64c2cd77a291304dcf4b59078b74210`, 28.6 GB. This file differs from the v2.2 benchmark winner and has only passed a GPU smoke test; the production configuration and quality gates remain to be verified.
+- Pinned censored candidate: [KTQ v2.3 m595](https://huggingface.co/ktquant/muse-glimmer-1.5-30b-ktq) at `e2166990a64c2cd77a291304dcf4b59078b74210`, 28.6 GB. This file differs from the v2.2 benchmark winner. It passed BetterBench quick (seed 42) at C1/C8/C16 of 90.32 / 219.94 / 239.94 tok/s without transcode and 84.72 / 203.54 / 207.62 tok/s with FileFlows transcoding, peaking at 30.32 GiB sampled VRAM. During concurrent transcoding it reloaded with one FFmpeg encoder active and answered, completed 32 transcode passes with 0 failures, and passed long-context needles 3/3 at ~162K tokens both with and without transcode. Quality comparison against the uncensored tiers and the reduced 786432-token fleet-floor confirmation remain pending.
 
 ### Stock weights and tests
 
