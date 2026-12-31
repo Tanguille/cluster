@@ -54,6 +54,13 @@ spec:
       inRoles: [pg_monitor]
     - name: prowlarr
     - name: radarr
+    - name: silo
+      extensions:
+        # 001_schema.sql creates vector, 102/165 add pg_trgm and citext, all before Silo's
+        # first start; pg_stat_statements is preloaded cluster-wide and its migration self-guards.
+        - *vector
+        - name: pg_trgm
+        - name: citext
     - name: sonarr
     - name: spoolman
   resources:
