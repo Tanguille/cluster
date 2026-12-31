@@ -121,8 +121,11 @@ spec:
     service:
       app:
         ports:
+          # Must stay primary: app-template otherwise routes to the alphabetically first port
+          # (abs-compat), sending the web UI hostname to the Audiobookshelf listener.
           http:
             port: *httpPort
+            primary: true
           # Jellyfin compatibility listener (on by default) for Jellyfin clients.
           jellyfin-compat:
             port: 8096
