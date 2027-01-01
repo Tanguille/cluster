@@ -137,14 +137,16 @@ PLAIN_SECRET_ALLOWLIST = {"kubernetes/components/dragonfly-auth/secret.yaml"}
 
 
 def check_plain_secret(path, content):
-    # Only secret-named manifests are parsed; a plaintext Secret outside SOPS is a violation.
+    # Only secret-named manifests are parsed.
     name = PurePosixPath(path).name.lower()
     if path in PLAIN_SECRET_ALLOWLIST or is_sops(path) or "secret" not in name \
             or not name.endswith((".yaml", ".yml")):
         return None
     try:
-        parsed = run(["yq", "eval", "-o=json", "-I=0", "explode(.)", "-"], input=content)
-        docs = [json.loads(line, object_pairs_hook=unique_mapping) for line in parsed.splitlines() if line.strip()]
+        parsed = run(["yq", "eval", "-o=json", "-I=0", "explode(.)", "-"],
+                     input=content)
+        docs = [json.loads(line, object_pairs_hook=unique_mapping)
+                for line in parsed.splitlines() if line.strip()]
     except (subprocess.SubprocessError, ValueError, OSError):
         return None
     if any(isinstance(doc, dict) and doc.get("kind") == "Secret" for doc in docs):
@@ -160,7 +162,8 @@ def convention_violations(paths):
         if len(parts) < 6 or parts[:2] != ("kubernetes", "apps") or parts[4] != "app":
             continue
         name = parts[5]
-        if name != "secret.sops.yaml" and (name.endswith((".sops.yaml", ".sops.yml")) or name == "secret.yaml"):
+        if name != "secret.sops.yaml" and (
+                name.endswith((".sops.yaml", ".sops.yml")) or name == "secret.yaml"):
             violations[path] = "app/ must hold exactly one secret.sops.yaml"
     return violations
 
@@ -207,7 +210,8 @@ def main():
     for path, oid in pending:
         reasons[path] = check_content(path, blobs[oid])
     scoped = entry_paths if changed is None else [
-        path for path in entry_paths if path.encode("utf-8", errors="surrogateescape") in changed]
+        path for path in entry_paths
+        if path.encode("utf-8", errors="surrogateescape") in changed]
     for path, reason in convention_violations(scoped).items():
         if not reasons.get(path):
             reasons[path] = reason
