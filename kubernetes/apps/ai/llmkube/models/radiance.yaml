@@ -98,18 +98,18 @@ spec:
           # model: a load deletes a file another model wrote.
           prefix-cache-save: /prefix-cache/muse-1.5.pcs
           prefix-cache-mib: 4096 # ~635K tokens. The default 12288 pinned 27.5 GiB in all and left the node 6 GiB free.
-          max-model-len: 262144
+          max-model-len: 1048576
           kv-cache-dtype: i8
           flex:
             kv:
-              # Three full sessions (786432 tokens). The 2.14.0/r0.7.17 m595 startup report measures
-              # 20.59 GiB static weights and a 7.48 GiB KV pool at the old 1M floor (1,093,600 tokens),
-              # holding 29.81 GiB (30.32 GiB sampled) beside the transcode. A FileFlows transcode once
-              # blocked a reload at 29.22 GiB; three sessions compute to a ~28.1 GiB fleet claim
-              # (28.4 GiB with the driver), leaving ≥3 GiB free. Recompute on a .rad or headroom change.
-              # The rebuilt m595 (10050d9) at the 1M floor on r0.7.17 measured the same 20.59 GiB static
-              # weights and a 7.35 GiB pool (1,072,656 tokens); needles passed 3/3 at 1,029,811 tokens.
-              min-tokens: 786432
+              # One full 1M session (1048576 tokens). The rebuilt m595 (10050d9) on 2.14.0/r0.7.17
+              # measured 20.59 GiB static weights and a 7.35 GiB KV pool (1,072,656 tokens, 1.1
+              # full-length sessions), needles 3/3 at 1,029,811 tokens without a transcode, VRAM peak
+              # 30.35 GiB. The concurrent-transcode gate failed: with FileFlows transcoding, the 6th
+              # transcode pass hit its 110 s timeout mid-prefill. Shipped anyway on the owner's call
+              # (2027-01-01), trading the old three 262K sessions (~28.1 GiB fleet claim) for one 1M
+              # session. Recompute on a .rad or headroom change.
+              min-tokens: 1048576
           max-num-seqs: 8 # 16 added only 15% over 8 on 2.12.0 (285 against 247 tok/s, BetterBench 2026-12-22).
           max-num-batched-tokens: 4096
           num-speculative-tokens: auto
