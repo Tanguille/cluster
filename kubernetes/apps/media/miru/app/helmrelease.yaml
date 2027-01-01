@@ -26,6 +26,14 @@ spec:
     integrations:
       seerr:
         enabled: true
+        url: http://seerr.media.svc.cluster.local:5055
+        externalUrl: https://seerr.${SECRET_DOMAIN}
+    extraEnv:
+      - name: SEERR_API_KEY
+        valueFrom:
+          secretKeyRef:
+            name: miru-seerr
+            key: SEERR_API_KEY
     requests:
       # Internal callers bypass gateway authentication, so do not allow upstream request changes.
       allowTriage: false
