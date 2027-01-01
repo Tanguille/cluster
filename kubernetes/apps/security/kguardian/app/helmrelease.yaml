@@ -154,8 +154,6 @@ spec:
 
     # Memory covers the 368Mi 30d peak (grows with pod age); CPU trim saves 150m across the DaemonSet.
     controller:
-      # Preserve the pre-1.30 traffic filter until generated policies are reviewed.
-      ignoreDaemonSet: true
       priorityClassName: homelab-critical
       resources:
         requests:
