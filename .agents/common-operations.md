@@ -70,6 +70,15 @@ For a new namespace, create `kubernetes/apps/<namespace>/kustomization.yaml` wit
 
 Never commit plaintext secrets or the age key. Use placeholders so I can add the secrets manually.
 
+**One `secret.sops.yaml` per app directory.** Every Secret an app needs goes into that single file as
+its own YAML document (separated by `---`, each with its own `sops:` stanza); never add a second
+`*.sops.yaml` next to it (`apikey.sops.yaml`, `token.sops.yaml`, …). The only files named otherwise
+are the per-role CNPG Secrets under `databases/roles/`. To add a Secret: decrypt the file, append the
+new document, then `sops -e -i` on the path inside the repo (the `.sops.yaml` creation rule only
+matches real paths; `/tmp` fails with `no matching creation rules found`). Never edit the encrypted
+lines by hand — that breaks the MAC. Precedents: `ai/agentgateway/app` (3 documents),
+`security/kguardian/app` and `observability/victoria-metrics/app` (2).
+
 See the [SOPS runbook](../docs/sops.md) for key scope, index-based guardrails,
 human-held Vaultwarden backup, recovery, and coordinated rotation.
 `flux-system/sops-age` is the only key Flux reads (`--sops-age-secret`); never remove it.

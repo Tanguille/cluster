@@ -136,7 +136,10 @@ spec:
 
 ## Optional: sops secret
 
-Create `app/secret.sops.yaml` (Secret named `<app-name>-secret`), encrypt with sops, then wire it:
+Create `app/secret.sops.yaml` (Secret named `<app-name>-secret`), encrypt with sops, then wire it.
+This is the app's **only** sops file: a second Secret (an API key for a gateway, a token for a
+sidecar) becomes a second document in the same file, separated by `---` and with its own `sops:`
+stanza — never a second `*.sops.yaml` beside it.
 
 ```yaml
 # app/kustomization.yaml
