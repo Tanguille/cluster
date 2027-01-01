@@ -9,11 +9,9 @@ spec:
     kind: OCIRepository
     spec:
       ref:
-        tag: 1.4.0
+        tag: 1.5.0
       url: oci://ghcr.io/home-operations/charts-mirror/truenas-csi
   interval: 1h
-  # The chart hardcodes a hostPath /etc/iscsi of type Directory, which Talos lacks (no iscsi-tools).
-  # Only iscsiadm config lives there and this cluster uses NVMe-oF, so point it at a writable path.
   # TrueNAS nvmet-tcp (6.18.52) rejects commands over 4 MiB (sc 0xf) yet advertises MDTS 0, so the
   # host's 32 MiB max_sectors_kb broke mkfs.ext4; the sidecar caps it. A Talos udev rule only reached
   # the multipath head: the hidden path devices (nvmeXcYnZ) kept 32 MiB and still sent 4.13 MiB writes.
@@ -59,11 +57,6 @@ spec:
                             memory: 8Mi
                           limits:
                             memory: 32Mi
-                    volumes:
-                      - name: iscsi-dir
-                        hostPath:
-                          path: /var/lib/iscsi-etc
-                          type: DirectoryOrCreate
   values:
     truenas:
       # The TLS passthrough route, so the Let's Encrypt cert verifies; the bare IP would not.

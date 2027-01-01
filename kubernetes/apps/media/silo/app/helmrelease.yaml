@@ -44,7 +44,7 @@ spec:
           app:
             image:
               repository: ghcr.io/home-operations/silo-server
-              tag: 0.24.2
+              tag: 0.24.3
             env:
               TZ: ${TIMEZONE}
               SILO_PUBLIC_URL: https://silo.${SECRET_DOMAIN}
@@ -65,6 +65,12 @@ spec:
               # backups and kopiur config snapshots cover recovery instead.
               SILO_BACKUP_ENABLED: "false"
               SILO_BACKUP_BEFORE_UPGRADE: "false"
+              # Deployment document declaring the llm AI provider (silo-config
+              # ConfigMap, mounted at /etc/silo/deployment.yaml below).
+              SILO_CONFIG_FILE: /etc/silo/deployment.yaml
+              # The shared agentgateway key, read by the document via fromEnv.
+              # From cluster-secrets via postBuild substitution, like karakeep.
+              LLM_API_KEY: ${LLM_API_KEY}
             # SECRET_KEY, DATABASE_URL and REDIS_URL come from silo-secret.
             envFrom:
               - secretRef:
@@ -76,7 +82,9 @@ spec:
                 spec:
                   httpGet:
                     path: /api/v1/health
-                    port: &httpPort 8090
+                    # 0.24.x listens on :8080 (verified live: /proc/net/tcp shows 1F90; the
+                    # compat listeners are 8096/13378 and metrics 9091). 8090 was the 0.23 port.
+                    port: &httpPort 8080
                   periodSeconds: 30
                   timeoutSeconds: 10
                   failureThreshold: 5
@@ -156,6 +164,15 @@ spec:
     persistence:
       config:
         existingClaim: *app
+
+      # Deployment document only: the key is referenced fromEnv, never stored here.
+      deployment:
+        type: configMap
+        name: silo-config
+        globalMounts:
+          - path: /etc/silo/deployment.yaml
+            subPath: deployment.yaml
+            readOnly: true
 
       # Mounted at /ext_media like jellyfin so library paths line up between the two.
       media:

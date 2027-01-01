@@ -27,13 +27,13 @@ spec:
     - /bin/sh
     - -ec
     - |
-      dest=/prefix-cache/ktq-2.14.0-r0.7.17-1e475466a29d8935
+      dest=/prefix-cache/ktq-2.14.0-r0.7.18-b2b7eaf07d59a595
       if [ ! -f "$dest/.complete" ]; then
         [ ! -e "$dest" ] || { echo "Incomplete plugin directory: $dest" >&2; exit 1; }
         work=$(mktemp -d /prefix-cache/.ktq-XXXXXX)
         trap 'rm -rf "$work"' EXIT
-        curl -fsSL --retry 3 --retry-max-time 480 --max-time 120 -o "$work/ktq.tar.gz" https://git.stilldeadco.de/ktquant/radiance-ktq/releases/download/ktq-2.14.0-r0.7.17/radiance-ktq-2.14.0-r0.7.17-linux-x86_64-gfx1201.tar.gz
-        echo '1e475466a29d8935bd0f705a7c40459d2f8a6f8fda476885ac9137f8b84228a2  '"$work"'/ktq.tar.gz' | sha256sum -c -
+        curl -fsSL --retry 3 --retry-max-time 480 --max-time 120 -o "$work/ktq.tar.gz" https://git.stilldeadco.de/ktquant/radiance-ktq/releases/download/ktq-2.14.0-r0.7.18/radiance-ktq-2.14.0-r0.7.18-linux-x86_64-gfx1201.tar.gz
+        echo 'b2b7eaf07d59a595407bcc4a7550f5a7c6f4633d33051fc3e07e687c62371474  '"$work"'/ktq.tar.gz' | sha256sum -c -
         mkdir "$work/plugins"
         tar -xzf "$work/ktq.tar.gz" --strip-components=1 -C "$work/plugins"
         touch "$work/plugins/.complete"
@@ -47,7 +47,7 @@ spec:
       # Colon-separated search path searched left to right; the first directory holding a name wins
       # (the engine logs a shadow notice when both do). The plugin directory is first per KTQ's release
       # instructions; libr4d, libavx and spechub are stock-only and come from the second entry.
-      value: /prefix-cache/ktq-2.14.0-r0.7.17-1e475466a29d8935:/opt/radiance/share/radiance
+      value: /prefix-cache/ktq-2.14.0-r0.7.18-b2b7eaf07d59a595:/opt/radiance/share/radiance
   # Roll only when vllm:num_requests_running is 0, else after 15 min.
   rolloutPolicy:
     waitForIdle: true
@@ -65,7 +65,7 @@ spec:
     # (docs/llm-hosting/local-models-2026-12.md#swapping).
     config: |
       server:
-        # Recheck this list on KTQ upgrades: ktqi and libr4d_museglimmer come from the r0.7.17 archive staged
+        # Recheck this list on KTQ upgrades: ktqi and libr4d_museglimmer come from the r0.7.18 archive staged
         # above; a missing named kernel fails startup. spechub supplies DFlash coupling; libavx gathers
         # qwen-4's n-gram table on the host.
         kernels: ktqi,libr4d_museglimmer,libr4d,libavx,spechub
@@ -107,6 +107,8 @@ spec:
               # holding 29.81 GiB (30.32 GiB sampled) beside the transcode. A FileFlows transcode once
               # blocked a reload at 29.22 GiB; three sessions compute to a ~28.1 GiB fleet claim
               # (28.4 GiB with the driver), leaving ≥3 GiB free. Recompute on a .rad or headroom change.
+              # The rebuilt m595 (10050d9) at the 1M floor on r0.7.17 measured the same 20.59 GiB static
+              # weights and a 7.35 GiB pool (1,072,656 tokens); needles passed 3/3 at 1,029,811 tokens.
               min-tokens: 786432
           max-num-seqs: 8 # 16 added only 15% over 8 on 2.12.0 (285 against 247 tok/s, BetterBench 2026-12-22).
           max-num-batched-tokens: 4096
@@ -170,12 +172,17 @@ spec:
   nodeSelector:
     amd.com/gpu: "true"
   podSecurityContext:
-    runAsUser: 0
-    runAsGroup: 0
+    # Non-root + RuntimeDefault seccomp, verified live 2027-01-01: as uid 1000 the engine loaded
+    # muse15-30b and served at full speed (136 tok/s prefill), so the old root+Unconfined pair,
+    # assumed for io_uring and NUMA binding, is gone. /dev/kfd and the renderD* nodes are 0666, so
+    # any uid reaches the GPU. Existing prefix-cache .pcs snapshots are root:root 0600 and unreadable
+    # to uid 1000: each model cold-starts once after the rollout, then saves its snapshot as uid 1000.
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
     supplementalGroups: [44, 226]
-    # The engine needs io_uring and NUMA binding.
     seccompProfile:
-      type: Unconfined
+      type: RuntimeDefault
   # llmkube's defaults restated beside IPC_LOCK, which lets the engine mlock its pinned host memory past the 8 MiB
   # RLIMIT_MEMLOCK. Talos has no swap, so this only clears the warning.
   securityContext:

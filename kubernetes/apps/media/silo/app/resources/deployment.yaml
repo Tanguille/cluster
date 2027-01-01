@@ -1,0 +1,16 @@
+# Silo deployment document (SILO_CONFIG_FILE): declares the AI provider Silo
+# reads at startup. The key itself stays out of git: api_key.fromEnv pulls the
+# shared LLM_API_KEY (cluster-secrets, via postBuild substitution in the
+# HelmRelease) from the pod environment. Pick the provider under
+# Admin > Integrations > AI Services; it is read-only there.
+apiVersion: 1
+ai_providers:
+  llm:
+    type: custom
+    name: LLM gateway
+    base_url: https://llm.${SECRET_DOMAIN}/v1
+    capabilities:
+      - chat
+      - embeddings
+    api_key:
+      fromEnv: LLM_API_KEY

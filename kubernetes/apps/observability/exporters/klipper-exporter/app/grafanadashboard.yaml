@@ -11,8 +11,8 @@ spec:
       inputName: DS_PROMETHEUS
   grafanaCom:
     id: 26285
-    revision: 2
-  # The Snapmaker-specific chamber and purifier metrics are not scraped from the Centauri Carbon.
+    revision: 3
+  # The Snapmaker-specific chamber, purifier and filament feeder metrics are not scraped from the Centauri Carbon.
   patch:
     scripts:
-      - '.panels |= map(select(.title as $title | ["Chamber", "Stepper Drivers", "Top Cover / Purifier", "Top Cover", "Filter Remaining", "Filter Life Used", "Chamber Fan RPM", "Chamber Fan Speed"] | index($title) | not))'
+      - '.panels |= map(select(.title as $title | ["Chamber", "Stepper Drivers", "Top Cover / Purifier", "Top Cover", "Filter Remaining", "Filter Life Used", "Chamber Fan RPM", "Chamber Fan Speed", "Filament Status"] | index($title) | not))'
