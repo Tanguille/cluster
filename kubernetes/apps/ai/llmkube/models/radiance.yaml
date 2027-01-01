@@ -172,12 +172,17 @@ spec:
   nodeSelector:
     amd.com/gpu: "true"
   podSecurityContext:
-    runAsUser: 0
-    runAsGroup: 0
+    # Non-root + RuntimeDefault seccomp, verified live 2027-01-01: as uid 1000 the engine loaded
+    # muse15-30b and served at full speed (136 tok/s prefill), so the old root+Unconfined pair,
+    # assumed for io_uring and NUMA binding, is gone. /dev/kfd and the renderD* nodes are 0666, so
+    # any uid reaches the GPU. Existing prefix-cache .pcs snapshots are root:root 0600 and unreadable
+    # to uid 1000: each model cold-starts once after the rollout, then saves its snapshot as uid 1000.
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
     supplementalGroups: [44, 226]
-    # The engine needs io_uring and NUMA binding.
     seccompProfile:
-      type: Unconfined
+      type: RuntimeDefault
   # llmkube's defaults restated beside IPC_LOCK, which lets the engine mlock its pinned host memory past the 8 MiB
   # RLIMIT_MEMLOCK. Talos has no swap, so this only clears the warning.
   securityContext:
