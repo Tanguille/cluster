@@ -160,7 +160,8 @@ def check_plain_secret(path, content):
         return None
     docs = parse_docs(content)
     if docs is None:
-        return None
+        # Fail closed: an unparseable secret-named file must not pass silently.
+        return "unparseable secret-named manifest (details suppressed)"
     if any(isinstance(doc, dict) and doc.get("kind") == "Secret" for doc in docs):
         return "plaintext Secret must be SOPS-encrypted in secret.sops.yaml"
     return None
