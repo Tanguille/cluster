@@ -39,12 +39,14 @@ class SecretCheckTests(unittest.TestCase):
         path.write_text(contents)
         self.git("add", "--", name)
 
-    def secret(self, value: object = ENC, **extra):
+    @staticmethod
+    def secret(value: object = ENC, **extra):
         return json.dumps({"kind": "Secret", "stringData": {"password": value}, "sops": META, **extra})
 
     def check(self, accepted, mode="--staged"):
         result = subprocess.run(
-            [sys.executable, str(CHECKER), mode], cwd=self.root, capture_output=True, text=True
+            [sys.executable, str(CHECKER), mode], cwd=self.root,
+            capture_output=True, text=True, check=False
         )
         output = result.stdout + result.stderr
         self.assertEqual(result.returncode, 0 if accepted else 1, output)
@@ -251,6 +253,7 @@ sops: {json.dumps(META)}
                 result = subprocess.run(
                     ["lefthook", "run", "pre-commit", "--no-auto-install", "--no-tty"],
                     cwd=self.root, input=b"", capture_output=True, timeout=30,
+                    check=False,
                 )
                 output = (result.stdout + result.stderr).decode()
                 self.assertNotEqual(result.returncode, 0, output)
@@ -293,6 +296,7 @@ sops: {json.dumps(META)}
         result = subprocess.run(
             ["bash", str(validator)], cwd=self.root, input=b"", capture_output=True,
             env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}, timeout=30,
+            check=False,
         )
         self.assertEqual(result.returncode, 0, (result.stdout + result.stderr).decode())
         self.assertEqual(
@@ -329,6 +333,7 @@ sops: {json.dumps(META)}
         result = subprocess.run(
             [shutil.which("bash"), str(validator)], cwd=self.root, input=b"", capture_output=True,
             env={**os.environ, "PATH": os.pathsep.join(entries)}, timeout=30,
+            check=False,
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("mise not installed", result.stdout.decode())
