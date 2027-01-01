@@ -67,10 +67,25 @@ Budget: max **3 fix-push cycles per failure class**, then escalate with the evid
    Require a green current-head `Kritika / Review` GitHub status, plus the bot's approval
    when enabled. Older reviews and all other states, including skipped/superseded/failed,
    do not count as approval.
-6. Report merge-readiness; only the user may mark a draft ready.
+6. **Pre-merge gate (re-check after the last push, never from memory):** re-fetch
+   `kritika_get_pull` and GitHub's unresolved review threads for the current head.
+   Merge is allowed only when ALL hold: zero unresolved threads, current-head Kritika
+   `completed` with no blocking findings, green CI on the same head. A checks-only
+   notification (e.g. follow_wait_for_checks) is NOT sufficient — it says nothing
+   about review threads or Kritika. If any thread is open, triage it first, even if
+   the finding looks stale: verify against the current head and reply with evidence
+   before resolving.
+7. **Merge requires the user's explicit approval, every time.** Never merge on
+   "CI is green", never set `agentMerges: true` (or any equivalent self-merge flag)
+   when registering a PR, and never treat a standing instruction, a previous
+   approval, or a batch/checks notification as approval. Report merge-readiness and
+   wait; only the user may mark a draft ready or merge.
 
 Stop: green+clean, escalated, or budget exhausted.
 
-**Boundaries (never, even "automatically"):** no marking drafts ready, no merge, no push to
-`main`, no force-push, no cluster apply/reconcile, no secret decryption, no touching non-owner
-PRs (renovate/dependabot/other users have their own automation). Merging is a human decision.
+**Boundaries (never, even "automatically"):** no marking drafts ready, no merge without the
+user's explicit approval for that PR (see step 7), no push to `main`, no force-push, no cluster
+apply/reconcile, no secret decryption, no touching non-owner PRs (renovate/dependabot/other
+users have their own automation). Merging is a human decision. Incident 2027-01-01: PR #8611
+was merged on a checks-passed notification while 3 Kritika threads were unresolved (one valid:
+the `miru-seerr` consumer never landed); the pre-merge gate above exists so this cannot recur.
