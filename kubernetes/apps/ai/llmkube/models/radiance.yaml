@@ -162,6 +162,14 @@ spec:
           checkpoint-dtype: bf16
           checkpoint-slots: 128
           prefix-resume: nearest # Resume on 2048-token chunks; a hit is no longer bit-identical to a cold run.
+        # Virtual id, no model file: a request naming it rides whichever member is resident and only
+        # loads the first member when none is, so a consumer that does not care which answers never
+        # starts a swap. Kritika's fallback (kubernetes/apps/kritika) names this, not qwen-4-auto:
+        # a pinned fallback unloaded the resident model on every omniroute failure (23 swaps in 2h,
+        # 2027-01-01). qwen-4 first: the primary, and the previous fallback. Members keep their own
+        # names; naming one directly still forces it.
+        resident:
+          pool: [qwen-4, muse15-30b]
   extraVolumes:
     - name: prefix-cache
       persistentVolumeClaim:

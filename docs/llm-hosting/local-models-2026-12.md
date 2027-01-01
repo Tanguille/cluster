@@ -82,7 +82,7 @@ The KTQ-V1-Next `m382` matched NemoChonk's 26/48 (overall 52.5), and the stable 
 
 ## Swapping
 
-- The two do not fit on the card together. A request for one that is not loaded takes the card once the current one has served its quantum (5-30 s) and drained (30 s; open streams are then cut). Under mixed traffic they swap back and forth, so keep automated clients on `qwen-4`.
+- The two do not fit on the card together. A request for one that is not loaded takes the card once the current one has served its quantum (5-30 s) and drained (30 s; open streams are then cut). Under mixed traffic they swap back and forth, so keep automated clients on `qwen-4` — or on the `resident` pool, a `pool: [qwen-4, muse15-30b]` virtual id in `radiance.yaml` that rides whichever member is resident and only loads the first when none is. Kritika's fallback uses it: a pinned `qwen-4-auto` fallback unloaded Muse on every omniroute failure (23 swaps in 2h, 2027-01-01). The pool answers with the resident model's default effort; it has no effort callout.
 - Measured on 2026-12-20 on `ghcr.io/tanguille/radiance:2.11.0-muse15`, `muse-1.5` and `qwen-4` in turn: the first answer after a swap takes 18-19 s for qwen-4 and 21-26 s for Muse.
 - The leaving model unloads (`park: unload`) and saves its prefix cache, so the pod pins one model's host memory at a time.
 - Host memory decides whether a model loads: the engine keeps 8 GiB of the node free (`host-floor-mib`), so on control-1 a model can pin about 24.5 GiB. One that does not fit answers with HTTP 500 until memory frees up. qwen-4 sat exactly on that line with a 16 GiB prefix cache tier and failed for minutes after several restarts on 2026-12-20; the tier is 12 GiB since (22.0 GiB pinned). Muse pinned 27.5 GiB with that tier and left the node 6 GiB, so it has 4 GiB (19.5 GiB pinned, 14 GiB left free).
@@ -374,7 +374,7 @@ Live test on the card (12-03): two 30K-word conversations, 4.18 GiB saved in 7.0
 
 ## Outside git
 
-Clients configured on PVCs or in apps name the model themselves. The clients in git use `qwen-4-auto` since 2026-12-04 (Hermes managed config, Karakeep, kguardian, Kritika's fallback). `muse-1.5-auto` routes Muse's effort the same way; call `muse-1.5` by name for a fixed effort (default `high`). `inkling-2-mini` is gone; a client that still names it gets a 404. Home Assistant's key may call only `qwen-4-auto` (`agentgateway/app/clients.yaml`).
+Clients configured on PVCs or in apps name the model themselves. The clients in git use `qwen-4-auto` since 2026-12-04 (Hermes managed config, Karakeep, kguardian). Kritika's fallback names the `resident` pool instead (see [Swapping](#swapping)): it rides whichever model is loaded. `muse-1.5-auto` routes Muse's effort the same way; call `muse-1.5` by name for a fixed effort (default `high`). `inkling-2-mini` is gone; a client that still names it gets a 404. Home Assistant's key may call only `qwen-4-auto` (`agentgateway/app/clients.yaml`).
 
 ## Rollback
 
