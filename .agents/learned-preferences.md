@@ -39,6 +39,7 @@ If the available tools include `find_tool` and `call_tool` (ToolHive unified gat
 - When adjusting cluster resources (e.g. memory overcommit), add a resources block only where a workload is BestEffort or measurably mis-sized.
 - Pods in `homelab-optional` and `low-priority-chain` get a 64Mi token memory request so they never go Pending and are evicted first under pressure. xmrig keeps its 2Gi request: its KEDA gate checks that it fits.
 - When adding or fixing an app, match how other similar apps in the repo handle config and secrets (e.g. cluster-secrets); do not introduce a different pattern (e.g. moving the app's Kustomization to another namespace) unless that is the established pattern.
+- One `secret.sops.yaml` per app directory: a second Secret is a second YAML document in that file (`---`, own `sops:` stanza), never a second `*.sops.yaml` beside it. See `.agents/common-operations.md` § Secrets management.
 - For Flux reconciles and cluster diagnostics, use ToolHive flux-operator MCP tools (e.g. reconcile_flux_resource, get_kubernetes_logs) when available instead of raw kubectl.
 - Avoid running containers as root when not necessary.
 - For Helm values and Kustomize in this repo, use DRY YAML anchors and the same patterns as peer apps unless there is a reason not to (see `kubernetes/AGENTS.md`).
