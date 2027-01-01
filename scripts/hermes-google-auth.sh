@@ -14,7 +14,7 @@ import sys
 from google_auth_oauthlib.flow import InstalledAppFlow
 
 repo, client_file = sys.argv[1:3]
-out = "kubernetes/apps/ai/hermes/app/google-secret.sops.yaml"
+out = "kubernetes/apps/ai/hermes/app/secret.sops.yaml"
 # The digest lists events on the primary calendar. Gmail search still requires gmail.readonly.
 scopes = ["https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/calendar.events.owned.readonly"]
 

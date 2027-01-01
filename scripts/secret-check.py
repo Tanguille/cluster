@@ -133,6 +133,38 @@ def read_blobs(git, oids):
     return blobs
 
 
+PLAIN_SECRET_ALLOWLIST = {"kubernetes/components/dragonfly-auth/secret.yaml"}
+
+
+def check_plain_secret(path, content):
+    # Only secret-named manifests are parsed; a plaintext Secret outside SOPS is a violation.
+    name = PurePosixPath(path).name.lower()
+    if path in PLAIN_SECRET_ALLOWLIST or is_sops(path) or "secret" not in name \
+            or not name.endswith((".yaml", ".yml")):
+        return None
+    try:
+        parsed = run(["yq", "eval", "-o=json", "-I=0", "explode(.)", "-"], input=content)
+        docs = [json.loads(line, object_pairs_hook=unique_mapping) for line in parsed.splitlines() if line.strip()]
+    except (subprocess.SubprocessError, ValueError, OSError):
+        return None
+    if any(isinstance(doc, dict) and doc.get("kind") == "Secret" for doc in docs):
+        return "plaintext Secret must be SOPS-encrypted in secret.sops.yaml"
+    return None
+
+
+def convention_violations(paths):
+    # Each app/ directory holds exactly one secret.sops.yaml (multi-document allowed).
+    violations = {}
+    for path in paths:
+        parts = PurePosixPath(path).parts
+        if len(parts) < 6 or parts[:2] != ("kubernetes", "apps") or parts[4] != "app":
+            continue
+        name = parts[5]
+        if name != "secret.sops.yaml" and (name.endswith((".sops.yaml", ".sops.yml")) or name == "secret.yaml"):
+            violations[path] = "app/ must hold exactly one secret.sops.yaml"
+    return violations
+
+
 def check_content(path, content):
     if content is None:
         return "blob exceeds 10 MiB scan limit; review required (not skipped)"
@@ -140,7 +172,7 @@ def check_content(path, content):
         return "private identity/key material detected"
     if is_sops(path):
         return check_sops(content, path.startswith("talos/"))
-    return None
+    return check_plain_secret(path, content)
 
 
 def main():
@@ -158,12 +190,14 @@ def main():
     entries = run(git + ["ls-files", "--stage", "-z"])
     reasons = {}
     pending = []
+    entry_paths = []
     for entry in entries.split(b"\0"):
         if not entry:
             continue
         info, name = entry.split(b"\t", 1)
         file_mode, oid, stage = info.split()
         path = name.decode("utf-8", errors="surrogateescape")
+        entry_paths.append(path)
         if changed is not None and name not in changed:
             continue
         reasons[path], needs_blob = check_index_entry(path, file_mode, stage)
@@ -172,6 +206,11 @@ def main():
     blobs = read_blobs(git, [oid for _, oid in pending])
     for path, oid in pending:
         reasons[path] = check_content(path, blobs[oid])
+    scoped = entry_paths if changed is None else [
+        path for path in entry_paths if path.encode("utf-8", errors="surrogateescape") in changed]
+    for path, reason in convention_violations(scoped).items():
+        if not reasons.get(path):
+            reasons[path] = reason
     failures = 0
     for path, reason in reasons.items():
         if reason:

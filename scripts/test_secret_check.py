@@ -110,6 +110,31 @@ class SecretCheckTests(unittest.TestCase):
             self.stage("secret.sops.yaml", content)
             self.check(False)
 
+    def test_accept_single_app_secret_sops(self):
+        self.stage("kubernetes/apps/default/foo/app/secret.sops.yaml", self.secret())
+        self.check(True)
+
+    def test_reject_noncanonical_app_secret_filename(self):
+        for name in ("google-secret.sops.yaml", "apikey.sops.yaml", "database.sops.yaml", "secrets.sops.yaml"):
+            with self.subTest(name=name):
+                self.stage(f"kubernetes/apps/default/foo/app/{name}", self.secret())
+                self.check(False)
+
+    def test_reject_plaintext_secret_yaml_in_app(self):
+        self.stage("kubernetes/apps/default/foo/app/secret.yaml",
+                   'kind: Secret\nmetadata: {name: foo}\nstringData: {password: "${FOO}"}\n')
+        self.check(False)
+
+    def test_reject_plaintext_secret_outside_sops(self):
+        self.stage("kubernetes/components/thing/secret.yaml",
+                   'kind: Secret\nmetadata: {name: thing}\nstringData: {password: "${THING}"}\n')
+        self.check(False)
+
+    def test_accept_templated_dragonfly_auth_allowlist(self):
+        self.stage("kubernetes/components/dragonfly-auth/secret.yaml",
+                   'kind: Secret\nmetadata: {name: dragonfly-auth}\nstringData: {password: "${DRAGONFLY_PASSWORD:=}"}\n')
+        self.check(True)
+
     def test_accept_whole_document_talos_encryption(self):
         self.stage("talos/talsecret.sops.yaml", json.dumps({"cluster": {"id": ENC}, "sops": META}))
         self.check(True)
