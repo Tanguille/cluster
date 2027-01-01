@@ -1,9 +1,22 @@
-# Silo deployment document (SILO_CONFIG_FILE): declares the AI provider Silo
-# reads at startup. The key itself stays out of git: api_key.fromEnv pulls the
-# shared LLM_API_KEY (cluster-secrets, via postBuild substitution in the
-# HelmRelease) from the pod environment. Pick the provider under
-# Admin > Integrations > AI Services; it is read-only there.
+# Silo deployment document (SILO_CONFIG_FILE): declares the AI provider and
+# the Sonarr/Radarr autoscan plugin Silo installs at startup. The LLM key
+# itself stays out of git: api_key.fromEnv pulls the shared LLM_API_KEY
+# (cluster-secrets, via postBuild substitution in the HelmRelease) from the
+# pod environment. Pick the provider under Admin > Integrations > AI Services;
+# it is read-only there.
+#
+# The autoscan plugin has no global config and stores no credentials; the
+# sources themselves (Admin > Autoscan > Sources) are Silo database state, not
+# part of this document. Create one connection per arr (http://radarr.media.
+# svc.cluster.local / http://sonarr.media.svc.cluster.local, API keys from
+# cluster-secrets), then one polling source per connection with the path
+# rewrite /media -> /ext_media (the *arr apps mount the shared NFS export at
+# /media, Silo at /ext_media).
 apiVersion: 1
+plugins:
+  silo.autoscan.arr:
+    catalog: silo
+    version: "0.1.2"
 ai_providers:
   llm:
     type: custom
