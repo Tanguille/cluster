@@ -30,7 +30,7 @@ spec:
       # Single source of truth for the KTQ plugin bundle: dest, download URLs and asset names derive from it.
       # Renovate bumps this (and the RADIANCE_HOME value below) from git.stilldeadco.de releases; the 2.14.0
       # (ABI 54) line only — a new engine/ABI needs a manual pin, not an automatic bump.
-      ktq_tag=ktq-2.14.0-r0.7.19
+      ktq_tag=ktq-2.14.0-r0.8.0
       dest=/prefix-cache/$ktq_tag
       if [ ! -f "$dest/.complete" ]; then
         [ ! -e "$dest" ] || { echo "Incomplete plugin directory: $dest" >&2; exit 1; }
@@ -54,7 +54,7 @@ spec:
       # Colon-separated search path searched left to right; the first directory holding a name wins
       # (the engine logs a shadow notice when both do). The plugin directory is first per KTQ's release
       # instructions; libr4d, libavx and spechub are stock-only and come from the second entry.
-      value: /prefix-cache/ktq-2.14.0-r0.7.19:/opt/radiance/share/radiance
+      value: /prefix-cache/ktq-2.14.0-r0.8.0:/opt/radiance/share/radiance
   # Roll only when vllm:num_requests_running is 0, else after 15 min.
   rolloutPolicy:
     waitForIdle: true
@@ -72,7 +72,7 @@ spec:
     # (docs/llm-hosting/local-models-2026-12.md#swapping).
     config: |
       server:
-        # Recheck this list on KTQ upgrades: ktqi and libr4d_museglimmer come from the r0.7.19 archive staged
+        # Recheck this list on KTQ upgrades: ktqi and libr4d_museglimmer come from the r0.8.0 archive staged
         # above; a missing named kernel fails startup. spechub supplies DFlash coupling; libavx gathers
         # qwen-4's n-gram table on the host.
         kernels: ktqi,libr4d_museglimmer,libr4d,libavx,spechub
