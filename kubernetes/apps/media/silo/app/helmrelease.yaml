@@ -65,6 +65,12 @@ spec:
               # backups and kopiur config snapshots cover recovery instead.
               SILO_BACKUP_ENABLED: "false"
               SILO_BACKUP_BEFORE_UPGRADE: "false"
+              # Deployment document declaring the llm AI provider (silo-config
+              # ConfigMap, mounted at /etc/silo/deployment.yaml below).
+              SILO_CONFIG_FILE: /etc/silo/deployment.yaml
+              # The shared agentgateway key, read by the document via fromEnv.
+              # From cluster-secrets via postBuild substitution, like karakeep.
+              LLM_API_KEY: ${LLM_API_KEY}
             # SECRET_KEY, DATABASE_URL and REDIS_URL come from silo-secret.
             envFrom:
               - secretRef:
@@ -156,6 +162,15 @@ spec:
     persistence:
       config:
         existingClaim: *app
+
+      # Deployment document only: the key is referenced fromEnv, never stored here.
+      deployment:
+        type: configMap
+        name: silo-config
+        globalMounts:
+          - path: /etc/silo/deployment.yaml
+            subPath: deployment.yaml
+            readOnly: true
 
       # Mounted at /ext_media like jellyfin so library paths line up between the two.
       media:

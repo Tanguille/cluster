@@ -6,3 +6,9 @@ resources:
   - helmrelease.yaml
   - pvc.yaml
   - secret.sops.yaml
+configMapGenerator:
+  - name: silo-config
+    files:
+      - deployment.yaml=./resources/deployment.yaml
+generatorOptions:
+  disableNameSuffixHash: true
