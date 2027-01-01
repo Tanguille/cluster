@@ -65,12 +65,16 @@ spec:
               # only thing worth compressing here, went through whole. The lossless folds are
               # deterministic, so the rewritten prefix stays byte-identical and the prefix cache hits.
               HEADROOM_MODE: token
-              # CCR store would need the unmounted /data volume.
-              HEADROOM_STATELESS: "1"
+              # 0.47.0's preset for exactly this deployment's shape: a gateway, one replica, no
+              # Redis, read-only filesystem. Fills HEADROOM_STATELESS=1 and
+              # HEADROOM_DISABLE_KOMPRESS=1 (both set here before; Kompress never runs under
+              # lossless, but would try to load its model at startup and fail offline), plus
+              # HEADROOM_CCR_BACKEND=memory, ROUTEMEGOOD_PERSIST=0 and HEADROOM_STATE=no_content:
+              # request content stays in process memory only, and startup refuses any setting
+              # that would keep it longer.
+              HEADROOM_PRESET: gateway-stateless
               # Reversible folds only, and no CCR markers: clients have no tool to retrieve dropped text.
               HEADROOM_LOSSLESS: "1"
-              # Never runs under lossless, but would try to load at startup and fail offline.
-              HEADROOM_DISABLE_KOMPRESS: "1"
               # Any name also sets protect_recent_reads_fraction to 0, so excluded results (grep,
               # read_file) fold the same at any age instead of unfolding once they age out, which
               # broke the prefix cache. read_file is excluded already, so the name is only the trigger.
