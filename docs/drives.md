@@ -3,6 +3,29 @@
 Inventory, write-cache policy and health of every drive behind the cluster, including the TrueNAS
 host (`192.168.0.27`) that runs control-1 as a VM. Snapshot taken 2026-09-24.
 
+## ZFS compression
+
+No dataset uses `zstd`: every dataset is `lz4`, `on` (= `lz4`), or `off`. The three `off`
+datasets are `BIGHDDZ1/kubernetes/pvc-90f47e5f-...` (TrueNAS CSI scratch PVC: rebuilt on loss,
+compression writes not worth it) and `SSD_Pool/vm/ceph` + `SSD_Pool/vm/ceph/osd` (Ceph compresses
+in the OSD process itself). The `zstd_compress` feature flag is active on
+BIGHDDZ1/SSD_Pool/TanguilleServer but no dataset selects it.
+
+Policy: keep `lz4`. The bulk of both HDD pools is already compressed (Veeam, kopia, media), so
+zstd buys ~nothing — pool ratios 1.00x (BIGHDDZ1) and 1.03x (TanguilleServer). In-kernel zstd
+on this build is scalar-only: objdump of `zfs.ko` shows zero vector instructions in any
+zstd/HUF/FSE function (it ships only the scalar `bmi2` variants, which the 5800X runs; the
+SSE/AVX2 assembly paths are userspace-only — blake3/AES functions in the same module do
+contain SIMD, so the check discriminates). That makes zstd ~3x slower than lz4: only zstd-3
+(262 MB/s) is near HDD speed, zstd-9 is not. Measured 2027-01-01 on TrueNAS 27.0.1 / OpenZFS
+2.4.4, 399 MB of `/usr/lib` (recipe in the TrueNAS command block below) written to a scratch
+dataset on SSD_Pool — lz4 867 MB/s at 1.52x, zstd-3 262 MB/s at 1.74x, zstd-9 155 MB/s at
+1.77x; on incompressible data the early-abort penalty is small (zstd-3 measured within noise of
+lz4, 2027-01-01). Hard compression already happens where it is cheap, in userspace with SIMD:
+kopia (`compressor: zstd` on every SnapshotPolicy), CNPG (`wal_compression: zstd`), Ceph bluestore
+(`compression_mode: aggressive`), Veeam. Revisit `zstd-3` only for a cold, compressible dataset
+that needs the space; VMBackups (lz4 1.79x) is the only candidate and its pool has 2.6T free.
+
 ## Write cache: what `write back` and `write through` mean
 
 `/sys/block/<dev>/queue/write_cache` is the kernel's view of the drive, and it only decides whether
@@ -110,4 +133,44 @@ nvme id-ctrl /dev/nvme0 | grep -w vwc
 for d in /dev/sd?; do smartctl -g wcache -g wcache-sct "$d"; done
 zpool status; zfs list -t volume -o name,volsize,sync,volblocksize,compression
 ls -l /dev/disk/by-partuuid/   # map pool vdevs to devices
+
+# compression survey: which datasets use which algorithm
+zfs get -r compression -t filesystem,volume <pool> | sort -k3
+zpool list -o name,cap,free,alloc,compressratio,dedupratio
+
+# re-measure lz4 vs zstd (numbers in "ZFS compression" above). Re-run after a TrueNAS/
+#   OpenZFS upgrade: the one event that can change the policy. Corpus: the first 400 MB of
+#   /usr/lib by sorted path, deterministic on this host. One fresh dataset per algorithm
+#   (changing compression on a live dataset leaves old blocks in place and skews `used`).
+#   Mountpoint is relative: TrueNAS puts every dataset under /mnt, so `mountpoint=/bench`
+#   mounts at /mnt/bench. An absolute mountpoint is silently rewritten and the writes
+#   never reach the pool.
+find /usr/lib -type f -print0 | sort -z | while IFS= read -r -d '' f; do
+  s=$(stat -c %s "$f"); [ $((t + s)) -gt 400000000 ] && break
+  printf '%s\0' "$f"; t=$((t + s))
+done > /tmp/zfs-bench-corpus
+for alg in lz4 zstd-3 zstd-9; do
+  zfs create -o compression=$alg -o mountpoint=/bench SSD_Pool/bench
+  for i in 1 2 3; do
+    rm -f /mnt/bench/d.dat; sync
+    { time sh -c 'xargs -0 cat < /tmp/zfs-bench-corpus > /mnt/bench/d.dat; sync'; } 2>&1 | grep real
+  done
+  #   settling time before reading `used`: ZFS frees blocks asynchronously, and a `zfs get`
+  #   straight after the last `sync` can still report the deleted file's predecessor.
+  sync; sleep 5
+  zfs get -o value logicalused,used,compressratio SSD_Pool/bench | tr '\n' ' '; echo "<- $alg"
+  zfs destroy SSD_Pool/bench
+done
+rm /tmp/zfs-bench-corpus
+# incompressible pass (early-abort check): same loop with 400 MB of /dev/urandom in place of
+#   the corpus; compare the best lz4 and zstd-3 times, ratio should read 1.00x
+# speed = 399099794 / best `real` in seconds; take the best of the 3 passes
+# re-check that kernel zstd is still scalar-only: list every function in zfs.ko that
+# contains a vector instruction, keep the zstd/HUF/FSE ones. Expect "scalar-only".
+#   The same pipeline reports blake3/AES functions, so a hit means zstd gained SIMD
+#   paths: re-measure before trusting the policy.
+objdump -d "$(modinfo -n zfs)" | awk '/^[0-9a-f]+ </{fn=$2} /xmm|ymm|zmm/{print fn}' \
+  | sort -u | grep -E 'zstd|HUF|FSE' || echo "scalar-only"
+# record the build with the numbers: the OpenZFS version and the kernel it is built for
+modinfo -F version zfs; uname -r
 ```
