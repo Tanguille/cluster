@@ -13,10 +13,12 @@
 # rewrite /media -> /ext_media (the *arr apps mount the shared NFS export at
 # /media, Silo at /ext_media).
 apiVersion: 1
+# No version pin: an exact version would stop Silo updating the plugin until
+# the pin changes, so omit it to install the current catalog release and
+# follow its update policy.
 plugins:
   silo.autoscan.arr:
     catalog: silo
-    version: "0.1.2"
 ai_providers:
   llm:
     type: custom
