@@ -64,7 +64,7 @@ spec:
             severity: warning
         - alert: CNPGInstanceRestartLoop
           annotations:
-            description: Pod {{ $labels.pod }} restarted {{ $value }} times in 30m.
+            description: Pod {{ $labels.pod }} restarted {{ printf "%.0f" $value }} times in 30m.
             summary: A CloudNativePG instance is stuck in a restart loop.
           # kube-state-metrics doesn't expose the cnpg.io/cluster pod label, match by pod name prefix instead
           # A single restart (e.g. node reboot, failover) must not fire: require >= 3 in 30m.
