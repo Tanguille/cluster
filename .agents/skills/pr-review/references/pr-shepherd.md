@@ -38,6 +38,18 @@ behavior, files) must have a diff line behind it (`get_diff`). Mismatch → fix 
 **C — Atomic finish.** Plan the commits (`.agents/learned-workspace.md` GitHub table) + PR create/update as ONE step; if it can't be done
 this turn, follow the [handoff skill](../../handoff/SKILL.md).
 
+**D — Full local validation before declaring complete.** Run
+`mise exec -- bash .agents/skills/pr-review/scripts/validate-pr.sh` in a fresh
+worktree at the current PR head (`git fetch` first; the local checkout may be stale
+after a server-side rebase). Record the validated SHA; if the head changes before
+completion, rerun. The validator scans untracked files too, so a fresh worktree
+(never `git stash`, which leaves untracked files behind) is the clean-tree guarantee.
+CI green is not a substitute: flate, shuck and the regression suite must pass locally.
+Via `mise exec` the lefthook-shim failures that appear under plain `python3 -m unittest`
+disappear — a failure seen only without `mise exec` is an environment artifact, prove
+it by re-running through mise. Never claim "validated" from kustomize/secret-check
+alone; if a check could not be run (e.g. a live OAuth flow), say so explicitly.
+
 ## CI triage — classify before touching the diff
 
 1. Read the failure: `get_check_runs` for names/conclusions; job logs via `github_get_job_logs`.
