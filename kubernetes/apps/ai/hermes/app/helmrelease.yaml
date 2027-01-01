@@ -189,6 +189,17 @@ spec:
               - path: /etc/hermes/config.yaml
                 subPath: config.yaml
                 readOnly: true
+      # Managed .env: Hermes folds it into every profile's secret scope, so providers.custom's
+      # key_env (AGENTGATEWAY_API_KEY) resolves for routed profiles, not just the launch profile.
+      managed-env:
+        type: secret
+        name: hermes-managed-env
+        advancedMounts:
+          hermes:
+            app:
+              - path: /etc/hermes/.env
+                subPath: .env
+                readOnly: true
       google-digest:
         type: configMap
         name: hermes-google-digest

@@ -18,6 +18,15 @@ model_overrides:
       context_window: *window
 providers:
   custom:
+    # Canonical provider entry so /model and the other pickers autodiscover from the gateway's
+    # /v1/models instead of falling back to the bare model.base_url row. The key comes from the
+    # managed .env (hermes-managed-env, mounted at /etc/hermes/.env): a pod env var would not reach
+    # routed profiles' secret scopes, and a base_url entry without a credential suppresses the
+    # bare-custom fallback that used each profile's inline model.api_key.
+    base_url: http://agentgateway.ai.svc.cluster.local:4000/v1
+    key_env: AGENTGATEWAY_API_KEY
+    discover_models: true
+    default_model: qwen-4-auto
     stale_timeout_seconds: 600
 mcp_servers:
   toolhive:
