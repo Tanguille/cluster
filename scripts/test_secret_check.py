@@ -111,36 +111,44 @@ class SecretCheckTests(unittest.TestCase):
             self.check(False)
 
     def test_accept_single_app_secret_sops(self):
-        self.stage("kubernetes/apps/default/foo/app/secret.sops.yaml", self.secret())
+        self.stage("kubernetes/apps/default/foo/app/secret.sops.yaml",
+                   self.secret())
         self.check(True)
 
     def test_reject_noncanonical_app_secret_filename(self):
-        names = ("google-secret.sops.yaml", "apikey.sops.yaml", "database.sops.yaml", "secrets.sops.yaml")
+        names = ("google-secret.sops.yaml", "apikey.sops.yaml",
+                 "database.sops.yaml", "secrets.sops.yaml")
         for name in names:
             with self.subTest(name=name):
                 # subTest does not reset the index: unstage prior fixtures first.
+                paths = [f"kubernetes/apps/default/foo/app/{n}" for n in names]
                 self.git("rm", "--cached", "--quiet", "--ignore-unmatch", "--",
-                         *[f"kubernetes/apps/default/foo/app/{n}" for n in names])
-                self.stage(f"kubernetes/apps/default/foo/app/{name}", self.secret())
+                         *paths)
+                self.stage(f"kubernetes/apps/default/foo/app/{name}",
+                           self.secret())
                 self.check(False)
 
     def test_reject_unparseable_plaintext_secret(self):
-        self.stage("kubernetes/components/thing/secret.yaml", "kind: Secret\nstringData: [unclosed\n")
+        self.stage("kubernetes/components/thing/secret.yaml",
+                   "kind: Secret\nstringData: [unclosed\n")
         self.check(False)
 
     def test_reject_plaintext_secret_yaml_in_app(self):
         self.stage("kubernetes/apps/default/foo/app/secret.yaml",
-                   'kind: Secret\nmetadata: {name: foo}\nstringData: {password: "${FOO}"}\n')
+                   'kind: Secret\nmetadata: {name: foo}\n'
+                   'stringData: {password: "${FOO}"}\n')
         self.check(False)
 
     def test_reject_plaintext_secret_outside_sops(self):
         self.stage("kubernetes/components/thing/secret.yaml",
-                   'kind: Secret\nmetadata: {name: thing}\nstringData: {password: "${THING}"}\n')
+                   'kind: Secret\nmetadata: {name: thing}\n'
+                   'stringData: {password: "${THING}"}\n')
         self.check(False)
 
     def test_accept_templated_dragonfly_auth_allowlist(self):
         self.stage("kubernetes/components/dragonfly-auth/secret.yaml",
-                   'kind: Secret\nmetadata: {name: dragonfly-auth}\nstringData: {password: "${DRAGONFLY_PASSWORD:=}"}\n')
+                   'kind: Secret\nmetadata: {name: dragonfly-auth}\n'
+                   'stringData: {password: "${DRAGONFLY_PASSWORD:=}"}\n')
         self.check(True)
 
     def test_accept_whole_document_talos_encryption(self):
