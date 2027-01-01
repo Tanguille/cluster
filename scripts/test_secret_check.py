@@ -39,12 +39,14 @@ class SecretCheckTests(unittest.TestCase):
         path.write_text(contents)
         self.git("add", "--", name)
 
-    def secret(self, value: object = ENC, **extra):
+    @staticmethod
+    def secret(value: object = ENC, **extra):
         return json.dumps({"kind": "Secret", "stringData": {"password": value}, "sops": META, **extra})
 
     def check(self, accepted, mode="--staged"):
         result = subprocess.run(
-            [sys.executable, str(CHECKER), mode], cwd=self.root, capture_output=True, text=True
+            [sys.executable, str(CHECKER), mode], cwd=self.root,
+            capture_output=True, text=True, check=False
         )
         output = result.stdout + result.stderr
         self.assertEqual(result.returncode, 0 if accepted else 1, output)
@@ -109,6 +111,47 @@ class SecretCheckTests(unittest.TestCase):
         for content in ("", "stringData: [do-not-log-this-value", "[]", "# only a comment"):
             self.stage("secret.sops.yaml", content)
             self.check(False)
+
+    def test_accept_single_app_secret_sops(self):
+        self.stage("kubernetes/apps/default/foo/app/secret.sops.yaml",
+                   self.secret())
+        self.check(True)
+
+    def test_reject_noncanonical_app_secret_filename(self):
+        names = ("google-secret.sops.yaml", "apikey.sops.yaml",
+                 "database.sops.yaml", "secrets.sops.yaml")
+        for name in names:
+            with self.subTest(name=name):
+                # subTest does not reset the index: unstage prior fixtures first.
+                paths = [f"kubernetes/apps/default/foo/app/{n}" for n in names]
+                self.git("rm", "--cached", "--quiet", "--ignore-unmatch", "--",
+                         *paths)
+                self.stage(f"kubernetes/apps/default/foo/app/{name}",
+                           self.secret())
+                self.check(False)
+
+    def test_reject_unparseable_plaintext_secret(self):
+        self.stage("kubernetes/components/thing/secret.yaml",
+                   "kind: Secret\nstringData: [unclosed\n")
+        self.check(False)
+
+    def test_reject_plaintext_secret_yaml_in_app(self):
+        self.stage("kubernetes/apps/default/foo/app/secret.yaml",
+                   'kind: Secret\nmetadata: {name: foo}\n'
+                   'stringData: {password: "${FOO}"}\n')
+        self.check(False)
+
+    def test_reject_plaintext_secret_outside_sops(self):
+        self.stage("kubernetes/components/thing/secret.yaml",
+                   'kind: Secret\nmetadata: {name: thing}\n'
+                   'stringData: {password: "${THING}"}\n')
+        self.check(False)
+
+    def test_accept_templated_dragonfly_auth_allowlist(self):
+        self.stage("kubernetes/components/dragonfly-auth/secret.yaml",
+                   'kind: Secret\nmetadata: {name: dragonfly-auth}\n'
+                   'stringData: {password: "${DRAGONFLY_PASSWORD:=}"}\n')
+        self.check(True)
 
     def test_accept_whole_document_talos_encryption(self):
         self.stage("talos/talsecret.sops.yaml", json.dumps({"cluster": {"id": ENC}, "sops": META}))
@@ -210,6 +253,7 @@ sops: {json.dumps(META)}
                 result = subprocess.run(
                     ["lefthook", "run", "pre-commit", "--no-auto-install", "--no-tty"],
                     cwd=self.root, input=b"", capture_output=True, timeout=30,
+                    check=False,
                 )
                 output = (result.stdout + result.stderr).decode()
                 self.assertNotEqual(result.returncode, 0, output)
@@ -252,6 +296,7 @@ sops: {json.dumps(META)}
         result = subprocess.run(
             ["bash", str(validator)], cwd=self.root, input=b"", capture_output=True,
             env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}, timeout=30,
+            check=False,
         )
         self.assertEqual(result.returncode, 0, (result.stdout + result.stderr).decode())
         self.assertEqual(
@@ -288,6 +333,7 @@ sops: {json.dumps(META)}
         result = subprocess.run(
             [shutil.which("bash"), str(validator)], cwd=self.root, input=b"", capture_output=True,
             env={**os.environ, "PATH": os.pathsep.join(entries)}, timeout=30,
+            check=False,
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("mise not installed", result.stdout.decode())
