@@ -94,6 +94,39 @@ subjects:
     name: flux-operator-mcp
     namespace: ai
 ---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flux-operator-mcp-agentgateway-ui
+  namespace: ai
+rules:
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [gateways, httproutes]
+    verbs: [get, list, watch]
+  - apiGroups: [cilium.io]
+    resources: [ciliumnetworkpolicies]
+    verbs: [get, list, watch]
+  - apiGroups: [pocketid.internal]
+    resources: [pocketidoidcclients]
+    verbs: [get, list, watch]
+  - apiGroups: [agentgateway.dev]
+    resources: [agentgatewaypolicies]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux-operator-mcp-agentgateway-ui
+  namespace: ai
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flux-operator-mcp-agentgateway-ui
+subjects:
+  - kind: ServiceAccount
+    name: flux-operator-mcp
+    namespace: ai
+---
 # Flux applies its objects as cluster-admin, so changing their spec would amount to cluster-admin.
 # Every API group, so a group added to the ClusterRole above is limited too.
 apiVersion: admissionregistration.k8s.io/v1
