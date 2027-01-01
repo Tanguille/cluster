@@ -42,7 +42,7 @@ spec:
   shutdown:
     drainTimeout: 180s
   telemetry:
-    # Envoy Gateway's defaults minus the query string, which can carry tokens; CrowdSec's log parser needs these names.
+    # Envoy Gateway 1.10.1's default JSON fields (internal/xds/translator/accesslog.go EnvoyJSONLogFields) minus the query string, which can carry tokens; CrowdSec's log parser needs these names. Re-check on a chart bump.
     accessLog:
       settings:
         - format:
