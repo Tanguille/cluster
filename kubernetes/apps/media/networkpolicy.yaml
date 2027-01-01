@@ -5,8 +5,13 @@ kind: CiliumNetworkPolicy
 metadata:
   name: media-ingress-allowlist
 spec:
-  # Default-deny ingress for every media pod; egress stays open.
-  endpointSelector: {}
+  # Miru has its own ingress policy because its API can mutate media requests.
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - miru
   ingress:
     # Callers: homepage widgets (default), vmagent + *arr exporters (observability), envoy gateways (network), *arr tooling (media).
     - fromEndpoints:
@@ -23,6 +28,34 @@ spec:
         - fields:
             - type: DestinationUnreachable
             - type: TimeExceeded
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: media-ingress-miru
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: miru
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: vmagent
+            app.kubernetes.io/instance: victoria-metrics
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cilium.io/ciliumnetworkpolicy_v2.json
 apiVersion: cilium.io/v2
