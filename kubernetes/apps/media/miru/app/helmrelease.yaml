@@ -51,6 +51,9 @@ spec:
     # namespaces media-ingress-allowlist admits (media, default, observability, network) reaches Miru without a login.
     auth:
       mode: none
+    workload:
+      annotations:
+        reloader.stakater.com/auto: "true"
     httpRoute:
       enabled: true
       annotations:
