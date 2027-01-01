@@ -9,7 +9,7 @@ spec:
   storageClassName: openebs-hostpath
   resources:
     requests:
-      # The .rad is 43.5 GB.
+      # The .rad is 42.3 GB.
       storage: 48Gi
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
@@ -19,13 +19,14 @@ metadata:
   name: qwen4-35b
 spec:
   # qwen-4 of the radiance fleet (docs/llm-hosting/local-models-2026-12.md), an additionalModels entry of radiance.yaml.
-  # StillDeadcode's IQ4R-V4 (radiance's author): GPTQ on 12.3M tokens incl. ~1M-token agentic traces, mean KL
-  # 0.0216 vs BF16, BF16 vision tower, DFlash2 drafter (incoai's long-context drafter, 1215 build).
-  source: hf://StillDeadcode/qwen4-35b-a3b-iqr-v4@55a158458c48806f745b01dc5112ec418991bf88
+  # Unbound v1.4 scored 7/48 against 6/48 for the stock model in the steered microBenchmark.
+  source: hf://VND3200/Qwen4-35B-A3B-Unbound-v1.4-Radiance-IQR-V4-DFlash2@22c17aed7dbaea3f78229b3c30ad15217d255b57
   format: custom
   quantization: IQR-V4
   files:
-    - qwen4-35b-a3b-iq4r-v4-df2-1215.rad # Upstream renamed the files at 55a1584; the old name 404s.
+    - qwen4-35b-a3b-unbound-v14-iqr-v4-df2.rad
+  fileSha256:
+    qwen4-35b-a3b-unbound-v14-iqr-v4-df2.rad: a433c1fab8d3e7bc274c1ddaeb049da9e1ffcb43f32b530a548b4645e89d5747
   # No InferenceService of its own fetches it, so the operator does, into this claim on control-1.
   prefetch: true
   prefetchNodeSelector:

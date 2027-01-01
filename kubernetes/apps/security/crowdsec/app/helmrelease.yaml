@@ -208,7 +208,7 @@ spec:
           enabled: true
     agent:
       priorityClassName: homelab-critical
-      # Reads envoy-external pod logs through the K8s API (Role in agent-rbac)
+      # Reads envoy-external pod logs through the K8s API (Role in network/envoy-gateway/app)
       serviceAccountName: crowdsec-agent
       # Acquisition goes through the K8s API, so the host /var/log hostPath is unused
       hostVarLog: false

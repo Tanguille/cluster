@@ -4,9 +4,8 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: konflate
-  namespace: &namespace flux-system
+  namespace: flux-system
 spec:
   interval: 1h
   path: ./kubernetes/apps/flux-system/konflate/app
   prune: true
-  targetNamespace: *namespace

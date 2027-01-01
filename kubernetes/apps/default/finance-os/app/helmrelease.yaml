@@ -32,8 +32,8 @@ spec:
         initContainers:
           migrate:
             image: &image
-              repository: ghcr.io/tanguille/finance-os
-              tag: 99a1fd1@sha256:7449293d5f0df7e200a68526fc8264a0fec53faf14c3d389b10f1280e0eee5cf
+              repository: ghcr.io/geldland/finance-os
+              tag: main@sha256:6df898b26de51840ce0f0b012d97017fe80464636072e6495d0816cbca603c2a
             command: ["node", "apps/api/database/migrate.ts"]
             envFrom: &envFrom
               - secretRef:
@@ -49,6 +49,8 @@ spec:
             image: *image
             command: ["node", "apps/api/dist/server.js"]
             env:
+              AUTH_PROVIDER: oidc
+              AUTH_TWO_FACTOR: "off"
               WEB_URL: &webUrl "https://{{ .Release.Name }}.${SECRET_DOMAIN}"
             envFrom:
               - secretRef:

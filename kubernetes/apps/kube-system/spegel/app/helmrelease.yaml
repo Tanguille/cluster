@@ -13,6 +13,9 @@ spec:
       url: oci://ghcr.io/spegel-org/helm-charts/spegel
   interval: 1h
   values:
+    # Only Spegel pods may reach the peer port, which takes image advertisements without a login.
+    networkPolicy:
+      enabled: true
     resources:
       requests:
         memory: 64Mi

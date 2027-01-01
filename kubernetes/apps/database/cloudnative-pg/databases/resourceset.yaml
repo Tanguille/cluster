@@ -25,7 +25,7 @@ spec:
         - &vchord
           name: vchord
           version: "1.5.0"
-        # Must equal the cluster.yaml image's vector default_version (checked in pgvector-pin.yaml).
+        # Must equal the catalog's vector default_version (checked in pgvector-pin.yaml).
         - &vector
           name: vector
           version: "1.0.0"
@@ -51,9 +51,16 @@ spec:
     # Role only: the postgres-workbench MCP reads statistics from the postgres database.
     - name: postgres-workbench
       database: disabled
-      inRoles: [pg_monitor, pg_read_all_data]
+      inRoles: [pg_monitor]
     - name: prowlarr
     - name: radarr
+    - name: silo
+      extensions:
+        # 001_schema.sql creates vector, 102/165 add pg_trgm and citext, all before Silo's
+        # first start; pg_stat_statements is preloaded cluster-wide and its migration self-guards.
+        - *vector
+        - name: pg_trgm
+        - name: citext
     - name: sonarr
     - name: spoolman
   resources:

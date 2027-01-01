@@ -89,3 +89,9 @@ spec:
         parentRefs:
           - name: envoy-external
             namespace: network
+        filters:
+          # The API key acts as the first admin; the apps that need it call the in-cluster Service.
+          - type: RequestHeaderModifier
+            requestHeaderModifier:
+              remove:
+                - X-Api-Key

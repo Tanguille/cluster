@@ -4,9 +4,8 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: &app nextcloud
-  namespace: &namespace default
+  namespace: default
 spec:
-  targetNamespace: *namespace
   components:
     - ../../../../components/kopiur
     - ../../../../components/nfs-scaler
@@ -30,9 +29,8 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: notify-push
-  namespace: &namespace default
+  namespace: default
 spec:
-  targetNamespace: *namespace
   dependsOn:
     - name: nextcloud
   path: ./kubernetes/apps/default/nextcloud/notify-push
@@ -44,9 +42,8 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: harp
-  namespace: &namespace default
+  namespace: default
 spec:
-  targetNamespace: *namespace
   path: ./kubernetes/apps/default/nextcloud/harp
   prune: true
   interval: 30m

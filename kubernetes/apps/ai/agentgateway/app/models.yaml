@@ -16,8 +16,7 @@ spec:
     routing: Model
     sectionName: models
   backends:
-    # The engine (radiance) serves Anthropic Messages
-    # and Responses itself, so nothing is translated.
+    # The engine (radiance) serves Anthropic Messages and Responses itself, so nothing is translated.
     # One process serves both (radiance.yaml): a request for a model that is not loaded swaps it onto the card.
     - name: qwen4
       displayName: qwen-4

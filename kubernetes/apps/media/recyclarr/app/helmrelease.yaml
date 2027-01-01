@@ -9,7 +9,7 @@ spec:
     kind: OCIRepository
     spec:
       ref:
-        tag: 9.2.0
+        tag: 9.4.0
       url: oci://ghcr.io/recyclarr/charts/recyclarr
   interval: 30m
   values:
@@ -23,7 +23,7 @@ spec:
           existingSecret: recyclarr-oidc-credentials
         clientSecret:
           existingSecret: recyclarr-oidc-credentials
-        redirectUrl: https://recyclarr.${SECRET_DOMAIN}/api/v1/auth/oidc/callback
+        redirectUrl: https://recyclarr.${SECRET_DOMAIN}/auth/oidc/callback
     # The chart renders this into a configmap and rolls the pod when it changes.
     configs:
       files:
@@ -278,7 +278,7 @@ spec:
       enabled: true
       # State changes about once a day.
       interval: 5m
-    # Request just below the measured server average (144Mi); v8 syncs broke 512Mi, hence the limit.
+    # v8 syncs broke a 512Mi limit.
     resources:
       requests:
         cpu: 10m

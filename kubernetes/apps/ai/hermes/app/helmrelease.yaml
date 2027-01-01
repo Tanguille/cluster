@@ -33,7 +33,7 @@ spec:
           app:
             image: &image
               repository: nousresearch/hermes-agent
-              tag: v1.0.8@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
+              tag: v1.1.2@sha256:9f8dd7b15c93167a77a9fc0b72eca822d1ff35c322f5cdd0381c3bb18ca3d312
             # The image entrypoint starts as root for s6/permission setup, then
             # drops gateway execution to the non-root hermes user.
             securityContext:
@@ -188,6 +188,17 @@ spec:
             app:
               - path: /etc/hermes/config.yaml
                 subPath: config.yaml
+                readOnly: true
+      # Managed .env: Hermes folds it into every profile's secret scope, so providers.custom's
+      # key_env (AGENTGATEWAY_API_KEY) resolves for routed profiles, not just the launch profile.
+      managed-env:
+        type: secret
+        name: hermes-managed-env
+        advancedMounts:
+          hermes:
+            app:
+              - path: /etc/hermes/.env
+                subPath: .env
                 readOnly: true
       google-digest:
         type: configMap

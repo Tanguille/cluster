@@ -6,7 +6,7 @@ metadata:
   labels:
     mount-sa-token: "true"
 spec:
-  image: ghcr.io/controlplaneio-fluxcd/flux-operator-mcp:v0.65.0@sha256:8e9ffd605058311e89f9e72f88c9f88f7bb2d858535913299a6940ab89f74008
+  image: ghcr.io/controlplaneio-fluxcd/flux-operator-mcp:v0.66.0@sha256:1a216bed2a583132d105aee7271f1e470a781cb4d738659476221359e8699804
   transport: streamable-http
   groupRef:
     name: all
@@ -93,6 +93,72 @@ subjects:
   - kind: ServiceAccount
     name: flux-operator-mcp
     namespace: ai
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flux-operator-mcp-agentgateway-ui
+  namespace: ai
+rules:
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [gateways, httproutes]
+    verbs: [get, list, watch]
+  - apiGroups: [cilium.io]
+    resources: [ciliumnetworkpolicies]
+    verbs: [get, list, watch]
+  - apiGroups: [pocketid.internal]
+    resources: [pocketidoidcclients]
+    verbs: [get, list, watch]
+  - apiGroups: [agentgateway.dev]
+    resources: [agentgatewaypolicies]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux-operator-mcp-agentgateway-ui
+  namespace: ai
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flux-operator-mcp-agentgateway-ui
+subjects:
+  - kind: ServiceAccount
+    name: flux-operator-mcp
+    namespace: ai
+---
+# Flux applies its objects as cluster-admin, so changing their spec would amount to cluster-admin.
+# Every API group, so a group added to the ClusterRole above is limited too.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: flux-operator-mcp
+spec:
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["*"]
+        apiVersions: ["*"]
+        operations: [UPDATE]
+        resources: ["*/*"]
+  matchConditions:
+    - name: flux-operator-mcp
+      expression: request.userInfo.username == "system:serviceaccount:ai:flux-operator-mcp"
+  validations:
+    - expression: >-
+        !has(request.subResource) &&
+        ["finalizers", "labels", "ownerReferences"].all(k, object.metadata[?k] == oldObject.metadata[?k]) &&
+        [object, oldObject].all(o, o.spec.all(k, k == "suspend" || object.spec[?k] == oldObject.spec[?k])) &&
+        [object, oldObject].all(o, o.metadata.?annotations.orValue({}).all(k, k.startsWith("reconcile.fluxcd.io/") ||
+        k == "fluxcd.controlplane.io/reconcile" || object.metadata.?annotations[?k] == oldObject.metadata.?annotations[?k]))
+      message: only spec.suspend and the reconcile annotations can be changed here, change the rest in Git
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: flux-operator-mcp
+spec:
+  policyName: flux-operator-mcp
+  validationActions: [Deny]
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcptoolconfig_v1beta1.json
 apiVersion: toolhive.stacklok.dev/v1beta1

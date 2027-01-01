@@ -100,16 +100,13 @@ def get_xmr_price():
          lambda d: float(d["monero"]["eur"]), "CoinGecko"),
         ("https://api.kraken.com/0/public/Ticker?pair=XMREUR",
          lambda d: float(d["result"]["XXMRZEUR"]["c"][0]), "Kraken"),
-        ("https://api-pub.bitfinex.com/v2/ticker/tXMRUSD", None, "Bitfinex+FX"),
+        ("https://api-pub.bitfinex.com/v2/ticker/tXMRUSD",
+         lambda d: float(d[6]) * float(_fetch_json("https://api.frankfurter.app/latest?from=USD&to=EUR")["rates"]["EUR"]),
+         "Bitfinex+FX"),
     ]
     for url, parser_func, name in sources:
         try:
-            data = _fetch_json(url)
-            if name == "Bitfinex+FX":
-                fx_data = _fetch_json("https://api.frankfurter.app/latest?from=USD&to=EUR")
-                price = float(data[6]) * float(fx_data["rates"]["EUR"])
-            else:
-                price = parser_func(data)
+            price = parser_func(_fetch_json(url))
             if price > 0:
                 print(f"Price has come from: {name}")
                 _price_cache.update(value=price, ts=now)
@@ -117,8 +114,7 @@ def get_xmr_price():
         except Exception:
             continue
     # Fallback: last in-memory price. Cache it too, or every 10s sample retries all three APIs.
-    with log_lock:
-        last_price = float(log["price"][-1]) if log["price"] else 0.0
+    last_price = last_logged("price")
     print("Price has come from last recorded value")
     _price_cache.update(value=last_price, ts=now)
     return last_price
@@ -157,13 +153,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_json({"error": message}, status_code)
 
     def serve_miners(self):
-        """Running miners from the logger's last poll; 503 is the normal idle answer."""
-        # A stalled logger must not keep reporting its last miners as running
-        miners = _miners["list"] if time.time() - _miners["ts"] < 30 else []
-        if not miners:
-            self.send_json_error("No miners running", 503)
+        """Running miners from the logger's last poll, an empty list when idle; 503 when the logger stalled."""
+        # One round takes up to 35s when every price API times out
+        if time.time() - _miners["ts"] > 60:
+            self.send_json_error("No recent sample", 503)
             return
-        self.send_json({"miners": miners})
+        self.send_json({"miners": _miners["list"]})
 
     def serve_log(self):
         """Serve in-memory rolling log as JSON"""
@@ -368,11 +363,16 @@ def poll_miners():
     """Every running miner, empty when none runs."""
     try:
         infos = socket.getaddrinfo(XMRIG_MINERS_HOST, XMRIG_API_PORT, proto=socket.IPPROTO_TCP)
-    except socket.gaierror:
+    except socket.gaierror as e:
+        if e.errno not in (socket.EAI_NONAME, socket.EAI_NODATA):
+            raise  # DNS is down, which says nothing about the miners
         return []  # no ready pods: the headless name has no records
     ips = sorted({info[4][0] for info in infos})
     with ThreadPoolExecutor(max_workers=len(ips)) as executor:
-        return [m for m in executor.map(miner_summary, ips) if m]
+        miners = [m for m in executor.map(miner_summary, ips) if m]
+    if not miners:
+        raise OSError("no miner answered")  # they exist, so this is not idle
+    return miners
 
 def last_logged(key):
     """Most recent value for `key`, or 0.0 on an empty log."""
@@ -380,11 +380,7 @@ def last_logged(key):
         return log[key][-1] if log[key] else 0.0
 
 def fetch_or(source, fallback):
-    """Read one series' source, substituting `fallback` if it is unavailable.
-
-    Each source fails alone so one outage cannot discard the whole sample:
-    xmrig is unreachable most nights by design.
-    """
+    """Read one series' source, substituting `fallback` if it is unavailable."""
     try:
         return source()
     except Exception:
@@ -407,11 +403,12 @@ def log_loop():
                 miners_future = pool_executor.submit(poll_miners)
                 price_future = pool_executor.submit(get_xmr_price)
 
-                # KEDA can scale xmrig to 0 replicas, so a gated-off miner really is 0 H/s.
-                # The network and the pool did not stop when their read blipped, so those carry forward.
-                miners = fetch_or(miners_future.result, [])
+                # KEDA can scale xmrig to 0 replicas, so no miners really is 0 H/s. A failed poll
+                # skips the sample instead: a gap in the chart, not a false 0 H/s.
+                miners = miners_future.result()
                 _miners.update(ts=time.time(), list=miners)
                 myHash = sum(m["hashrate"] for m in miners)
+                # The network and the pool did not stop when their read blipped, so those carry forward.
                 poolHash = fetch_or(lambda: read_stats("pool")["pool_statistics"]["hashRate"],
                                     last_logged("poolHash"))
                 netHash = fetch_or(lambda: read_stats("network")["difficulty"] / 120,

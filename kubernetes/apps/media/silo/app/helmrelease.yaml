@@ -1,0 +1,199 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app silo
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+  valuesFrom:
+    # Provides persistence.media (type/server/path); the globalMounts below adds the mount point.
+    - kind: ConfigMap
+      name: nfs-media
+  values:
+    defaultPodOptions:
+      # VAAPI device (R9700) and the RWO config PVC are both on control-1.
+      nodeSelector:
+        kubernetes.io/hostname: control-1
+      priorityClassName: homelab-important
+      # Upstream warns long shutdowns and first-boot migrations get SIGKILLed at the default 30s.
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsUser: 568
+        runAsGroup: 568
+        runAsNonRoot: true
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+        supplementalGroups:
+          - 44 # video
+          - 226 # render: required for VAAPI on /dev/dri/renderD128
+      labels:
+        # The database namespace ingress policies only admit labeled clients.
+        egress.home.arpa/postgres: allow
+        egress.home.arpa/dragonfly: allow
+
+    controllers:
+      silo:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/home-operations/silo-server
+              tag: 0.24.3
+            env:
+              TZ: ${TIMEZONE}
+              SILO_PUBLIC_URL: https://silo.${SECRET_DOMAIN}
+              # envoy-external reaches the app through gateway pods inside the pod CIDR;
+              # without this Silo logs gateway IPs as clients.
+              SILO_TRUSTED_PROXIES: ${POD_CIDR}
+              # The metrics listener is unsafe to expose unauthenticated; ":9091" binds all
+              # interfaces and the media CiliumNetworkPolicy is the gate (vmagent only).
+              SILO_METRICS_LISTEN: ":9091"
+              SILO_HW_ACCEL: vaapi
+              SILO_HW_DEVICE: /dev/dri/renderD128
+              SILO_TRANSCODE_DIR: /transcode
+              # The default would sit next to /transcode on the config PVC; keep it on the
+              # emptyDir instead, writable with readOnlyRootFilesystem.
+              SILO_DOWNLOAD_ARTIFACT_DIR: /transcode/artifacts
+              # The home-operations image bundles the PG 18 pg_dump client, older than the
+              # postgres16 server major (19), so internal dumps would fail. CNPG scheduled
+              # backups and kopiur config snapshots cover recovery instead.
+              SILO_BACKUP_ENABLED: "false"
+              SILO_BACKUP_BEFORE_UPGRADE: "false"
+              # Deployment document declaring the llm AI provider (silo-config
+              # ConfigMap, mounted at /etc/silo/deployment.yaml below).
+              SILO_CONFIG_FILE: /etc/silo/deployment.yaml
+              # The shared agentgateway key, read by the document via fromEnv.
+              # From cluster-secrets via postBuild substitution, like karakeep.
+              LLM_API_KEY: ${LLM_API_KEY}
+              # Email through the in-cluster smtp-relay (plain SMTP, no auth: it
+              # trusts the pod CIDR and holds the Gmail credentials). Greys out
+              # the matching fields on Admin > Integrations > Email.
+              SILO_SMTP_ENABLED: "true"
+              SILO_SMTP_HOST: smtp-relay.network.svc.cluster.local
+              SILO_SMTP_PORT: "25"
+              SILO_SMTP_SECURITY: none
+              SILO_SMTP_FROM_ADDRESS: silo@${SECRET_DOMAIN}
+              SILO_SMTP_FROM_NAME: Silo
+            # SECRET_KEY, DATABASE_URL and REDIS_URL come from silo-secret.
+            envFrom:
+              - secretRef:
+                  name: silo-secret
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health
+                    # 0.24.x listens on :8080 (verified live: /proc/net/tcp shows 1F90; the
+                    # compat listeners are 8096/13378 and metrics 9091). 8090 was the 0.23 port.
+                    port: &httpPort 8080
+                  periodSeconds: 30
+                  timeoutSeconds: 10
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/ready
+                    port: *httpPort
+                  periodSeconds: 15
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/health
+                    port: *httpPort
+                  periodSeconds: 10
+                  # First boot runs the SQL migrations; upstream allows up to ~20 min.
+                  failureThreshold: 120
+            resources:
+              requests:
+                cpu: 300m
+                memory: 1Gi
+                # matches the transcode emptyDir sizeLimit below; without it the transcode
+                # cache counts as 100% over request and ranks first for nodefs eviction
+                ephemeral-storage: 8Gi
+                squat.ai/dri: 1
+              limits:
+                cpu: 8
+                memory: 8Gi
+                squat.ai/dri: 1
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities: { drop: ["ALL"] }
+              # Writable paths are the config PVC and the emptyDir mounts below.
+              readOnlyRootFilesystem: true
+
+    service:
+      app:
+        ports:
+          # Must stay primary: app-template otherwise routes to the alphabetically first port
+          # (abs-compat), sending the web UI hostname to the Audiobookshelf listener.
+          http:
+            port: *httpPort
+            primary: true
+          # Jellyfin compatibility listener (on by default) for Jellyfin clients.
+          jellyfin-compat:
+            port: 8096
+          # Audiobookshelf compatibility listener.
+          abs-compat:
+            port: 13378
+          metrics:
+            port: 9091
+
+    serviceMonitor:
+      app:
+        endpoints:
+          - port: metrics
+
+    route:
+      app:
+        annotations:
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: Silo
+          gethomepage.dev/description: Media server (Jellyfin-compatible)
+          gethomepage.dev/group: Library
+        hostnames:
+          - "{{ .Release.Name }}.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-external
+            namespace: network
+
+    persistence:
+      config:
+        existingClaim: *app
+
+      # Deployment document only: the key is referenced fromEnv, never stored here.
+      deployment:
+        type: configMap
+        name: silo-config
+        globalMounts:
+          - path: /etc/silo/deployment.yaml
+            subPath: deployment.yaml
+            readOnly: true
+
+      # Mounted at /ext_media like jellyfin so library paths line up between the two.
+      media:
+        globalMounts:
+          - path: /ext_media
+
+      # caps transcode bursts off the node root disk; auto-mounted at /transcode
+      transcode:
+        type: emptyDir
+        sizeLimit: 8Gi
+
+      # auto-mounted at /tmp (in-memory) for scratch writes
+      tmp:
+        type: emptyDir
+        medium: Memory
