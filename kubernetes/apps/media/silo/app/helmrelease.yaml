@@ -76,7 +76,9 @@ spec:
                 spec:
                   httpGet:
                     path: /api/v1/health
-                    port: &httpPort 8090
+                    # 0.24.x listens on :8080 (verified live: /proc/net/tcp shows 1F90; the
+                    # compat listeners are 8096/13378 and metrics 9091). 8090 was the 0.23 port.
+                    port: &httpPort 8080
                   periodSeconds: 30
                   timeoutSeconds: 10
                   failureThreshold: 5
