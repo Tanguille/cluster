@@ -35,7 +35,7 @@ spec:
           securityContext: *nonroot-context
       image:
         repository: ghcr.io/gabe565/obico/web
-        tag: release@sha256:481266d748ac0d9060addb072a80a839b1c3bf6bd001520cdd3d6816234c51d4
+        tag: release@sha256:12128b7acab13ceac06c0c0f5c565944ab8d44e03ef531b7a15fe9a7dca20a86
       env:
         ACCOUNT_ALLOW_SIGN_UP: "True"
         CSRF_TRUSTED_ORIGINS: '["https://obico.${SECRET_DOMAIN}"]'
@@ -82,7 +82,7 @@ spec:
       securityContext: *nonroot-context
       image:
         repository: ghcr.io/gabe565/obico/ml-api
-        tag: release@sha256:85fcfa0c099c85be2e4a4702dc317cc69ca1aca2a444ec9a689481209a04cdb7
+        tag: release@sha256:8fd041053d426d25bf7da7e31b3ae19e6ea693536741b58dc87919709028999f
       env:
         DEBUG: "False"
       resources:
