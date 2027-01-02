@@ -60,6 +60,22 @@
       datasourceTemplate: "git-refs"
     },
     {
+      description: "KTQ plugin bundle staged by the radiance pod: the ktq_tag pin and the RADIANCE_HOME value must move together; 2.14.0 (ABI 54) line only, a new engine/ABI is a manual pin",
+      customType: "regex",
+      managerFilePatterns: [
+        "/kubernetes/apps/ai/llmkube/models/radiance\\.ya?ml$/"
+      ],
+      matchStrings: [
+        "ktq_tag=ktq-2\\.14\\.0-(?<currentValue>r0\\.\\d+\\.\\d+)",
+        "value: /prefix-cache/ktq-2\\.14\\.0-(?<currentValue>r0\\.\\d+\\.\\d+):"
+      ],
+      depNameTemplate: "ktquant/radiance-ktq",
+      datasourceTemplate: "gitea-releases",
+      registryUrlTemplate: "https://git.stilldeadco.de",
+      extractVersionTemplate: "^ktq-2\\.14\\.0-(?<version>r0\\.\\d+\\.\\d+)$",
+      versioningTemplate: "regex:^r0\\.(?<major>\\d+)\\.(?<minor>\\d+)$"
+    },
+    {
       description: "Rook CSI sidecar images: split repository/tag fields",
       customType: "regex",
       managerFilePatterns: [
@@ -142,6 +158,11 @@
       automerge: false
     },
     {
+      description: "Never auto-merge KTQ plugin bundles: GPU serving, and a bad bundle fails startup for both models",
+      matchPackageNames: ["ktquant/radiance-ktq"],
+      automerge: false
+    },
+    {
       description: "Never auto-merge storage, network, control plane, databases or GPU serving",
       matchPackageNames: [
         "/talos/",
@@ -182,6 +203,12 @@
     },
     // Groups. minimumGroupSize counts pins, not packages: set it to every pin of a lockstep
     // release, and leave it off groups whose members move independently.
+    {
+      description: "The KTQ plugin bundle: the ktq_tag pin and the RADIANCE_HOME value",
+      groupName: "radiance-ktq",
+      matchPackageNames: ["ktquant/radiance-ktq"],
+      minimumGroupSize: 2
+    },
     {
       description: "The radiance engine image and its Grafana dashboard URL",
       groupName: "radiance",

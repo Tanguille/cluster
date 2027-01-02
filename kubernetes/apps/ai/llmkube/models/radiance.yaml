@@ -27,15 +27,22 @@ spec:
     - /bin/sh
     - -ec
     - |
-      dest=/prefix-cache/ktq-2.14.0-r0.7.18-b2b7eaf07d59a595
+      # Single source of truth for the KTQ plugin bundle: dest, download URLs and asset names derive from it.
+      # Renovate bumps this (and the RADIANCE_HOME value below) from git.stilldeadco.de releases; the 2.14.0
+      # (ABI 54) line only — a new engine/ABI needs a manual pin, not an automatic bump.
+      ktq_tag=ktq-2.14.0-r0.8.0
+      dest=/prefix-cache/$ktq_tag
       if [ ! -f "$dest/.complete" ]; then
         [ ! -e "$dest" ] || { echo "Incomplete plugin directory: $dest" >&2; exit 1; }
         work=$(mktemp -d /prefix-cache/.ktq-XXXXXX)
         trap 'rm -rf "$work"' EXIT
-        curl -fsSL --retry 3 --retry-max-time 480 --max-time 120 -o "$work/ktq.tar.gz" https://git.stilldeadco.de/ktquant/radiance-ktq/releases/download/ktq-2.14.0-r0.7.18/radiance-ktq-2.14.0-r0.7.18-linux-x86_64-gfx1201.tar.gz
-        echo 'b2b7eaf07d59a595407bcc4a7550f5a7c6f4633d33051fc3e07e687c62371474  '"$work"'/ktq.tar.gz' | sha256sum -c -
+        asset="radiance-${ktq_tag}-linux-x86_64-gfx1201.tar.gz"
+        curl -fsSL --retry 3 --retry-max-time 480 --max-time 120 -o "$work/$asset" "https://git.stilldeadco.de/ktquant/radiance-ktq/releases/download/$ktq_tag/$asset"
+        # Verify against the checksum asset published with the release (Renovate cannot update a hard-coded hash).
+        curl -fsSL --retry 3 --retry-max-time 480 --max-time 120 -o "$work/$asset.sha256" "https://git.stilldeadco.de/ktquant/radiance-ktq/releases/download/$ktq_tag/$asset.sha256"
+        (cd "$work" && sha256sum -c "$asset.sha256")
         mkdir "$work/plugins"
-        tar -xzf "$work/ktq.tar.gz" --strip-components=1 -C "$work/plugins"
+        tar -xzf "$work/$asset" --strip-components=1 -C "$work/plugins"
         touch "$work/plugins/.complete"
         mv "$work/plugins" "$dest"
         rm -rf "$work"
@@ -47,7 +54,7 @@ spec:
       # Colon-separated search path searched left to right; the first directory holding a name wins
       # (the engine logs a shadow notice when both do). The plugin directory is first per KTQ's release
       # instructions; libr4d, libavx and spechub are stock-only and come from the second entry.
-      value: /prefix-cache/ktq-2.14.0-r0.7.18-b2b7eaf07d59a595:/opt/radiance/share/radiance
+      value: /prefix-cache/ktq-2.14.0-r0.8.0:/opt/radiance/share/radiance
   # Roll only when vllm:num_requests_running is 0, else after 15 min.
   rolloutPolicy:
     waitForIdle: true
@@ -65,7 +72,7 @@ spec:
     # (docs/llm-hosting/local-models-2026-12.md#swapping).
     config: |
       server:
-        # Recheck this list on KTQ upgrades: ktqi and libr4d_museglimmer come from the r0.7.18 archive staged
+        # Recheck this list on KTQ upgrades: ktqi and libr4d_museglimmer come from the r0.8.0 archive staged
         # above; a missing named kernel fails startup. spechub supplies DFlash coupling; libavx gathers
         # qwen-4's n-gram table on the host.
         kernels: ktqi,libr4d_museglimmer,libr4d,libavx,spechub
