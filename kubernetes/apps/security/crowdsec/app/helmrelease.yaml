@@ -54,8 +54,7 @@ spec:
                 expression: evt.Unmarshaled.envoy["method"]
               - parsed: request
                 expression: evt.Unmarshaled.envoy["x-envoy-origin-path"]
-              # %v not %.0f: the envoy access-log schema is Envoy Gateway's implicit default,
-              # so a future release emitting it as a string would silently corrupt status
+              # %v not %.0f: a release that emits it as a string would silently corrupt status
               - parsed: status
                 expression: Sprintf('%v', evt.Unmarshaled.envoy["response_code"])
               - parsed: http_user_agent
