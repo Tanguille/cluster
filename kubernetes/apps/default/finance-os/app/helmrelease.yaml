@@ -33,7 +33,7 @@ spec:
           migrate:
             image: &image
               repository: ghcr.io/geldland/finance-os
-              tag: main@sha256:fb544062c2986aa64858b710bcf7dc21c6ca9f58ed144dcd6966d1c8d303131f
+              tag: main@sha256:066c5556c12ce0efd1f3aac776373b0a7f038e64f3ed98d2bb1939dc3b11e993
             command: ["node", "apps/api/database/migrate.ts"]
             envFrom: &envFrom
               - secretRef:
