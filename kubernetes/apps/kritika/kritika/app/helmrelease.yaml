@@ -131,7 +131,7 @@ spec:
         llm: &llm
           type: openai
           baseUrl: "http://agentgateway.ai.svc.cluster.local:4000/v1"
-          apiKey: { env: LLM_API_KEY }
+          apiKey: *** env: LLM_API_KEY }
           # Per model. 24 sent 12% of calls to the local fallback; 16 sent ~2x what smart-free's free providers could
           # serve and pushed them into cooldown. At 8 the excess queues here instead.
           concurrency: 8
@@ -161,7 +161,7 @@ spec:
         fixes: true
         # Approves only a head with no open finding (p2, the default, lets P2s through); a later finding withdraws it.
         approve:
-          findings: none
+          risk: medium
       agent:
         parts: 16
         steps: 100
