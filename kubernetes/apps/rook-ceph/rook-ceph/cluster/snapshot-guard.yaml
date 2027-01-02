@@ -1,0 +1,46 @@
+---
+# The snapshot controller retries content creation. Once CSI has the content,
+# a snapshot can break a stale lock and fence every mapping on the shared client.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: rook-ceph-snapshot-guard
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: ceph.rook.io/v1
+    kind: CephCluster
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["snapshot.storage.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["volumesnapshotcontents"]
+  matchConditions:
+    - name: scheduled-kopiur-rbd
+      expression: >-
+        has(object.spec.source.volumeHandle) &&
+        has(object.spec.volumeSnapshotClassName) &&
+        object.spec.volumeSnapshotClassName == 'csi-ceph-blockpool' &&
+        object.spec.volumeSnapshotRef.name.matches('-[0-9]{14}-snap$')
+  validations:
+    - expression: >-
+        has(params.status) && has(params.status.ceph) &&
+        (params.status.ceph.health == 'HEALTH_OK' ||
+          (params.status.ceph.health == 'HEALTH_WARN' &&
+           has(params.status.ceph.details) &&
+           !params.status.ceph.details.exists(key,
+             key in ['MON_DOWN', 'OSD_DOWN', 'BLUESTORE_SLOW_OP_ALERT', 'PG_AVAILABILITY', 'PG_DEGRADED'])))
+      message: Waiting for Rook to report healthy Ceph monitors, OSDs and placement groups before taking the scheduled snapshot.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: rook-ceph-snapshot-guard
+spec:
+  policyName: rook-ceph-snapshot-guard
+  paramRef:
+    name: rook-ceph
+    namespace: rook-ceph
+    parameterNotFoundAction: Deny
+  validationActions: [Deny]
