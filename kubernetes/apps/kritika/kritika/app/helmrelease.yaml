@@ -156,7 +156,10 @@ spec:
       review:
         model: llm/omniroute
         # The only local fallback: agentgateway's omniroute backend has a single group (ai/agentgateway/app/models/omniroute.yaml).
-        fallback: local/qwen-4-auto
+        # `resident`, not qwen-4-auto: radiance's pool rides whichever model is already loaded, so a
+        # fallback step while muse-1.5 is resident no longer unloads it for qwen-4 (23 swaps in 2h
+        # before, 2027-01-01). No effort callout: the resident model's default effort answers.
+        fallback: local/resident
         # Every finding carries a suggested fix; repositories cannot lift it.
         fixes: true
         # Approves only a head with no open finding (p2, the default, lets P2s through); a later finding withdraws it.
