@@ -11,5 +11,10 @@ spec:
   cluster:
     name: *cluster
   method: plugin
+  # The default prefer-standby runs the backup on a replica, whose WAL replay keeps
+  # cancelling pg_backup_start with recovery conflicts (Dec 23-24 failures). Take it on
+  # the primary instead: no replay there, so no conflicts. Trade-off: backup IO lands
+  # on the primary, and a backup while the primary is down has no standby fallback.
+  target: primary
   pluginConfiguration:
     name: barman-cloud.cloudnative-pg.io
